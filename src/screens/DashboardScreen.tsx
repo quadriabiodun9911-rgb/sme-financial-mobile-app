@@ -57,7 +57,7 @@ import { getUninvoicedOverdueTransactions } from '../utils/overdueTransactions';
 import { getTaxDeadlineStatus } from '../utils/taxDeadline';
 import { isRecurringTransactionOverdue, daysUntilRecurringDue, hasRecurringSchedule } from '../utils/recurringTransactions';
 import { isBudgetActiveForPeriod, isBudgetPeriodLapsed, currentPeriodString } from '../utils/budgetPeriod';
-import { computeAssetsNearingReplacement, computeAssetCurrentValue, getMonthlyExpenseAverage, computeOneThingInsight, computeRiskScore, RISK_BAND_STYLE, latestTransactionDate, computeWeeklyCFOSummary, computeMonthlyTrend } from '../utils/finance';
+import { computeAssetsNearingReplacement, computeAssetCurrentValue, getMonthlyExpenseAverage, computeOneThingInsight, computeRiskScore, RISK_BAND_STYLE, latestTransactionDate, computeWeeklyCFOSummary, computeMonthlyTrend, computeFinance } from '../utils/finance';
 import { computeBusinessHealthIntelligence } from '../utils/metricIntelligence';
 import { computeStockVelocity, computeInventoryValue } from '../utils/stockVelocity';
 import { computeExpiringStock } from '../utils/foodExpiry';
@@ -156,7 +156,42 @@ const PRIORITY_KIND_META: Record<PriorityKind, { icon: IconName; screen: Screen;
 };
 
 export default function DashboardScreen() {
-    const { finance, settings, goals, transactions, invoices, assets, loans, staff, payrollRuns, navigate, setCurrentScreen, navParams, clearNavParamsFlag, language: rawLanguage, isLoading, addTransaction, isDemoMode, demoBusinessId, cashPockets, addGoal, deleteGoal, updateGoal, budgets, inventory, user, financing, canViewFinancials, readinessHistory, healthScoreHistory, markInvoiceStatus, userRole, bills } = useApp();
+    const { finance, settings, goals, transactions, invoices, assets, loans, staff, payrollRuns, navigate, setCurrentScreen, navParams, clearNavParamsFlag, language: rawLanguage, isLoading, addTransaction, isDemoMode, demoBusinessId, cashPockets, addGoal, deleteGoal, updateGoal, budgets, inventory, user, financing, canViewFinancials, readinessHistory, healthScoreHistory, markInvoiceStatus, userRole, bills, locations, selectedLocationId } = useApp();
+
+    // When a specific Location is selected, the headline Profit/Cash/
+    // Runway cards switch to that location's own numbers -- recomputed
+    // from the SAME computeFinance every screen uses, just fed a filtered
+    // transaction list, never a second scoring formula. `finance` itself
+    // (read above) is left completely untouched: the Business Health
+    // Score, credit score, and every lender-facing export always read the
+    // real, unfiltered `finance`/`transactions`/`risk` from context, same
+    // as before this feature existed -- a lender needs the whole business,
+    // not whichever store happens to be selected on someone's screen right
+    // now. Opening balances and registered assets aren't split per
+    // location (no such field exists on Asset), so both stay at their
+    // full, business-wide values even in a filtered view.
+    const viewingLocation = useMemo(
+        () => selectedLocationId ? locations.find(l => l.id === selectedLocationId) ?? null : null,
+        [locations, selectedLocationId],
+    );
+    const locationTransactions = useMemo(
+        () => viewingLocation ? transactions.filter(t => t.locationId === viewingLocation.id) : transactions,
+        [transactions, viewingLocation],
+    );
+    const locationInvoices = useMemo(
+        () => viewingLocation ? invoices.filter(i => i.locationId === viewingLocation.id) : invoices,
+        [invoices, viewingLocation],
+    );
+    const displayFinance = useMemo(() => {
+        if (!viewingLocation) return finance;
+        const activeAssets = assets.filter(a => a.status === 'active');
+        const registeredAssetsValue = activeAssets.reduce((sum, a) => sum + computeAssetCurrentValue(a), 0);
+        try {
+            return computeFinance(locationTransactions, settings, registeredAssetsValue, activeAssets);
+        } catch {
+            return finance;
+        }
+    }, [viewingLocation, locationTransactions, settings, assets, finance]);
     // 'viewer'/'external_accountant' can open the dashboard but are
     // documented (rolePermissions.ts) as never writing anywhere -- Quick
     // Add had no role check at all before this, on any of its several
@@ -1615,7 +1650,15 @@ export default function DashboardScreen() {
     return (
         <SafeAreaView style={styles.safe}>
             <Header />
-            {canViewFinancials && <StickyMetricsHeader finance={finance} currency={currency} profitMayBeIncomplete={profitMayBeIncomplete} profitProvenance={profitProvenance} cashProvenance={cashProvenance} />}
+            {viewingLocation && (
+                <View style={styles.locationBanner}>
+                    <Icon name="map-pin" size={12} color={Colors.primary} />
+                    <Text style={styles.locationBannerText}>
+                        Showing {viewingLocation.name} only -- profit, cash, and runway below are just this location's.
+                    </Text>
+                </View>
+            )}
+            {canViewFinancials && <StickyMetricsHeader finance={displayFinance} currency={currency} profitMayBeIncomplete={profitMayBeIncomplete} profitProvenance={profitProvenance} cashProvenance={cashProvenance} />}
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
 
                 <TouchableOpacity style={styles.searchTrigger} onPress={() => setShowSearch(true)}>
@@ -2869,6 +2912,8 @@ const styles = StyleSheet.create({
     eodFab:     { position: 'absolute', right: 20, bottom: 140, width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 5 },
 
     searchTrigger:     { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, marginBottom: Spacing.lg, gap: Spacing.sm, ...Shadow.sm },
+    locationBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primary + '12', paddingHorizontal: Spacing.lg, paddingVertical: 8 },
+    locationBannerText: { fontSize: 11.5, color: Colors.primary, fontWeight: '600', flex: 1 },
     searchTriggerText: { fontSize: 13, color: Colors.textMuted, flex: 1 },
 
 

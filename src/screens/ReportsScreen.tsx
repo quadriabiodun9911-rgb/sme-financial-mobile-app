@@ -114,9 +114,29 @@ const PERIODS: { key: ReportPeriod; label: string }[] = [
 ];
 
 export default function ReportsScreen() {
-    const { finance: allFinance, settings, updateSettings, transactions, assets, loans: loansList, navParams, inventory, invoices, setCurrentScreen, navigate, user, isDemoMode, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, staff } = useApp();
+    const { finance: allFinance, settings, updateSettings, transactions, assets, loans: loansList, navParams, inventory, invoices, setCurrentScreen, navigate, user, isDemoMode, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, staff, locations, selectedLocationId } = useApp();
     const { currency, targetMargin } = settings;
     const businessName = user?.businessName || 'Your Business';
+
+    // Filters only the period-based figures (P&L, the Balance Sheet tab's
+    // "Simple View" quick-glance cards, Working Capital). The formal,
+    // point-in-time statements (Balance Sheet, Cash Flow, Changes in Equity)
+    // intentionally keep reading raw `transactions` below -- cash, assets and
+    // loans aren't split per location in this app's model, so a cumulative
+    // snapshot can only ever be business-wide. allFinance/the Business Health
+    // Score are untouched by this for the same reason.
+    const viewingLocation = useMemo(
+        () => selectedLocationId ? locations.find(l => l.id === selectedLocationId) ?? null : null,
+        [locations, selectedLocationId],
+    );
+    const locationTransactions = useMemo(
+        () => viewingLocation ? transactions.filter(t => t.locationId === viewingLocation.id) : transactions,
+        [transactions, viewingLocation],
+    );
+    const locationInvoices = useMemo(
+        () => viewingLocation ? invoices.filter(i => i.locationId === viewingLocation.id) : invoices,
+        [invoices, viewingLocation],
+    );
 
     const [showLanding, setShowLanding] = useState(false);
     const [section, setSection]       = useState<SectionKey>('statements');
@@ -161,9 +181,9 @@ export default function ReportsScreen() {
     const [customRange, setCustomRange] = useState<DateRange>({ from: today, to: today });
 
     const filteredTx = useMemo(() => {
-        if (period === 'custom') return filterByDateRange(transactions, customRange);
-        return filterByPeriod(transactions, period);
-    }, [transactions, period, customRange]);
+        if (period === 'custom') return filterByDateRange(locationTransactions, customRange);
+        return filterByPeriod(locationTransactions, period);
+    }, [locationTransactions, period, customRange]);
     const activeAssets = useMemo(() => assets.filter((a: any) => a.status === 'active'), [assets]);
     const registeredAssetsValue = useMemo(
         () => activeAssets.reduce((sum: number, a: any) => sum + computeAssetCurrentValue(a), 0),
@@ -173,7 +193,7 @@ export default function ReportsScreen() {
         () => computeFinance(filteredTx, settings, registeredAssetsValue, activeAssets),
         [filteredTx, settings, registeredAssetsValue, activeAssets]
     );
-    const trend      = useMemo(() => computeMonthlyTrend(transactions, 6), [transactions]);
+    const trend      = useMemo(() => computeMonthlyTrend(locationTransactions, 6), [locationTransactions]);
     // Operating Margin / Cash Ratio / Debt-to-Cash-Flow -- the three
     // genuinely new readings financialRatiosEngine.ts adds beyond what
     // already existed elsewhere (see that file's own doc comment). Used to
@@ -202,7 +222,7 @@ export default function ReportsScreen() {
     // computeEnhancedPnL's own revenue line -- so the P&L's drill-down
     // panel can never disagree with the total it's explaining.
     const revenueTransactions = useMemo(() => filteredTx.filter(t => t.type === 'income'), [filteredTx]);
-    const wcMetrics  = useMemo(() => computeWorkingCapitalMetrics(filteredTx, invoices, receivableWriteOffs), [filteredTx, invoices, receivableWriteOffs]);
+    const wcMetrics  = useMemo(() => computeWorkingCapitalMetrics(filteredTx, locationInvoices, receivableWriteOffs), [filteredTx, locationInvoices, receivableWriteOffs]);
     const revenueByPaymentMethod = useMemo(() => computeRevenueByPaymentMethod(filteredTx), [filteredTx]);
     const bizSize    = classifyBusinessSize(enhPnL.revenue);
 
@@ -625,6 +645,15 @@ export default function ReportsScreen() {
 
             <ScrollView style={styles.scroll}>
                 <View style={styles.pad}>
+
+                    {viewingLocation && (activeTab === 'balancesheet' || activeTab === 'pnl' || activeTab === 'tax') && (
+                        <View style={styles.locationBanner}>
+                            <Icon name="map-pin" size={12} color={Colors.primary} />
+                            <Text style={styles.locationBannerText}>
+                                Showing {viewingLocation.name} only -- period figures below are just this location's; any formal, point-in-time statement still covers the whole business.
+                            </Text>
+                        </View>
+                    )}
 
                     {/* ── BALANCE SHEET ────────────────────────────────── */}
                     {activeTab === 'balancesheet' && (
@@ -1373,6 +1402,9 @@ const styles = StyleSheet.create({
     safe:   { flex: 1, backgroundColor: Colors.bg },
     scroll: { flex: 1 },
     pad:    { padding: 16 },
+
+    locationBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primary + '12', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 },
+    locationBannerText: { fontSize: 11.5, color: Colors.primary, fontWeight: '600', flex: 1 },
 
     redirectCard:  { backgroundColor: Colors.surface, borderRadius: 14, padding: 20 },
     redirectTitle: { fontSize: 16, fontWeight: '800', color: Colors.textPrimary, marginBottom: 8 },
