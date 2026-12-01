@@ -85,11 +85,11 @@ describe('buildFundingReadinessPack', () => {
         expect(pack.profile.debtCurrentPortion + pack.profile.debtNonCurrentPortion).toBeCloseTo(pack.profile.debt, 6);
     });
 
-    it('produces an 8-factor risk profile matching computeRiskScore', () => {
+    it('produces a 9-factor risk profile matching computeRiskScore', () => {
         const pack = buildFundingReadinessPack([], [], [], [], [], finance, settings, 'Test Co');
-        expect(pack.riskProfile.length).toBe(8);
+        expect(pack.riskProfile.length).toBe(9);
         expect(pack.riskProfile.map(f => f.name)).toEqual(
-            expect.arrayContaining(['Profitability', 'Liquidity', 'Working Capital', 'Debt', 'Efficiency', 'Inventory', 'Concentration', 'Operating Cash Flow']),
+            expect.arrayContaining(['Profitability', 'Liquidity', 'Working Capital', 'Debt', 'Efficiency', 'Inventory', 'Concentration', 'Operating Cash Flow', 'Data Reliability']),
         );
     });
 

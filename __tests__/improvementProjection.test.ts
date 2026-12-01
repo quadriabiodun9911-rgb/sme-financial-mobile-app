@@ -10,7 +10,7 @@ const factor = (name: string, score: number, weight: number): RiskFactor => ({
 });
 
 const baseFactors: RiskFactor[] = [
-    factor('Profitability', 40, 30),   // weight deliberately NOT the general 20, to prove
+    factor('Profitability', 40, 30),   // weight deliberately NOT the general 15, to prove
     factor('Liquidity', 100, 30),      // computeGeneralHealthScore ignores incoming weights
     factor('Working Capital', 100, 5),
     factor('Debt', 100, 15),
@@ -18,17 +18,18 @@ const baseFactors: RiskFactor[] = [
     factor('Inventory', 100, 5),
     factor('Concentration', 100, 10),
     factor('Operating Cash Flow', 100, 0),
+    factor('Data Reliability', 100, 0),
 ];
 
 describe('computeGeneralHealthScore', () => {
     it('reapplies computeRiskScore\'s own general weights, ignoring whatever weights the input factors carry', () => {
-        // General weights: Profitability 20, Liquidity 15, Working Capital 5,
-        // Debt 15, Efficiency 10, Inventory 10, Concentration 15, Operating Cash Flow 10.
-        // Expected = 40*0.20 + 100*0.15 + 100*0.05 + 100*0.15 + 100*0.10 + 100*0.10 + 100*0.15 + 100*0.10
-        //          = 8 + 15 + 5 + 15 + 10 + 10 + 15 + 10 = 88
+        // General weights: Profitability 15, Liquidity 15, Working Capital 5,
+        // Debt 15, Efficiency 10, Inventory 10, Concentration 10, Operating Cash Flow 10, Data Reliability 10.
+        // Expected = 40*0.15 + 100*0.15 + 100*0.05 + 100*0.15 + 100*0.10 + 100*0.10 + 100*0.10 + 100*0.10 + 100*0.10
+        //          = 6 + 15 + 5 + 15 + 10 + 10 + 10 + 10 + 10 = 91
         const result = computeGeneralHealthScore(baseFactors);
-        expect(result.score).toBe(88);
-        expect(result.factors.find(f => f.name === 'Profitability')?.weight).toBe(20);
+        expect(result.score).toBe(91);
+        expect(result.factors.find(f => f.name === 'Profitability')?.weight).toBe(15);
     });
 
     it('bands and grades the reweighted score the same way computeRiskScore does', () => {
@@ -80,6 +81,7 @@ describe('computeImprovementProjection', () => {
             factor('Inventory', 50, 10),
             factor('Concentration', 50, 15),
             factor('Operating Cash Flow', 50, 10),
+            factor('Data Reliability', 50, 10),
         ];
         const currentHealth = computeGeneralHealthScore(factors).score;
         const currentFinancingReadiness = computeFinancingReadinessScore(factors).score;

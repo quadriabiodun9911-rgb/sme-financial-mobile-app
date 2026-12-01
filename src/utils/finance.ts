@@ -7,6 +7,7 @@ import { activeBudgetsForPeriod } from './budgetPeriod';
 import { entityKey, entityDisplayName } from './entityName';
 import { localDateStr, addMonthsClamped } from './localDate';
 import { effectiveInvoiceStatus } from './overdueTransactions';
+import { computeDataQuality } from './dataQuality';
 
 // ─── Currency formatting ───────────────────────────────────────────────────
 // Abbreviates large amounts (₦1.2M / ₦450K) for space-constrained copy like
@@ -2155,7 +2156,9 @@ export function computeRiskScore(
         // than 0%. The explanation already called this out as "not enough
         // history," but the score still credited it as 100/good.
         score: worstPct === 0 ? 50 : worstPct <= 20 ? 100 : worstPct <= 40 ? 60 : 20,
-        weight: 15,
+        // weight 10 -- was 15, trimmed alongside Profitability to make room
+        // for the new Data Reliability factor below (see its own comment).
+        weight: 10,
         status: worstPct === 0 ? 'warning' : worstPct <= 20 ? 'good' : worstPct <= 40 ? 'warning' : 'danger',
         explanation: worstPct === 0
             ? 'Not enough transaction history yet to assess customer or supplier concentration.'
@@ -2213,6 +2216,44 @@ export function computeRiskScore(
     }
     factors.push({ name: 'Operating Cash Flow', score: cashFlowScore, weight: 10, status: cashFlowStatus, explanation: cashFlowExplanation });
 
+    // Data Reliability (weight 10 -- Profitability 20->15 and Concentration
+    // 15->10 trimmed to make room, since those are the two factors whose
+    // scores a thin or poorly-classified dataset distorts the most directly:
+    // a profit margin or concentration split built on months of undated or
+    // unclassified transactions isn't wrong on its own terms, it's just not
+    // trustworthy enough to weigh as heavily as the harder ratios -- Debt,
+    // Liquidity, Operating Cash Flow -- are left untouched, same as every
+    // prior rebalancing in this function). Reuses computeDataQuality's own
+    // coverage/classification numbers verbatim (the same ones already shown
+    // to the user on Credit-Worthiness as "why should I trust this"), never
+    // a second, independently-tuned estimate. This matters because every
+    // other factor above assumes the transactions feeding it are real,
+    // dated, and correctly categorized -- a business can look "Strong" on
+    // paper from two sparse, mis-dated months, and a lender reading the
+    // exported summary has no other way to tell the difference.
+    const dq = computeDataQuality(transactions);
+    let dataReliabilityScore: number;
+    let dataReliabilityStatus: RiskFactor['status'];
+    let dataReliabilityExplanation: string;
+    if (dq.totalTransactions === 0) {
+        dataReliabilityScore = 0;
+        dataReliabilityStatus = 'danger';
+        dataReliabilityExplanation = 'No transactions recorded yet -- there is no history for this score (or a lender) to read.';
+    } else if (dq.confidence === 'strong') {
+        dataReliabilityScore = Math.min(100, 90 + Math.round(dq.confidentPct / 10));
+        dataReliabilityStatus = 'good';
+        dataReliabilityExplanation = `${dq.summary} -- ${dq.confidentPct}% classified automatically. A reliable, consistently-dated record.`;
+    } else if (dq.confidence === 'partial') {
+        dataReliabilityScore = 60;
+        dataReliabilityStatus = 'warning';
+        dataReliabilityExplanation = `${dq.summary} -- ${dq.confidentPct}% classified automatically. Reasonably reliable, but gaps remain.`;
+    } else {
+        dataReliabilityScore = 30;
+        dataReliabilityStatus = 'danger';
+        dataReliabilityExplanation = `${dq.summary} -- sparse, undated, or inconsistently logged. This weakens how much a lender (or this score) can trust the numbers above.`;
+    }
+    factors.push({ name: 'Data Reliability', score: dataReliabilityScore, weight: 10, status: dataReliabilityStatus, explanation: dataReliabilityExplanation });
+
     const score = Math.round(factors.reduce((s, f) => s + (f.score * f.weight) / 100, 0));
     return { score, grade: riskGradeFromScore(score), band: riskBandFromScore(score), factors };
 }
@@ -2231,14 +2272,15 @@ export function computeRiskScore(
 // reweighting below), and by the landing page's Quick Health Check partial
 // preview -- one set of real weights, never a second copy.
 export const GENERAL_HEALTH_WEIGHTS: Record<string, number> = {
-    'Profitability': 20,
+    'Profitability': 15,
     'Liquidity': 15,
     'Working Capital': 5,
     'Debt': 15,
     'Efficiency': 10,
     'Inventory': 10,
-    'Concentration': 15,
+    'Concentration': 10,
     'Operating Cash Flow': 10,
+    'Data Reliability': 10,
 };
 
 export function computeGeneralHealthScore(factors: RiskFactor[]): RiskScore {
@@ -2268,12 +2310,19 @@ export function computeGeneralHealthScore(factors: RiskFactor[]): RiskScore {
 const FINANCING_READINESS_WEIGHTS: Record<string, number> = {
     'Debt': 30,
     'Liquidity': 15,
-    'Profitability': 15,
-    'Concentration': 15,
+    // Profitability 15->10 and Concentration 15->5 trimmed to make room for
+    // Data Reliability below -- unreliable data undermines a lender's trust
+    // in literally every other ratio here, so it earns weight comparable to
+    // Liquidity and Operating Cash Flow, not a token amount. Debt and
+    // Operating Cash Flow (repayment capacity, the two ratios a lender cares
+    // about most directly) are left untouched.
+    'Profitability': 10,
+    'Concentration': 5,
     'Working Capital': 5,
     'Efficiency': 5,
     'Inventory': 0,
     'Operating Cash Flow': 15,
+    'Data Reliability': 15,
 };
 
 export function computeFinancingReadinessScore(factors: RiskFactor[]): RiskScore {

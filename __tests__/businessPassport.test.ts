@@ -41,12 +41,14 @@ const makeTx = (overrides: Partial<Transaction>): Transaction => ({
 });
 
 describe('buildBusinessPassport', () => {
-    it('assembles a passport with all 8 sections for an empty business', () => {
+    it('assembles a passport with all 9 sections for an empty business', () => {
         const passport = buildBusinessPassport([], [], [], [], [], finance, settings, null);
         expect(passport.businessName).toBe('Okafor Foods');
         expect(passport.identity).toBeDefined();
         expect(passport.financialIdentity).toBeDefined();
-        expect(passport.health.categories.length).toBe(8);
+        // 9: the canonical computeRiskScore factors, now including Data
+        // Reliability alongside the original 8.
+        expect(passport.health.categories.length).toBe(9);
         expect(passport.risk).toBeDefined();
         expect(passport.creditReadiness).toBeDefined();
         expect(passport.investmentReadiness).toBeDefined();
