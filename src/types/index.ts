@@ -87,6 +87,14 @@ export interface StaffMember {
     bankName?: string;
     accountNumber?: string;
     createdAt: string;
+    // A soft default, not a hard restriction -- this is which Location the
+    // Header's switcher opens to when this staff member signs in, sparing
+    // someone who always works the same branch from re-selecting it every
+    // time. It never limits WHAT they can see or do; a staff member can
+    // still switch to any location (or "All Locations") the same as an
+    // owner, per the staff-can-view/owner-can-edit split Location itself
+    // already draws.
+    assignedLocationId?: string;
 }
 
 export interface PayrollItem {

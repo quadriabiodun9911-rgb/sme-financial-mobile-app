@@ -40,7 +40,7 @@ const EMPTY_STAFF: Omit<StaffMember, 'id' | 'createdAt'> = {
 };
 
 export default function PayrollScreen() {
-    const { staff, addStaff, updateStaff, deleteStaff, payrollRuns, runPayroll, deletePayrollRun, settings, updateSettings, setCurrentScreen, finance, transactions } = useApp();
+    const { staff, addStaff, updateStaff, deleteStaff, payrollRuns, runPayroll, deletePayrollRun, settings, updateSettings, setCurrentScreen, finance, transactions, locations } = useApp();
 
     // Modal renders via a portal on web, outside App.tsx's width constraint --
     // see FooterNav.tsx for the reference fix. presentationStyle="pageSheet"
@@ -121,7 +121,7 @@ export default function PayrollScreen() {
 
     const openAdd = () => { setForm(EMPTY_STAFF); setEditingId(null); setStaffModal(true); };
     const openEdit = (s: StaffMember) => {
-        setForm({ name: s.name, role: s.role, salary: s.salary, salaryType: s.salaryType, startDate: s.startDate, status: s.status, email: s.email || '', phone: s.phone || '', bankName: s.bankName || '', accountNumber: s.accountNumber || '' });
+        setForm({ name: s.name, role: s.role, salary: s.salary, salaryType: s.salaryType, startDate: s.startDate, status: s.status, email: s.email || '', phone: s.phone || '', bankName: s.bankName || '', accountNumber: s.accountNumber || '', assignedLocationId: s.assignedLocationId });
         setEditingId(s.id); setStaffModal(true);
     };
     const saveStaff = () => {
@@ -493,6 +493,30 @@ export default function PayrollScreen() {
                                 </TouchableOpacity>
                             ))}
                         </View>
+
+                        {/* A soft default only -- which Location the Header's
+                            switcher opens to for this person, not a hard
+                            restriction on what they can see or do. Shown once a
+                            second location actually exists. */}
+                        {locations.filter(l => l.isActive).length > 1 && (
+                            <>
+                                <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Default Location</Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                                    <View style={styles.segmentRow}>
+                                        {locations.filter(l => l.isActive).map(loc => (
+                                            <TouchableOpacity
+                                                key={loc.id}
+                                                style={[styles.segment, form.assignedLocationId === loc.id && styles.segmentActive]}
+                                                onPress={() => setForm(p => ({ ...p, assignedLocationId: p.assignedLocationId === loc.id ? undefined : loc.id }))}
+                                                activeOpacity={0.75}
+                                            >
+                                                <Text style={[styles.segmentText, form.assignedLocationId === loc.id && styles.segmentTextActive]}>{loc.name}</Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </ScrollView>
+                            </>
+                        )}
 
                         <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Status</Text>
                         <View style={styles.segmentRow}>
