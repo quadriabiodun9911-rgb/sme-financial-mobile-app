@@ -185,14 +185,14 @@ export default function Header() {
         // (unlike DashboardScreen's own gated sections), so it was a real
         // leak of financial detail to a role explicitly meant not to see it.
         if (!canViewFinancials) return [];
-        const base = detectFinancialAlerts(finance?.cashBalance ?? 0, transactions ?? [], invoices ?? [], currency, dismissedIds, loans ?? [], staff ?? [], payrollRuns ?? [], settings?.nextTaxDeadline, goals ?? [], budgets ?? [], assets ?? [], inventory ?? [], finance?.totalTaxCollected, finance?.totalTaxPaid, settings?.minReserve);
+        const base = detectFinancialAlerts(finance?.cashBalance ?? 0, transactions ?? [], invoices ?? [], currency, dismissedIds, loans ?? [], staff ?? [], payrollRuns ?? [], settings?.nextTaxDeadline, goals ?? [], budgets ?? [], assets ?? [], inventory ?? [], finance?.totalTaxCollected, finance?.totalTaxPaid, settings?.minReserve, settings?.businessType);
         // Additive: same negative_forecast alert type as detectFinancialAlerts
         // produces, but sourced from the richer forecastSummary.ts engine
         // (external relevance-gating, scenarios, health trajectory) instead
         // of forecastEngine.ts's shallower model. See forecastRiskAlert.ts.
         const forecastRisk = finance ? computeForecastRiskAlert(transactions ?? [], loans ?? [], finance, staff ?? [], settings?.macroAssumptions ?? [], inventory ?? [], settings?.futureEvents ?? [], budgets ?? [], currency, dismissedIds) : null;
         return forecastRisk ? [...base, forecastRisk] : base;
-    }, [canViewFinancials, finance, transactions, invoices, currency, dismissedIds, loans, staff, payrollRuns, settings?.nextTaxDeadline, settings?.macroAssumptions, settings?.futureEvents, goals, budgets, assets, inventory, finance?.totalTaxCollected, finance?.totalTaxPaid, settings?.minReserve]);
+    }, [canViewFinancials, finance, transactions, invoices, currency, dismissedIds, loans, staff, payrollRuns, settings?.nextTaxDeadline, settings?.macroAssumptions, settings?.futureEvents, goals, budgets, assets, inventory, finance?.totalTaxCollected, finance?.totalTaxPaid, settings?.minReserve, settings?.businessType]);
 
     const handleDismiss = useCallback((alertId: string) => {
         setDismissedIds(prev => {

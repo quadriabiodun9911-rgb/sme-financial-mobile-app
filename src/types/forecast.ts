@@ -158,7 +158,11 @@ export type AlertType =
   | 'tax_ability_to_pay_shortfall'
   | 'inventory_slow_moving'
   | 'inventory_expired'
-  | 'inventory_expiring_soon';
+  | 'inventory_expiring_soon'
+  | 'no_transactions_recorded'
+  | 'no_inventory_recorded'
+  | 'no_assets_recorded'
+  | 'loan_repayments_without_loan_record';
 
 export interface ForecastAlert {
   id: string;

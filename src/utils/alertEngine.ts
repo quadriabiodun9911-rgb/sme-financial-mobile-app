@@ -57,6 +57,7 @@ export class AlertEngine {
   private thresholds: AlertThresholds;
   private dismissedAlerts: Set<string>;
   private currency: string;
+  private businessType?: string;
 
   constructor(
     currentCash: number,
@@ -76,7 +77,12 @@ export class AlertEngine {
     inventory?: InventoryItem[],
     totalTaxCollected?: number,
     totalTaxPaid?: number,
-    minReserve?: string
+    minReserve?: string,
+    // 'service' businesses have no physical stock by definition -- same
+    // isServiceOnly gate ReportsScreen already applies to Stock/Best
+    // Products -- so the inventory setup nudge below doesn't tell someone
+    // who will never have stock to go add some.
+    businessType?: string
   ) {
     this.currentCash = currentCash;
     this.transactions = transactions;
@@ -96,6 +102,7 @@ export class AlertEngine {
     this.thresholds = { ...DEFAULT_THRESHOLDS, ...thresholds };
     this.dismissedAlerts = new Set(dismissedAlertIds || []);
     this.currency = currency || '₦';
+    this.businessType = businessType;
   }
 
   /**
@@ -176,6 +183,22 @@ export class AlertEngine {
     // Cash on hand won't cover tax already collected but not yet remitted
     const taxAbilityToPayAlert = this.detectTaxAbilityToPayAlert();
     if (taxAbilityToPayAlert) alerts.push(taxAbilityToPayAlert);
+
+    // Nothing recorded yet -- the one foundational setup nudge
+    const noTransactionsAlert = this.detectNoTransactionsAlert();
+    if (noTransactionsAlert) alerts.push(noTransactionsAlert);
+
+    // No stock recorded yet (product/both businesses only)
+    const noInventoryAlert = this.detectNoInventoryAlert();
+    if (noInventoryAlert) alerts.push(noInventoryAlert);
+
+    // No assets recorded yet
+    const noAssetsAlert = this.detectNoAssetsAlert();
+    if (noAssetsAlert) alerts.push(noAssetsAlert);
+
+    // Loan repayments recorded, but no Loan set up behind them
+    const loanWithoutRecordAlert = this.detectLoanWithoutRecordAlert();
+    if (loanWithoutRecordAlert) alerts.push(loanWithoutRecordAlert);
 
     // Filter out dismissed alerts
     return alerts.filter(a => !this.dismissedAlerts.has(a.id));
@@ -957,6 +980,97 @@ export class AlertEngine {
   }
 
   /**
+   * Nothing recorded yet -- every other diagnosis, forecast, and score in
+   * this app reads real numbers off transactions; with zero of them there
+   * is no cash balance, no profit, nothing to assess. Mentions cash
+   * balance explicitly rather than raising it as a second, separate nudge:
+   * there's no standalone "set your cash balance" field anywhere in the
+   * app (unlike opening assets/liabilities in Settings) -- cash balance is
+   * only ever a running total of recorded transactions, so the one real
+   * action is the same either way.
+   */
+  private detectNoTransactionsAlert(): ForecastAlert | null {
+    if (this.transactions.length > 0) return null;
+    return {
+      id: 'alert-no-transactions-recorded',
+      type: 'no_transactions_recorded',
+      priority: 'medium',
+      title: '📝 Nothing Recorded Yet',
+      description: 'No transactions logged yet, so there\'s no real cash balance, profit, or business insight to show -- everything else in Quad360 reads off what you record here.',
+      recommendations: ['Record your first sale or expense -- Quick Add turns one typed sentence into a transaction'],
+      createdAt: new Date().toISOString(),
+      screen: 'transactions', actionLabel: 'Record a Transaction',
+    };
+  }
+
+  /**
+   * Gated to transactions.length > 0 (below, alongside the assets and loan
+   * nudges) so a brand-new account sees the one foundational "record your
+   * first transaction" nudge above, not four setup chores stacked at once
+   * before it's done anything. Also gated on business type -- a pure
+   * 'service' business has no physical stock to track by definition.
+   */
+  private detectNoInventoryAlert(): ForecastAlert | null {
+    if (this.businessType === 'service') return null;
+    if (this.transactions.length === 0 || this.inventory.length > 0) return null;
+    return {
+      id: 'alert-no-inventory-recorded',
+      type: 'no_inventory_recorded',
+      priority: 'low',
+      title: '📦 No Stock Recorded Yet',
+      description: 'Adding your stock lets Quad360 track margin, stock turnover, and working capital tied up in inventory -- none of that is visible without it.',
+      recommendations: ['Add your current stock in Inventory, even roughly -- it can be refined later'],
+      createdAt: new Date().toISOString(),
+      screen: 'inventory', actionLabel: 'Add Inventory',
+    };
+  }
+
+  /**
+   * Same staggered-after-first-transaction reasoning as the inventory nudge
+   * above. Unlike inventory, this isn't gated by business type -- every
+   * business, service or product, owns at least some equipment.
+   */
+  private detectNoAssetsAlert(): ForecastAlert | null {
+    if (this.transactions.length === 0 || this.assets.length > 0) return null;
+    return {
+      id: 'alert-no-assets-recorded',
+      type: 'no_assets_recorded',
+      priority: 'low',
+      title: '🏷️ No Assets Recorded Yet',
+      description: 'Equipment, vehicles, and property you own feed into your Balance Sheet and net worth -- without them recorded, what you own looks smaller than it really is.',
+      recommendations: ['Add what the business owns in Assets, even one item to start'],
+      createdAt: new Date().toISOString(),
+      screen: 'assets', actionLabel: 'Add an Asset',
+    };
+  }
+
+  /**
+   * "If applicable" done properly: rather than nagging every business
+   * about loans regardless of whether they have one, this only fires when
+   * the data itself already hints at one -- a transaction categorized
+   * Loan Repayment (set either by addLoanPayment, or by this category's
+   * own keyword-matched auto-categorization on an imported/typed
+   * transaction) with no actual Loan record behind it. Without a real
+   * Loan, Quad360 has no balance, term, or DSCR to track against that
+   * repayment.
+   */
+  private detectLoanWithoutRecordAlert(): ForecastAlert | null {
+    if (this.loans.length > 0) return null;
+    const hasLoanRepaymentTx = this.transactions.some(t => t.type === 'expense' && t.category === 'Loan Repayment');
+    if (!hasLoanRepaymentTx) return null;
+    return {
+      id: 'alert-loan-repayments-without-loan-record',
+      type: 'loan_repayments_without_loan_record',
+      priority: 'medium',
+      title: '🏦 Loan Repayments Recorded, No Loan Set Up',
+      description: 'You have transactions tagged as loan repayments, but no loan is recorded -- Quad360 can\'t track its balance, term, or whether payments are keeping up without it.',
+      recommendations: ['Add the loan in Loans so its balance and repayment schedule are tracked properly'],
+      createdAt: new Date().toISOString(),
+      screen: 'loans', actionLabel: 'Add Loan',
+    };
+  }
+
+  /**
    * Mark an alert as dismissed
    */
   public dismissAlert(alertId: string): void {
@@ -1034,7 +1148,8 @@ export const detectAlerts = (
   inventory?: InventoryItem[],
   totalTaxCollected?: number,
   totalTaxPaid?: number,
-  minReserve?: string
+  minReserve?: string,
+  businessType?: string
 ): ForecastAlert[] => {
   const engine = new AlertEngine(
     currentCash,
@@ -1054,7 +1169,8 @@ export const detectAlerts = (
     inventory,
     totalTaxCollected,
     totalTaxPaid,
-    minReserve
+    minReserve,
+    businessType
   );
   return engine.detectAllAlerts();
 };
@@ -1155,8 +1271,9 @@ export const detectFinancialAlerts = (
   inventory?: InventoryItem[],
   totalTaxCollected?: number,
   totalTaxPaid?: number,
-  minReserve?: string
+  minReserve?: string,
+  businessType?: string
 ): ForecastAlert[] => {
   const forecast = generateCashFlowForecast(buildForecastInput(currentCash, transactions, invoices, currency));
-  return detectAlerts(currentCash, transactions, invoices, forecast, undefined, dismissedAlertIds, currency, loans, staff, payrollRuns, nextTaxDeadline, goals, budgets, assets, inventory, totalTaxCollected, totalTaxPaid, minReserve);
+  return detectAlerts(currentCash, transactions, invoices, forecast, undefined, dismissedAlertIds, currency, loans, staff, payrollRuns, nextTaxDeadline, goals, budgets, assets, inventory, totalTaxCollected, totalTaxPaid, minReserve, businessType);
 };
