@@ -7,6 +7,7 @@ import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
 import { computeCustomerLedger, CustomerLedgerEntry } from '../utils/customerLedger';
+import { localDateStr } from '../utils/localDate';
 
 function SummaryCard({ label, value, color }: { label: string; value: string; color: string }) {
     return (
@@ -85,7 +86,13 @@ export default function CustomerLedgerScreen() {
     const { currency } = settings;
     const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
-    const ledger = useMemo(() => computeCustomerLedger(transactions, invoices), [transactions, invoices]);
+    // "overdue" depends on today's date, not just on transactions/invoices --
+    // without todayKey in the dependency list, an item that crosses its due
+    // date while this screen sits open (no data change at all) would keep
+    // reading as "Not yet due" until something unrelated forces a recompute.
+    // Same day-boundary staleness fix as AgingReport.tsx's own todayKey.
+    const todayKey = localDateStr();
+    const ledger = useMemo(() => computeCustomerLedger(transactions, invoices), [transactions, invoices, todayKey]);
 
     return (
         <SafeAreaView style={s.safe}>
