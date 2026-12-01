@@ -811,4 +811,62 @@ describe('alertEngine', () => {
             expect(a.map(x => x.id)).toEqual(b.map(x => x.id));
         });
     });
+
+    describe('missing-data setup nudges', () => {
+        it('flags no transactions recorded when the business has logged nothing yet', () => {
+            const alerts = detectFinancialAlerts(0, [], []);
+            expect(alerts.some(a => a.type === 'no_transactions_recorded')).toBe(true);
+        });
+
+        it('never flags no-transactions once at least one is recorded', () => {
+            const alerts = detectFinancialAlerts(0, [makeTx()], []);
+            expect(alerts.some(a => a.type === 'no_transactions_recorded')).toBe(false);
+        });
+
+        it('flags no inventory recorded for a product business once it has started recording', () => {
+            const alerts = detectAlerts(0, [makeTx()], [], undefined, undefined, undefined, '₦', [], [], [], undefined, [], [], [], [], undefined, undefined, undefined, 'product');
+            expect(alerts.some(a => a.type === 'no_inventory_recorded')).toBe(true);
+        });
+
+        it('never flags no-inventory for a service-only business', () => {
+            const alerts = detectAlerts(0, [makeTx()], [], undefined, undefined, undefined, '₦', [], [], [], undefined, [], [], [], [], undefined, undefined, undefined, 'service');
+            expect(alerts.some(a => a.type === 'no_inventory_recorded')).toBe(false);
+        });
+
+        it('never flags no-inventory before the business has recorded any transaction', () => {
+            const alerts = detectAlerts(0, [], [], undefined, undefined, undefined, '₦', [], [], [], undefined, [], [], [], [], undefined, undefined, undefined, 'product');
+            expect(alerts.some(a => a.type === 'no_inventory_recorded')).toBe(false);
+        });
+
+        it('flags no assets recorded once the business has started recording transactions', () => {
+            const alerts = detectAlerts(0, [makeTx()], []);
+            expect(alerts.some(a => a.type === 'no_assets_recorded')).toBe(true);
+        });
+
+        it('never flags no-assets once at least one asset is recorded', () => {
+            const alerts = detectAlerts(0, [makeTx()], [], undefined, undefined, undefined, '₦', [], [], [], undefined, [], [], [{
+                id: 'asset-1', name: 'Delivery Van', category: 'vehicle', description: '',
+                purchaseDate: isoMonthsAgo(12), purchaseCost: 1000000, usefulLifeYears: 5, residualValue: 0,
+                status: 'active', createdAt: isoMonthsAgo(12) + 'T00:00:00.000Z',
+            }]);
+            expect(alerts.some(a => a.type === 'no_assets_recorded')).toBe(false);
+        });
+
+        it('flags a loan repayment recorded with no loan set up behind it', () => {
+            const repaymentTx = makeTx({ type: 'expense', category: 'Loan Repayment', amount: 50000 });
+            const alerts = detectFinancialAlerts(0, [repaymentTx], []);
+            expect(alerts.some(a => a.type === 'loan_repayments_without_loan_record')).toBe(true);
+        });
+
+        it('never flags a loan-repayment nudge when a loan is already recorded', () => {
+            const repaymentTx = makeTx({ type: 'expense', category: 'Loan Repayment', amount: 50000 });
+            const alerts = detectFinancialAlerts(0, [repaymentTx], [], '₦', undefined, [makeLoan({})]);
+            expect(alerts.some(a => a.type === 'loan_repayments_without_loan_record')).toBe(false);
+        });
+
+        it('never flags a loan-repayment nudge when nothing hints at a loan', () => {
+            const alerts = detectFinancialAlerts(0, [makeTx()], []);
+            expect(alerts.some(a => a.type === 'loan_repayments_without_loan_record')).toBe(false);
+        });
+    });
 });
