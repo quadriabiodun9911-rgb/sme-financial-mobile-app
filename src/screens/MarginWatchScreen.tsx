@@ -45,6 +45,7 @@ import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
 import { detectSupplierPricePressure } from '../utils/supplierPricePressure';
 import { computeAffordableInventoryLevel } from '../utils/affordableInventory';
+import { computeSupplierCreditOfferAssessment } from '../utils/supplierCreditOffer';
 import { computeProductCashContribution, ProductCashContribution } from '../utils/productCashContribution';
 import { computeDiscretionaryCash } from '../utils/discretionaryCash';
 import { computeFxPurchaseImpact } from '../utils/fxPurchaseImpact';
@@ -83,6 +84,9 @@ export default function MarginWatchScreen() {
     const [sortBy, setSortBy] = useState<'efficiency' | 'revenue' | 'tiedUp' | 'profit'>('efficiency');
     const [fxAmount, setFxAmount] = useState('');
     const [fxRate, setFxRate] = useState('');
+    const [offerAmount, setOfferAmount] = useState('');
+    const [offerDueDays, setOfferDueDays] = useState('');
+    const [offerItemId, setOfferItemId] = useState<string | null>(null);
 
     const pressureFlags = useMemo(() => detectSupplierPricePressure(inventory), [inventory]);
 
@@ -94,6 +98,20 @@ export default function MarginWatchScreen() {
     const affordable = useMemo(
         () => computeAffordableInventoryLevel(transactions, finance.cashBalance, inventory),
         [transactions, finance.cashBalance, inventory]
+    );
+
+    const offerAmountNum = parseFloat(offerAmount) || 0;
+    const offerDueDaysNum = parseFloat(offerDueDays) || 0;
+    const creditOfferAssessment = useMemo(
+        () => (offerAmountNum > 0 && offerDueDaysNum > 0)
+            ? computeSupplierCreditOfferAssessment(
+                { amount: offerAmountNum, dueInDays: offerDueDaysNum, itemId: offerItemId ?? undefined },
+                transactions,
+                finance.cashBalance,
+                inventory,
+            )
+            : null,
+        [offerAmountNum, offerDueDaysNum, offerItemId, transactions, finance.cashBalance, inventory]
     );
 
     const fxAmountNum = parseFloat(fxAmount) || 0;
@@ -267,6 +285,72 @@ export default function MarginWatchScreen() {
                                 <Text style={s.affordMetaLabel}>already trapped in slow stock</Text>
                             </View>
                         </View>
+                    </SectionCard>
+
+                    {/* 2b. Supplier Credit Offer */}
+                    <SectionCard
+                        icon="truck"
+                        title="Supplier Credit Offer"
+                        subtitle="Can you afford to take this specific stock, on these specific payment terms"
+                    >
+                        <View style={s.fxInputRow}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={s.fieldLabel}>Offer amount</Text>
+                                <TextInput style={s.input} value={offerAmount} onChangeText={setOfferAmount} keyboardType="numeric" placeholder="e.g. 500000" placeholderTextColor={Colors.textMuted} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={s.fieldLabel}>Days to pay</Text>
+                                <TextInput style={s.input} value={offerDueDays} onChangeText={setOfferDueDays} keyboardType="numeric" placeholder="e.g. 30" placeholderTextColor={Colors.textMuted} />
+                            </View>
+                        </View>
+
+                        {inventory.length > 0 && (
+                            <>
+                                <Text style={s.fieldLabel}>Which item is this restocking? (optional)</Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.sm }}>
+                                    <View style={s.sortRow}>
+                                        <TouchableOpacity onPress={() => setOfferItemId(null)} style={[s.sortChip, offerItemId === null && s.sortChipActive]}>
+                                            <Text style={[s.sortChipText, offerItemId === null && s.sortChipTextActive]}>Not sure / new item</Text>
+                                        </TouchableOpacity>
+                                        {inventory.map(i => (
+                                            <TouchableOpacity key={i.id} onPress={() => setOfferItemId(i.id)} style={[s.sortChip, offerItemId === i.id && s.sortChipActive]}>
+                                                <Text style={[s.sortChipText, offerItemId === i.id && s.sortChipTextActive]}>{i.name}</Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </ScrollView>
+                            </>
+                        )}
+
+                        {!creditOfferAssessment ? (
+                            <View style={s.emptyBox}>
+                                <Icon name="truck" size={18} color={Colors.textMuted} />
+                                <Text style={s.emptyText}>Enter the offer amount and how many days you'd have to pay to see whether taking it is safe.</Text>
+                            </View>
+                        ) : (
+                            <>
+                                <View style={[
+                                    creditOfferAssessment.verdict === 'safe' ? s.verdictBoxSafe
+                                        : creditOfferAssessment.verdict === 'tight' ? s.verdictBoxTight
+                                        : s.verdictBoxRisky,
+                                ]}>
+                                    <Icon
+                                        name={creditOfferAssessment.verdict === 'safe' ? 'check-circle' : creditOfferAssessment.verdict === 'tight' ? 'alert-triangle' : 'x-circle'}
+                                        size={18}
+                                        color={creditOfferAssessment.verdict === 'safe' ? Colors.income : creditOfferAssessment.verdict === 'tight' ? Colors.warning : Colors.danger}
+                                    />
+                                    <Text style={[
+                                        s.verdictText,
+                                        { color: creditOfferAssessment.verdict === 'safe' ? Colors.income : creditOfferAssessment.verdict === 'tight' ? '#92400E' : Colors.danger },
+                                    ]}>
+                                        {creditOfferAssessment.verdict === 'safe' ? 'Looks safe to take' : creditOfferAssessment.verdict === 'tight' ? 'Workable, but tight' : 'Risky to take as-is'}
+                                    </Text>
+                                </View>
+                                {creditOfferAssessment.reasons.map((r, idx) => (
+                                    <Text key={idx} style={s.footnote}>{r}</Text>
+                                ))}
+                            </>
+                        )}
                     </SectionCard>
 
                     {/* 3. Discretionary Cash */}
@@ -486,6 +570,10 @@ const s = StyleSheet.create({
 
     warnBox: { flexDirection: 'row', gap: Spacing.sm, backgroundColor: '#FEF3C7', borderRadius: Radius.sm, padding: Spacing.md, alignItems: 'flex-start' },
     warnText: { flex: 1, fontSize: 12.5, color: '#92400E', lineHeight: 17 },
+    verdictBoxSafe: { flexDirection: 'row', gap: Spacing.sm, backgroundColor: Colors.income + '15', borderRadius: Radius.sm, padding: Spacing.md, alignItems: 'center', marginBottom: Spacing.xs },
+    verdictBoxTight: { flexDirection: 'row', gap: Spacing.sm, backgroundColor: '#FEF3C7', borderRadius: Radius.sm, padding: Spacing.md, alignItems: 'center', marginBottom: Spacing.xs },
+    verdictBoxRisky: { flexDirection: 'row', gap: Spacing.sm, backgroundColor: Colors.danger + '15', borderRadius: Radius.sm, padding: Spacing.md, alignItems: 'center', marginBottom: Spacing.xs },
+    verdictText: { fontSize: 14, fontWeight: '800' },
 
     riskBanner: {
         flexDirection: 'row', gap: Spacing.sm, backgroundColor: '#FEF3C7', borderRadius: Radius.md,

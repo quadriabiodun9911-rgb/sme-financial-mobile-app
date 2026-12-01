@@ -61,6 +61,9 @@ type FormState = {
     // See Transaction.project's own comment -- free text, shared with
     // whichever invoice (if any) this transaction is linked to.
     project: string;
+    // See Transaction.locationId's own comment. '' means unassigned, same
+    // convention as project above.
+    locationId: string;
     // Only meaningful when type is 'expense' -- see Transaction.costNature.
     costNature: '' | 'rd' | 'commercial';
     taxRate: string;
@@ -139,6 +142,7 @@ const EMPTY_FORM: FormState = {
     vendorCustomer: '',
     phone: '',
     project: '',
+    locationId: '',
     costNature: '',
     taxRate: '',
     vatInclusive: false,
@@ -167,6 +171,7 @@ function formFromTx(tx: Transaction): FormState {
         vendorCustomer:     name,
         phone:              phone,
         project:            tx.project ?? '',
+        locationId:         tx.locationId ?? '',
         costNature:         tx.costNature ?? '',
         taxRate:            tx.taxRate != null ? String(tx.taxRate) : '',
         // Always resets to exclusive-entry mode on edit -- what's stored is
@@ -233,7 +238,8 @@ function formatDateHeader(iso: string): string {
 }
 
 export default function TransactionsScreen() {
-    const { transactions, addTransaction, deleteTransaction, updateTransaction, settings, setCurrentScreen, navParams, invoices, markInvoiceStatus, language, isDemoMode, userRole, canViewFinancials } = useApp();
+    const { transactions, addTransaction, deleteTransaction, updateTransaction, settings, setCurrentScreen, navParams, invoices, markInvoiceStatus, language, isDemoMode, userRole, canViewFinancials, locations } = useApp();
+    const activeLocations = useMemo(() => locations.filter(l => l.isActive), [locations]);
     const canDelete = canDeleteTransactions(userRole);
     // 'viewer'/'external_accountant' can open this screen (see
     // rolePermissions.ts's EXTERNAL_ACCOUNTANT_ALLOWED_SCREENS/
@@ -550,6 +556,7 @@ export default function TransactionsScreen() {
             reference:          form.reference || undefined,
             vendorCustomer:     joinVendorCustomer(form.vendorCustomer, form.phone) || undefined,
             project:            form.project.trim() || undefined,
+            locationId:         form.locationId || undefined,
             // Cost nature only means something on an expense -- dropped
             // here rather than trusting the owner to have cleared the
             // picker after switching Type to income.
@@ -1503,6 +1510,27 @@ export default function TransactionsScreen() {
                                     </View>
                                 )}
                                 <Text style={styles.projectHint}>{t(language, 'projectHintLabel')}</Text>
+                                {activeLocations.length > 0 && (
+                                    <Field label="Location">
+                                        <View style={styles.categoryGrid}>
+                                            <TouchableOpacity
+                                                style={[styles.opt, !form.locationId && styles.optActive]}
+                                                onPress={() => setForm(f => ({ ...f, locationId: '' }))}
+                                            >
+                                                <Text style={[styles.optText, !form.locationId && styles.optTextActive]}>Unassigned</Text>
+                                            </TouchableOpacity>
+                                            {activeLocations.map(loc => (
+                                                <TouchableOpacity
+                                                    key={loc.id}
+                                                    style={[styles.opt, form.locationId === loc.id && styles.optActive]}
+                                                    onPress={() => setForm(f => ({ ...f, locationId: loc.id }))}
+                                                >
+                                                    <Text style={[styles.optText, form.locationId === loc.id && styles.optTextActive]}>{loc.name}</Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    </Field>
+                                )}
                                 {form.type === 'expense' && !form.equityMovement && (
                                     <Field label={t(language, 'costNatureLabel')}>
                                         <OptionRow

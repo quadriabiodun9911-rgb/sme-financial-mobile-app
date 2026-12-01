@@ -19,7 +19,7 @@ import { t } from '../utils/i18n';
 const DISMISSED_ALERTS_KEY = '@quad360/dismissed_alerts';
 
 export default function Header() {
-    const { user, logout, setCurrentScreen, goBack, currentScreen, finance, transactions, invoices, loans, staff, payrollRuns, settings, goals, budgets, assets, inventory, localAccounts, switchAccountDirect, teamMemberships, refreshTeamMemberships, switchBusiness, workspaceVersion, userRole, canViewFinancials, language, navigate } = useApp();
+    const { user, logout, setCurrentScreen, goBack, currentScreen, finance, transactions, invoices, loans, staff, payrollRuns, settings, goals, budgets, assets, inventory, localAccounts, switchAccountDirect, teamMemberships, refreshTeamMemberships, switchBusiness, workspaceVersion, userRole, canViewFinancials, language, navigate, locations, selectedLocationId, setSelectedLocationId } = useApp();
     const showBack = currentScreen !== 'dashboard' && currentScreen !== 'login';
     const { width } = useWindowDimensions();
     const isNarrow = width < 480;
@@ -145,6 +145,18 @@ export default function Header() {
         }
     }, [newBusinessName, settings?.currency, settings?.currencyCode, refreshTeamMemberships, switchBusiness]);
 
+    // Location switcher -- a separate control from the business switcher
+    // above (switcherOpen/switchBusiness): that one moves between entirely
+    // separate, siloed businesses; this one just changes which of the
+    // CURRENT business's locations the UI is filtering to. Only offered
+    // once there's a real choice to make -- a business with 0 or 1 active
+    // locations has nothing to switch between, and showing "All Locations"
+    // as the only option would just be clutter for the common case (see
+    // LocationsScreen's own "nothing changes until you add a second one").
+    const [locationSwitcherOpen, setLocationSwitcherOpen] = useState(false);
+    const activeLocations = useMemo(() => locations.filter(l => l.isActive), [locations]);
+    const selectedLocationName = activeLocations.find(l => l.id === selectedLocationId)?.name ?? 'All Locations';
+
     useEffect(() => {
         AsyncStorage.getItem(DISMISSED_ALERTS_KEY).then(raw => {
             if (raw) {
@@ -242,6 +254,19 @@ export default function Header() {
                         <Text style={styles.subtitle}>{user?.businessName || t(language, 'businessSuiteFallback')}</Text>
                     </View>
                 </TouchableOpacity>
+                {activeLocations.length > 1 && (
+                    <TouchableOpacity
+                        style={styles.locationPill}
+                        onPress={() => setLocationSwitcherOpen(true)}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Viewing ${selectedLocationName}. Switch location.`}
+                    >
+                        <Icon name="map-pin" size={11} color={Colors.primary} />
+                        <Text style={styles.locationPillText} numberOfLines={1}>{selectedLocationName}</Text>
+                        <Icon name="chevron-down" size={10} color={Colors.primary} />
+                    </TouchableOpacity>
+                )}
             </View>
             <View style={styles.right}>
                 {canViewFinancials && (
@@ -435,6 +460,49 @@ export default function Header() {
                     </TouchableOpacity>
                 </TouchableOpacity>
             </Modal>
+            <Modal
+                visible={locationSwitcherOpen}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setLocationSwitcherOpen(false)}
+            >
+                <TouchableOpacity style={styles.switcherBackdrop} activeOpacity={1} onPress={() => setLocationSwitcherOpen(false)}>
+                    <TouchableOpacity activeOpacity={1} style={styles.switcherSheet}>
+                        <Text style={styles.switcherTitle}>VIEWING</Text>
+                        <TouchableOpacity
+                            style={styles.switcherRow}
+                            onPress={() => { setSelectedLocationId(null); setLocationSwitcherOpen(false); }}
+                        >
+                            <View style={styles.switcherAvatar}>
+                                <Icon name="grid" size={16} color={Colors.primary} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.switcherName}>All Locations</Text>
+                                <Text style={styles.switcherEmail}>Combined across every store</Text>
+                            </View>
+                            {!selectedLocationId && <Icon name="check" size={16} color={Colors.primary} />}
+                        </TouchableOpacity>
+                        {activeLocations.map(loc => (
+                            <TouchableOpacity
+                                key={loc.id}
+                                style={styles.switcherRow}
+                                onPress={() => { setSelectedLocationId(loc.id); setLocationSwitcherOpen(false); }}
+                            >
+                                <View style={styles.switcherAvatar}>
+                                    <Icon name="map-pin" size={16} color={Colors.primary} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.switcherName} numberOfLines={1}>{loc.name}</Text>
+                                </View>
+                                {selectedLocationId === loc.id && <Icon name="check" size={16} color={Colors.primary} />}
+                            </TouchableOpacity>
+                        ))}
+                        <TouchableOpacity style={styles.switcherCancelBtn} onPress={() => setLocationSwitcherOpen(false)}>
+                            <Text style={styles.switcherCancelText}>{t(language, 'cancel')}</Text>
+                        </TouchableOpacity>
+                    </TouchableOpacity>
+                </TouchableOpacity>
+            </Modal>
         </View>
     );
 }
@@ -460,6 +528,14 @@ const styles = StyleSheet.create({
     },
     title:    { fontSize: 17, fontWeight: '800', color: Colors.textPrimary, letterSpacing: -0.3 },
     subtitle: { fontSize: 11, color: Colors.textMuted, fontWeight: '500' },
+    locationPill: {
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+        maxWidth: 140, marginLeft: Spacing.sm,
+        paddingHorizontal: 8, paddingVertical: 4,
+        backgroundColor: Colors.primary + '12', borderRadius: Radius.pill,
+        borderWidth: 1, borderColor: Colors.primary + '33',
+    },
+    locationPillText: { fontSize: 11, fontWeight: '700', color: Colors.primary, flexShrink: 1 },
     right:    { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
     iconBtn: {
         width: 34, height: 34, borderRadius: Radius.pill,

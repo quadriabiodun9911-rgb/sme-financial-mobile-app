@@ -68,8 +68,14 @@ export default function StickyMetricsHeader({ finance, currency, profitMayBeInco
     <View style={styles.container}>
       <View style={styles.metricsRow}>
         {metrics.map((metric, idx) => (
-          <View key={idx} style={styles.metricCard}>
-            <View style={styles.icon}><Icon name={metric.icon} size={18} color={Colors.textMuted} /></View>
+          <View
+            key={idx}
+            style={[
+              styles.metricCard,
+              { backgroundColor: metric.color + '14', borderColor: metric.color + '30' },
+            ]}
+          >
+            <View style={styles.icon}><Icon name={metric.icon} size={18} color={metric.color} /></View>
             <Text style={styles.metricLabel}>{metric.label}</Text>
             <Text style={[styles.metricValue, { color: metric.color }]}>
               {metric.label === 'Runway'
@@ -110,23 +116,23 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     flex: 1,
-    backgroundColor: Colors.bg,
     borderRadius: 12,
     padding: 10,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.border,
     ...Shadow.sm,
   },
   icon: {
     marginBottom: 4,
   },
   metricLabel: {
-    fontSize: 11,
+    fontSize: 10,
     color: Colors.textMuted,
-    fontWeight: '500',
+    fontWeight: '700',
     marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   metricValue: {
     fontSize: 13,

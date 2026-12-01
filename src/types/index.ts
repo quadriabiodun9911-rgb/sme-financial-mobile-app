@@ -32,6 +32,7 @@ export type Screen =
     | 'reconciliation'
     | 'credit-worthiness'
     | 'customer-ledger'
+    | 'locations'
     | 'onboarding-choice'
     | 'action-tracker'
     | 'financial-assessment'
@@ -86,6 +87,14 @@ export interface StaffMember {
     bankName?: string;
     accountNumber?: string;
     createdAt: string;
+    // A soft default, not a hard restriction -- this is which Location the
+    // Header's switcher opens to when this staff member signs in, sparing
+    // someone who always works the same branch from re-selecting it every
+    // time. It never limits WHAT they can see or do; a staff member can
+    // still switch to any location (or "All Locations") the same as an
+    // owner, per the staff-can-view/owner-can-edit split Location itself
+    // already draws.
+    assignedLocationId?: string;
 }
 
 export interface PayrollItem {
@@ -332,6 +341,15 @@ export interface Transaction {
     originalCurrencyCode?: string;
     originalAmount?: number;
     exchangeRate?: number;
+    // Which Location (see Location's own comment) this transaction belongs
+    // to -- undefined for a single-location business, or for anything
+    // recorded before this feature existed/not tied to one store in
+    // particular (e.g. a business-wide expense like insurance). Every
+    // report/scoring engine keeps reading the full, unfiltered transaction
+    // list exactly as before -- a screen that wants a per-location view
+    // filters by this field itself before calling into those engines,
+    // rather than this field changing what any of them compute.
+    locationId?: string;
 }
 
 export interface FinanceData {
@@ -727,6 +745,15 @@ export interface InventoryItem {
     // material -- see ProductionCostCalculator.tsx -- so this is additive
     // and never breaks an existing user who hasn't started tagging.
     itemType?: 'raw_material' | 'finished_good';
+    // Which Location this stock physically sits at -- undefined means
+    // "Unassigned" (every item predates this feature, or a single-location
+    // business that's never needed it). Unlike Transaction/Invoice,
+    // inventory is genuinely separate per location (the same SKU at two
+    // shops is two piles of real stock, not one ledger entry two locations
+    // happened to touch), so there's deliberately no business-wide
+    // "combine all locations" quantity -- Inventory filters to one location
+    // (or Unassigned) at a time rather than summing across them.
+    locationId?: string;
 }
 
 export interface PriceHistoryEntry {
@@ -847,6 +874,11 @@ export interface Invoice {
     // into the next invoice themselves. See recurringInvoices.ts.
     isRecurring?: boolean;
     recurringFrequency?: RecurringFrequency;
+    // Same Location tagging as Transaction.locationId -- see its comment.
+    // Propagated onto this invoice's linked income transaction the same way
+    // `project` already is (addInvoice/updateInvoice, OptimizedContexts.tsx),
+    // so the two stay in agreement for the same invoice.
+    locationId?: string;
 }
 
 // A vendor bill (money owed BY the business) -- the AP-side counterpart to
@@ -1348,6 +1380,25 @@ export interface CashPocket {
     name: string;
     amount: number;
     updatedAt: string; // ISO date
+}
+
+// A business's physical store/branch -- the unit a Transaction, Invoice, or
+// InventoryItem can optionally be tagged with (locationId, added separately
+// on those types) to support a business operating more than one location.
+// Deliberately NOT the same thing as the multi-business switcher
+// (createBusiness/switchBusiness, Header.tsx) -- that's several entirely
+// separate, siloed businesses under one login; a Location is one of several
+// branches WITHIN a single business, meant to roll up into that business's
+// one combined Business Health Score and lender export, never scored
+// separately. isActive lets a closed location stay in historical
+// reports/the comparison view without offering it in the switcher for new
+// records.
+export interface Location {
+    id: string;
+    name: string;
+    address?: string;
+    isActive: boolean;
+    createdAt: string; // ISO date
 }
 
 // Currency Accounts -- "what do I actually hold, across currencies," as an

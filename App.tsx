@@ -53,6 +53,7 @@ import PayrollScreen from './src/screens/PayrollScreen';
 import ReconciliationScreen from './src/screens/ReconciliationScreen';
 import CreditWorthinessScreen from './src/screens/CreditWorthinessScreen';
 import CustomerLedgerScreen from './src/screens/CustomerLedgerScreen';
+import LocationsScreen from './src/screens/LocationsScreen';
 import FinancialHealthScreen from './src/screens/FinancialHealthScreen';
 import BusinessPassportScreen from './src/screens/BusinessPassportScreen';
 import ScoreboardScreen from './src/screens/ScoreboardScreen';
@@ -276,6 +277,7 @@ function NavigatorContent() {
             )}
             {currentScreen === 'financial-health' && <FinancialHealthScreen />}
             {currentScreen === 'customer-ledger' && <CustomerLedgerScreen />}
+            {currentScreen === 'locations' && <LocationsScreen />}
             {currentScreen === 'business-passport' && (
                 <ProGate feature="Business Passport" description="A continuously-updating, lender-ready summary of your identity, health, risk, and credit readiness — exportable in one tap.">
                     <BusinessPassportScreen />

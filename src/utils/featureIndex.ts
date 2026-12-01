@@ -264,6 +264,12 @@ export const FEATURE_INDEX: FeatureEntry[] = [
         screen: 'customer-ledger',
     },
     {
+        id: 'locations', label: 'Locations', icon: '📍',
+        description: 'Manage your business\'s stores/branches and tag transactions, invoices, and inventory by location -- the Business Health Score always combines all of them',
+        keywords: ['location', 'branch', 'store', 'outlet', 'multi-store', 'multi-location', 'shop'],
+        screen: 'locations',
+    },
+    {
         id: 'financing-marketplace', label: 'Financing Marketplace', icon: '🤝',
         description: 'Sample financing products matched against your business — fit score, why, and what to improve for each',
         keywords: ['financing', 'lenders', 'loan marketplace', 'asset financing', 'working capital', 'invoice financing', 'trade finance', 'fit score'],

@@ -52,6 +52,7 @@ import { InventoryItem } from '../types';
 import { generatePDF, sharePDF } from '../utils/pdfExport';
 import { computeInventoryValue, computeInventoryWriteDownTotal } from '../utils/stockVelocity';
 import { computeMarginPct } from '../utils/priceHistory';
+import { computeLocationComparison } from '../utils/locationComparison';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { localDateStr, localMonthStr, addMonthsClamped } from '../utils/localDate';
@@ -71,7 +72,8 @@ type SubTab =
     | 'aging'
     | 'tax' | 'tax-filing' | 'tax-planning'
     | 'cashflow' | 'cashhealth' | 'workingcapitalhealth' | 'receivables-payroll'
-    | 'growth' | 'history' | 'quality' | 'customers' | 'products' | 'projects';
+    | 'growth' | 'history' | 'quality' | 'customers' | 'products' | 'projects'
+    | 'locations';
 
 const SECTION_TABS: Record<SectionKey, { key: SubTab; label: string }[]> = {
     statements: [
@@ -84,6 +86,7 @@ const SECTION_TABS: Record<SectionKey, { key: SubTab; label: string }[]> = {
         { key: 'receivables-payroll', label: 'Fee & Payroll Cash Flow' },
         { key: 'inventory',    label: 'Stock' },
         { key: 'accrual',      label: 'Accrual vs Cash' },
+        { key: 'locations',    label: 'Location Comparison' },
     ],
     customers: [
         { key: 'aging', label: 'Who Owes Me' },
@@ -114,9 +117,29 @@ const PERIODS: { key: ReportPeriod; label: string }[] = [
 ];
 
 export default function ReportsScreen() {
-    const { finance: allFinance, settings, updateSettings, transactions, assets, loans: loansList, navParams, inventory, invoices, setCurrentScreen, navigate, user, isDemoMode, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, staff } = useApp();
+    const { finance: allFinance, settings, updateSettings, transactions, assets, loans: loansList, navParams, inventory, invoices, setCurrentScreen, navigate, user, isDemoMode, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, staff, locations, selectedLocationId } = useApp();
     const { currency, targetMargin } = settings;
     const businessName = user?.businessName || 'Your Business';
+
+    // Filters only the period-based figures (P&L, the Balance Sheet tab's
+    // "Simple View" quick-glance cards, Working Capital). The formal,
+    // point-in-time statements (Balance Sheet, Cash Flow, Changes in Equity)
+    // intentionally keep reading raw `transactions` below -- cash, assets and
+    // loans aren't split per location in this app's model, so a cumulative
+    // snapshot can only ever be business-wide. allFinance/the Business Health
+    // Score are untouched by this for the same reason.
+    const viewingLocation = useMemo(
+        () => selectedLocationId ? locations.find(l => l.id === selectedLocationId) ?? null : null,
+        [locations, selectedLocationId],
+    );
+    const locationTransactions = useMemo(
+        () => viewingLocation ? transactions.filter(t => t.locationId === viewingLocation.id) : transactions,
+        [transactions, viewingLocation],
+    );
+    const locationInvoices = useMemo(
+        () => viewingLocation ? invoices.filter(i => i.locationId === viewingLocation.id) : invoices,
+        [invoices, viewingLocation],
+    );
 
     const [showLanding, setShowLanding] = useState(false);
     const [section, setSection]       = useState<SectionKey>('statements');
@@ -130,9 +153,13 @@ export default function ReportsScreen() {
     // (deep-link validation, section switching) stays a single source of
     // truth.
     const isServiceOnly = settings?.businessType === 'service';
-    const visibleTabsFor = (s: SectionKey) => isServiceOnly
-        ? SECTION_TABS[s].filter(t => t.key !== 'inventory' && t.key !== 'products')
-        : SECTION_TABS[s];
+    // Location Comparison is a dead end the same way Stock is for a
+    // service-only business -- nothing to compare with only one location.
+    const hasMultipleLocations = locations.filter(l => l.isActive).length > 1;
+    const visibleTabsFor = (s: SectionKey) => SECTION_TABS[s].filter(t =>
+        !(isServiceOnly && (t.key === 'inventory' || t.key === 'products')) &&
+        !(t.key === 'locations' && !hasMultipleLocations)
+    );
 
     // Fires on every tab switch, including the initial default tab, so it's
     // one effect rather than adding a track call to each of the ~20 tab
@@ -161,9 +188,43 @@ export default function ReportsScreen() {
     const [customRange, setCustomRange] = useState<DateRange>({ from: today, to: today });
 
     const filteredTx = useMemo(() => {
+        if (period === 'custom') return filterByDateRange(locationTransactions, customRange);
+        return filterByPeriod(locationTransactions, period);
+    }, [locationTransactions, period, customRange]);
+    // computeEnhancedPnL sums these directly as period expense, with no
+    // location awareness of its own -- passing the full business-wide
+    // arrays here while `filteredTx` is location-filtered would put every
+    // other location's bad debt, write-offs, and stock write-downs onto
+    // THIS location's P&L. Filtered by the underlying transaction/
+    // inventory item's own locationId, since none of these three carry one
+    // directly.
+    const locationBadDebtProvisions = useMemo(() => {
+        if (!viewingLocation) return badDebtProvisions;
+        const ids = new Set(locationTransactions.map(t => t.id));
+        return badDebtProvisions.filter(p => ids.has(p.transactionId));
+    }, [badDebtProvisions, locationTransactions, viewingLocation]);
+    const locationReceivableWriteOffs = useMemo(() => {
+        if (!viewingLocation) return receivableWriteOffs;
+        const ids = new Set(locationTransactions.map(t => t.id));
+        return receivableWriteOffs.filter(w => ids.has(w.transactionId));
+    }, [receivableWriteOffs, locationTransactions, viewingLocation]);
+    const locationInventoryWriteDowns = useMemo(() => {
+        if (!viewingLocation) return inventoryWriteDowns;
+        const ids = new Set(inventory.filter(i => i.locationId === viewingLocation.id).map(i => i.id));
+        return inventoryWriteDowns.filter(w => ids.has(w.inventoryItemId));
+    }, [inventoryWriteDowns, inventory, viewingLocation]);
+    // Same period window as filteredTx, but deliberately over EVERY
+    // location's transactions -- the Location Comparison tab's whole job is
+    // comparing them side by side, so it can't start from whichever one the
+    // Header happens to have selected.
+    const periodTxAllLocations = useMemo(() => {
         if (period === 'custom') return filterByDateRange(transactions, customRange);
         return filterByPeriod(transactions, period);
     }, [transactions, period, customRange]);
+    const locationComparison = useMemo(
+        () => computeLocationComparison(locations, periodTxAllLocations, invoices, inventory, receivableWriteOffs),
+        [locations, periodTxAllLocations, invoices, inventory, receivableWriteOffs],
+    );
     const activeAssets = useMemo(() => assets.filter((a: any) => a.status === 'active'), [assets]);
     const registeredAssetsValue = useMemo(
         () => activeAssets.reduce((sum: number, a: any) => sum + computeAssetCurrentValue(a), 0),
@@ -173,7 +234,7 @@ export default function ReportsScreen() {
         () => computeFinance(filteredTx, settings, registeredAssetsValue, activeAssets),
         [filteredTx, settings, registeredAssetsValue, activeAssets]
     );
-    const trend      = useMemo(() => computeMonthlyTrend(transactions, 6), [transactions]);
+    const trend      = useMemo(() => computeMonthlyTrend(locationTransactions, 6), [locationTransactions]);
     // Operating Margin / Cash Ratio / Debt-to-Cash-Flow -- the three
     // genuinely new readings financialRatiosEngine.ts adds beyond what
     // already existed elsewhere (see that file's own doc comment). Used to
@@ -195,23 +256,23 @@ export default function ReportsScreen() {
     // for why this matters specifically for badDebtExpense.
     const pnlPeriodEnd = period === 'custom' ? customRange.to : today;
     const enhPnL     = useMemo(
-        () => computeEnhancedPnL(filteredTx, assets, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, pnlPeriodEnd),
-        [filteredTx, assets, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, pnlPeriodEnd]
+        () => computeEnhancedPnL(filteredTx, assets, locationBadDebtProvisions, locationReceivableWriteOffs, locationInventoryWriteDowns, pnlPeriodEnd),
+        [filteredTx, assets, locationBadDebtProvisions, locationReceivableWriteOffs, locationInventoryWriteDowns, pnlPeriodEnd]
     );
     // Exactly the transactions enhPnL.revenue was summed from -- see
     // computeEnhancedPnL's own revenue line -- so the P&L's drill-down
     // panel can never disagree with the total it's explaining.
     const revenueTransactions = useMemo(() => filteredTx.filter(t => t.type === 'income'), [filteredTx]);
-    const wcMetrics  = useMemo(() => computeWorkingCapitalMetrics(filteredTx, invoices, receivableWriteOffs), [filteredTx, invoices, receivableWriteOffs]);
+    const wcMetrics  = useMemo(() => computeWorkingCapitalMetrics(filteredTx, locationInvoices, receivableWriteOffs), [filteredTx, locationInvoices, receivableWriteOffs]);
     const revenueByPaymentMethod = useMemo(() => computeRevenueByPaymentMethod(filteredTx), [filteredTx]);
     const bizSize    = classifyBusinessSize(enhPnL.revenue);
 
     const prevFinance = useMemo(() => {
         if (period === 'all' || period === 'custom') return null;
         const { previous } = getPreviousPeriodRange(period);
-        const prevTx = filterByDateRange(transactions, previous);
+        const prevTx = filterByDateRange(locationTransactions, previous);
         return computeFinance(prevTx, settings);
-    }, [period, transactions, settings]);
+    }, [period, locationTransactions, settings]);
 
     // Shared with BalanceSheetComparisonTable below (same manual-entry
     // fields feeding both) so the formal Balance Sheet statement's figures
@@ -626,6 +687,15 @@ export default function ReportsScreen() {
             <ScrollView style={styles.scroll}>
                 <View style={styles.pad}>
 
+                    {viewingLocation && (activeTab === 'balancesheet' || activeTab === 'pnl' || activeTab === 'tax') && (
+                        <View style={styles.locationBanner}>
+                            <Icon name="map-pin" size={12} color={Colors.primary} />
+                            <Text style={styles.locationBannerText}>
+                                Showing {viewingLocation.name} only -- period figures below are just this location's; any formal, point-in-time statement still covers the whole business.
+                            </Text>
+                        </View>
+                    )}
+
                     {/* ── BALANCE SHEET ────────────────────────────────── */}
                     {activeTab === 'balancesheet' && (
                         <View>
@@ -735,7 +805,7 @@ export default function ReportsScreen() {
                                 Quarterly/Yearly above should show the Jan-Dec
                                 breakdown right away, not after scrolling past the
                                 whole P&L card and chart. */}
-                            <PeriodComparisonTable businessName={businessName} transactions={transactions} currency={currency} />
+                            <PeriodComparisonTable businessName={businessName} transactions={locationTransactions} currency={currency} />
 
                             <View style={styles.card}>
                                 <Text style={styles.cardTitle}>Money Owed To / By You</Text>
@@ -795,6 +865,11 @@ export default function ReportsScreen() {
                         </View>
                     )}
 
+                    {/* ── LOCATION COMPARISON ──────────────────────────── */}
+                    {activeTab === 'locations' && (
+                        <LocationComparisonTab comparison={locationComparison} currency={currency} periodLabel={periodDateLabel} />
+                    )}
+
                     {/* ── AGING ────────────────────────────────────────── */}
                     {activeTab === 'aging' && <AgingReport />}
 
@@ -803,7 +878,7 @@ export default function ReportsScreen() {
                         <>
                             <TaxSummary
                                 periodTransactions={filteredTx}
-                                allTransactions={transactions}
+                                allTransactions={locationTransactions}
                                 currency={currency}
                                 periodLabel={periodDateLabel}
                                 onOpenTaxPlanning={() => setActiveTab('tax-planning')}
@@ -1349,6 +1424,64 @@ function KpiRow({ items }: { items: { label: string; value: string; color: strin
     );
 }
 
+// Revenue/profit side-by-side plus a per-location detail card -- the
+// payoff of Location being a real field on Transaction/Invoice/
+// InventoryItem rather than just a view filter (see locationComparison.ts).
+// Deliberately ignores the Header's own selected Location: comparing
+// locations against each other only makes sense starting from every one
+// of them, not whichever single one happens to be selected right now.
+function LocationComparisonTab({ comparison, currency, periodLabel }: {
+    comparison: ReturnType<typeof computeLocationComparison>; currency: string; periodLabel: string;
+}) {
+    const { rows } = comparison;
+    const fmt = (n: number) => `${currency}${Math.round(n).toLocaleString()}`;
+
+    if (rows.length === 0) {
+        return (
+            <View style={chartStyles.card}>
+                <Text style={chartStyles.title}>Location Comparison</Text>
+                <Text style={chartStyles.empty}>Add a second Location in Settings to compare them here.</Text>
+            </View>
+        );
+    }
+
+    return (
+        <View>
+            <View style={chartStyles.card}>
+                <Text style={chartStyles.title}>Revenue vs. Profit by Location</Text>
+                <Text style={{ fontSize: 11, color: Colors.textMuted, marginBottom: 8 }}>{periodLabel}</Text>
+                <GroupedBarChart
+                    labels={rows.map(r => r.name)}
+                    series={[
+                        { label: 'Revenue', color: Colors.income, values: rows.map(r => r.revenue) },
+                        { label: 'Profit',  color: Colors.primary, values: rows.map(r => r.profit) },
+                    ]}
+                />
+            </View>
+
+            {rows.map(row => (
+                <View key={row.id ?? 'unassigned'} style={styles.card}>
+                    <Text style={styles.cardTitle}>{row.name}</Text>
+                    <StatRow label="Revenue"               value={fmt(row.revenue)} color={Colors.income} />
+                    <StatRow label="Expenses"               value={fmt(row.expense)} color={Colors.expense} />
+                    <StatRow label="Profit"                 value={fmt(row.profit)}  color={row.profit >= 0 ? Colors.income : Colors.expense} bold />
+                    <StatRow label="Margin"                 value={`${row.marginPct.toFixed(1)}%`} color={Colors.textSecondary} />
+                    <StatRow label="Transactions"           value={String(row.transactionCount)} color={Colors.textSecondary} />
+                    <StatRow label="Customers Owe"          value={fmt(row.accountsReceivable)} color={Colors.income} />
+                    <StatRow label="Stock Value"            value={fmt(row.inventoryValue)} color={Colors.asset} />
+                    <StatRow label="Stock Items"            value={String(row.inventoryItemCount)} color={Colors.textSecondary} />
+                </View>
+            ))}
+
+            {comparison.hasUnassigned && (
+                <Text style={styles.note}>
+                    "Unassigned" is everything recorded before locations were set up, or never given one -- tag it with a Location on the Transactions, Invoices, or Stock screen to split it out.
+                </Text>
+            )}
+        </View>
+    );
+}
+
 function MonthlyChart({ trend, currency }: { trend: MonthlyPoint[]; currency: string }) {
     return (
         <View style={chartStyles.card}>
@@ -1373,6 +1506,9 @@ const styles = StyleSheet.create({
     safe:   { flex: 1, backgroundColor: Colors.bg },
     scroll: { flex: 1 },
     pad:    { padding: 16 },
+
+    locationBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primary + '12', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 },
+    locationBannerText: { fontSize: 11.5, color: Colors.primary, fontWeight: '600', flex: 1 },
 
     redirectCard:  { backgroundColor: Colors.surface, borderRadius: 14, padding: 20 },
     redirectTitle: { fontSize: 16, fontWeight: '800', color: Colors.textPrimary, marginBottom: 8 },

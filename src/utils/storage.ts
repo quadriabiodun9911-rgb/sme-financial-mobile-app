@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CryptoJS from 'crypto-js';
-import { Transaction, BusinessSettings, FinancialGoal, Invoice, Bill, TeamMember, Language, Asset, InventoryItem, Loan, Budget, StaffMember, PayrollRun, FinancingContextData, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, FxRateSnapshot, Account, JournalEntry, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment } from '../types';
+import { Transaction, BusinessSettings, FinancialGoal, Invoice, Bill, TeamMember, Language, Asset, InventoryItem, Loan, Budget, StaffMember, PayrollRun, FinancingContextData, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, FxRateSnapshot, Account, JournalEntry, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location } from '../types';
 import { supabase } from './supabase';
 import {
     savePinSecurely, loadPinSecurely, clearPinSecurely, clearAllSecureData, saveAuthSecretSecurely, loadAuthSecretSecurely, clearAuthSecretSecurely,
@@ -1342,6 +1342,81 @@ export async function loadCurrencyAccounts(): Promise<CurrencyAccount[] | null> 
     return safeParse<CurrencyAccount[]>(raw);
 }
 
+// ─── Locations ──────────────────────────────────────────────────────────────
+// A business's physical stores/branches (see Location in types/index.ts for
+// why this is deliberately separate from the multi-business switcher's
+// team_members rows). Same JSONB-blob-per-row shape and sync pattern as
+// Cash Pockets (005_cash_pockets_table.sql) / Currency Accounts above, with
+// the current "owner OR active team member" RLS shape from the start (see
+// 054_locations_table.sql).
+
+const LOCATIONS_KEY = '@quad360/locations';
+
+export async function saveLocations(locations: Location[]): Promise<void> {
+    await AsyncStorage.setItem(LOCATIONS_KEY, JSON.stringify(locations));
+    const ownerId = await getWorkspaceOwnerId();
+    if (!ownerId) return;
+    const ids = locations.map(l => l.id);
+    await markPendingSync('locations', ids);
+    try {
+        if (locations.length > 0) {
+            const rows = locations.map(l => ({
+                id: l.id,
+                user_id: ownerId,
+                data: l,
+                updated_at: new Date().toISOString(),
+            }));
+            const { error } = await supabase.from('locations').upsert(rows, { onConflict: 'id' });
+            if (error) {
+                logSyncError('locations', 'upsert', error);
+                await enqueue({ table: 'locations', op: 'upsert', rows, userId: ownerId });
+                return;
+            }
+        }
+        await clearPendingSync('locations', ids);
+    } catch (e) {
+        logSyncError('locations', 'sync', e);
+        const rows = locations.map(l => ({ id: l.id, user_id: ownerId, data: l, updated_at: new Date().toISOString() }));
+        await enqueue({ table: 'locations', op: 'upsert', rows, userId: ownerId });
+    }
+}
+
+export async function deleteLocationRemote(id: string): Promise<void> {
+    const ownerId = await getWorkspaceOwnerId();
+    if (!ownerId) return;
+    try {
+        const { error } = await supabase.from('locations').delete().eq('id', id);
+        if (error) throw error;
+    } catch (e) {
+        logSyncError('locations', 'delete', e);
+        await enqueue({ table: 'locations', op: 'delete', rows: [id], userId: ownerId });
+    }
+}
+
+export async function loadLocations(): Promise<Location[] | null> {
+    const ownerId = await getWorkspaceOwnerId();
+    if (ownerId) {
+        try {
+            const { data, error } = await supabase.from('locations').select('data').eq('user_id', ownerId);
+            // A successful query with zero rows is authoritative (the
+            // workspace genuinely has none), not "try local instead" --
+            // falling through to a stale local cache here could resurrect
+            // locations already deleted from another device, or another
+            // workspace's locations after a business switch. Same fix
+            // already applied to currency_accounts above.
+            if (!error && data) {
+                const locations = data.map(r => r.data as Location);
+                const merged = await mergePendingRows('locations', locations, LOCATIONS_KEY);
+                await AsyncStorage.setItem(LOCATIONS_KEY, JSON.stringify(merged));
+                return merged;
+            }
+            if (error) logSyncError('locations', 'load', error);
+        } catch (e) { logSyncError('locations', 'load', e); }
+    }
+    const raw = await AsyncStorage.getItem(LOCATIONS_KEY);
+    return safeParse<Location[]>(raw);
+}
+
 // ─── Team Members ─────────────────────────────────────────────────────────────
 export async function loadTeamMembers(): Promise<TeamMember[]> {
     // getWorkspaceOwnerId() -- same fix as inviteTeamMember: an admin
@@ -1712,6 +1787,9 @@ export async function saveInventory(items: InventoryItem[]): Promise<void> {
             // Received" action is lost the moment this device's cache is
             // rebuilt from Supabase (next launch, or a second device).
             pending_deliveries: item.pendingDeliveries ?? [],
+            // Same gap as pending_deliveries above, reopened by locationId
+            // (added this same multi-location feature) -- see migration 055.
+            location_id: item.locationId ?? null,
             created_at: item.createdAt,
             updated_at: item.updatedAt,
         }));
@@ -1772,6 +1850,7 @@ export async function loadInventory(): Promise<InventoryItem[] | null> {
                     stockCountHistory: row.stock_count_history && row.stock_count_history.length > 0 ? row.stock_count_history : undefined,
                     batches: row.batches && row.batches.length > 0 ? row.batches : undefined,
                     pendingDeliveries: row.pending_deliveries && row.pending_deliveries.length > 0 ? row.pending_deliveries : undefined,
+                    locationId: row.location_id ?? undefined,
                     createdAt: row.created_at,
                     updatedAt: row.updated_at,
                 } as InventoryItem));
@@ -1821,6 +1900,7 @@ export async function loadInventoryForOwner(ownerId: string): Promise<InventoryI
             stockCountHistory: row.stock_count_history && row.stock_count_history.length > 0 ? row.stock_count_history : undefined,
             batches: row.batches && row.batches.length > 0 ? row.batches : undefined,
             pendingDeliveries: row.pending_deliveries && row.pending_deliveries.length > 0 ? row.pending_deliveries : undefined,
+            locationId: row.location_id ?? undefined,
             createdAt: row.created_at,
             updatedAt: row.updated_at,
         } as InventoryItem));
@@ -1837,6 +1917,19 @@ export async function saveLanguage(lang: Language): Promise<void> {
 export async function loadLanguage(): Promise<Language> {
     const raw = await AsyncStorage.getItem(KEYS.language);
     return (raw as Language) ?? 'en';
+}
+
+// Which Location this device is currently viewing -- per-device, same as
+// Language above, never synced (see Location's own comment in types/index.ts
+// for why this is a view preference, not business data). Empty string
+// stored for "All Locations" since AsyncStorage can't hold null directly.
+const SELECTED_LOCATION_KEY = '@quad360/selectedLocationId';
+export async function saveSelectedLocationId(id: string | null): Promise<void> {
+    await AsyncStorage.setItem(SELECTED_LOCATION_KEY, id ?? '');
+}
+export async function loadSelectedLocationId(): Promise<string | null> {
+    const raw = await AsyncStorage.getItem(SELECTED_LOCATION_KEY);
+    return raw || null;
 }
 
 // ─── Capital Commitments ────────────────────────────────────────────────────
@@ -2509,6 +2602,7 @@ export interface AppBackup {
     inventory?: InventoryItem[];
     cashPockets?: CashPocket[];
     currencyAccounts?: CurrencyAccount[];
+    locations?: Location[];
     staff?: StaffMember[];
     payrollRuns?: PayrollRun[];
     capitalCommitments?: CapitalCommitment[];
@@ -2531,6 +2625,7 @@ export interface ExportInput {
     inventory: InventoryItem[];
     cashPockets: CashPocket[];
     currencyAccounts: CurrencyAccount[];
+    locations: Location[];
     staff: StaffMember[];
     payrollRuns: PayrollRun[];
     capitalCommitments: CapitalCommitment[];
@@ -2588,6 +2683,7 @@ export async function importAllData(json: string): Promise<AppBackup> {
     if (parsed.inventory) restores.push(saveInventory(parsed.inventory));
     if (parsed.cashPockets) restores.push(saveCashPockets(parsed.cashPockets));
     if (parsed.currencyAccounts) restores.push(saveCurrencyAccounts(parsed.currencyAccounts));
+    if (parsed.locations) restores.push(saveLocations(parsed.locations));
     if (parsed.staff) restores.push(saveStaff(parsed.staff));
     if (parsed.payrollRuns) restores.push(savePayrollRuns(parsed.payrollRuns));
     if (parsed.capitalCommitments) restores.push(saveCapitalCommitments(parsed.capitalCommitments));
@@ -2618,7 +2714,7 @@ export async function importAllData(json: string): Promise<AppBackup> {
 const FINANCIAL_CACHE_KEYS = [
     KEYS.transactions, KEYS.settings, KEYS.goals, KEYS.invoices,
     KEYS.assets, KEYS.loans, KEYS.staff, KEYS.payrollRuns,
-    '@quad360/inventory', '@quad360/budgets', CASH_POCKETS_KEY, CURRENCY_ACCOUNTS_KEY, CAPITAL_COMMITMENTS_KEY,
+    '@quad360/inventory', '@quad360/budgets', CASH_POCKETS_KEY, CURRENCY_ACCOUNTS_KEY, CAPITAL_COMMITMENTS_KEY, LOCATIONS_KEY,
     'quad360_tactic_executions_v1', 'quad360_tactic_outcomes_v1', '@quad360/financing',
     ...SNAPSHOT_HISTORY_KEYS,
     // transactionCategorization.ts's learned category-correction rules --
