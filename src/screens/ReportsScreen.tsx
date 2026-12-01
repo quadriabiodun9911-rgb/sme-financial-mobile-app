@@ -52,6 +52,7 @@ import { InventoryItem } from '../types';
 import { generatePDF, sharePDF } from '../utils/pdfExport';
 import { computeInventoryValue, computeInventoryWriteDownTotal } from '../utils/stockVelocity';
 import { computeMarginPct } from '../utils/priceHistory';
+import { computeLocationComparison } from '../utils/locationComparison';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { localDateStr, localMonthStr, addMonthsClamped } from '../utils/localDate';
@@ -71,7 +72,8 @@ type SubTab =
     | 'aging'
     | 'tax' | 'tax-filing' | 'tax-planning'
     | 'cashflow' | 'cashhealth' | 'workingcapitalhealth' | 'receivables-payroll'
-    | 'growth' | 'history' | 'quality' | 'customers' | 'products' | 'projects';
+    | 'growth' | 'history' | 'quality' | 'customers' | 'products' | 'projects'
+    | 'locations';
 
 const SECTION_TABS: Record<SectionKey, { key: SubTab; label: string }[]> = {
     statements: [
@@ -84,6 +86,7 @@ const SECTION_TABS: Record<SectionKey, { key: SubTab; label: string }[]> = {
         { key: 'receivables-payroll', label: 'Fee & Payroll Cash Flow' },
         { key: 'inventory',    label: 'Stock' },
         { key: 'accrual',      label: 'Accrual vs Cash' },
+        { key: 'locations',    label: 'Location Comparison' },
     ],
     customers: [
         { key: 'aging', label: 'Who Owes Me' },
@@ -150,9 +153,13 @@ export default function ReportsScreen() {
     // (deep-link validation, section switching) stays a single source of
     // truth.
     const isServiceOnly = settings?.businessType === 'service';
-    const visibleTabsFor = (s: SectionKey) => isServiceOnly
-        ? SECTION_TABS[s].filter(t => t.key !== 'inventory' && t.key !== 'products')
-        : SECTION_TABS[s];
+    // Location Comparison is a dead end the same way Stock is for a
+    // service-only business -- nothing to compare with only one location.
+    const hasMultipleLocations = locations.filter(l => l.isActive).length > 1;
+    const visibleTabsFor = (s: SectionKey) => SECTION_TABS[s].filter(t =>
+        !(isServiceOnly && (t.key === 'inventory' || t.key === 'products')) &&
+        !(t.key === 'locations' && !hasMultipleLocations)
+    );
 
     // Fires on every tab switch, including the initial default tab, so it's
     // one effect rather than adding a track call to each of the ~20 tab
@@ -184,6 +191,18 @@ export default function ReportsScreen() {
         if (period === 'custom') return filterByDateRange(locationTransactions, customRange);
         return filterByPeriod(locationTransactions, period);
     }, [locationTransactions, period, customRange]);
+    // Same period window as filteredTx, but deliberately over EVERY
+    // location's transactions -- the Location Comparison tab's whole job is
+    // comparing them side by side, so it can't start from whichever one the
+    // Header happens to have selected.
+    const periodTxAllLocations = useMemo(() => {
+        if (period === 'custom') return filterByDateRange(transactions, customRange);
+        return filterByPeriod(transactions, period);
+    }, [transactions, period, customRange]);
+    const locationComparison = useMemo(
+        () => computeLocationComparison(locations, periodTxAllLocations, invoices, inventory, receivableWriteOffs),
+        [locations, periodTxAllLocations, invoices, inventory, receivableWriteOffs],
+    );
     const activeAssets = useMemo(() => assets.filter((a: any) => a.status === 'active'), [assets]);
     const registeredAssetsValue = useMemo(
         () => activeAssets.reduce((sum: number, a: any) => sum + computeAssetCurrentValue(a), 0),
@@ -824,6 +843,11 @@ export default function ReportsScreen() {
                         </View>
                     )}
 
+                    {/* ── LOCATION COMPARISON ──────────────────────────── */}
+                    {activeTab === 'locations' && (
+                        <LocationComparisonTab comparison={locationComparison} currency={currency} periodLabel={periodDateLabel} />
+                    )}
+
                     {/* ── AGING ────────────────────────────────────────── */}
                     {activeTab === 'aging' && <AgingReport />}
 
@@ -1374,6 +1398,64 @@ function KpiRow({ items }: { items: { label: string; value: string; color: strin
                     <Text style={[kpiStyles.value, { color: item.color }]}>{item.value}</Text>
                 </View>
             ))}
+        </View>
+    );
+}
+
+// Revenue/profit side-by-side plus a per-location detail card -- the
+// payoff of Location being a real field on Transaction/Invoice/
+// InventoryItem rather than just a view filter (see locationComparison.ts).
+// Deliberately ignores the Header's own selected Location: comparing
+// locations against each other only makes sense starting from every one
+// of them, not whichever single one happens to be selected right now.
+function LocationComparisonTab({ comparison, currency, periodLabel }: {
+    comparison: ReturnType<typeof computeLocationComparison>; currency: string; periodLabel: string;
+}) {
+    const { rows } = comparison;
+    const fmt = (n: number) => `${currency}${Math.round(n).toLocaleString()}`;
+
+    if (rows.length === 0) {
+        return (
+            <View style={chartStyles.card}>
+                <Text style={chartStyles.title}>Location Comparison</Text>
+                <Text style={chartStyles.empty}>Add a second Location in Settings to compare them here.</Text>
+            </View>
+        );
+    }
+
+    return (
+        <View>
+            <View style={chartStyles.card}>
+                <Text style={chartStyles.title}>Revenue vs. Profit by Location</Text>
+                <Text style={{ fontSize: 11, color: Colors.textMuted, marginBottom: 8 }}>{periodLabel}</Text>
+                <GroupedBarChart
+                    labels={rows.map(r => r.name)}
+                    series={[
+                        { label: 'Revenue', color: Colors.income, values: rows.map(r => r.revenue) },
+                        { label: 'Profit',  color: Colors.primary, values: rows.map(r => r.profit) },
+                    ]}
+                />
+            </View>
+
+            {rows.map(row => (
+                <View key={row.id ?? 'unassigned'} style={styles.card}>
+                    <Text style={styles.cardTitle}>{row.name}</Text>
+                    <StatRow label="Revenue"               value={fmt(row.revenue)} color={Colors.income} />
+                    <StatRow label="Expenses"               value={fmt(row.expense)} color={Colors.expense} />
+                    <StatRow label="Profit"                 value={fmt(row.profit)}  color={row.profit >= 0 ? Colors.income : Colors.expense} bold />
+                    <StatRow label="Margin"                 value={`${row.marginPct.toFixed(1)}%`} color={Colors.textSecondary} />
+                    <StatRow label="Transactions"           value={String(row.transactionCount)} color={Colors.textSecondary} />
+                    <StatRow label="Customers Owe"          value={fmt(row.accountsReceivable)} color={Colors.income} />
+                    <StatRow label="Stock Value"            value={fmt(row.inventoryValue)} color={Colors.asset} />
+                    <StatRow label="Stock Items"            value={String(row.inventoryItemCount)} color={Colors.textSecondary} />
+                </View>
+            ))}
+
+            {comparison.hasUnassigned && (
+                <Text style={styles.note}>
+                    "Unassigned" is everything recorded before locations were set up, or never given one -- tag it with a Location on the Transactions, Invoices, or Stock screen to split it out.
+                </Text>
+            )}
         </View>
     );
 }
