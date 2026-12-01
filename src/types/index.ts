@@ -333,6 +333,15 @@ export interface Transaction {
     originalCurrencyCode?: string;
     originalAmount?: number;
     exchangeRate?: number;
+    // Which Location (see Location's own comment) this transaction belongs
+    // to -- undefined for a single-location business, or for anything
+    // recorded before this feature existed/not tied to one store in
+    // particular (e.g. a business-wide expense like insurance). Every
+    // report/scoring engine keeps reading the full, unfiltered transaction
+    // list exactly as before -- a screen that wants a per-location view
+    // filters by this field itself before calling into those engines,
+    // rather than this field changing what any of them compute.
+    locationId?: string;
 }
 
 export interface FinanceData {
@@ -848,6 +857,11 @@ export interface Invoice {
     // into the next invoice themselves. See recurringInvoices.ts.
     isRecurring?: boolean;
     recurringFrequency?: RecurringFrequency;
+    // Same Location tagging as Transaction.locationId -- see its comment.
+    // Propagated onto this invoice's linked income transaction the same way
+    // `project` already is (addInvoice/updateInvoice, OptimizedContexts.tsx),
+    // so the two stay in agreement for the same invoice.
+    locationId?: string;
 }
 
 // A vendor bill (money owed BY the business) -- the AP-side counterpart to

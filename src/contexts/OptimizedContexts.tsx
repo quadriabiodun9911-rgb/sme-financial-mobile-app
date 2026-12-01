@@ -3362,6 +3362,7 @@ export function useApp() {
           reference: invoice.invoiceNumber,
           vendorCustomer: invoice.clientName || undefined,
           project: invoice.project || undefined,
+          locationId: invoice.locationId || undefined,
           dueDate: invoice.dueDate,
         } as any);
       }
@@ -3388,6 +3389,7 @@ export function useApp() {
           description: `Invoice ${after.invoiceNumber}: ${after.clientName || 'Customer'}`,
           vendorCustomer: after.clientName || undefined,
           project: after.project || undefined,
+          locationId: after.locationId || undefined,
           dueDate: after.dueDate,
           ...(txStatus ? { status: txStatus } : {}),
         });
@@ -3409,6 +3411,7 @@ export function useApp() {
           reference: after.invoiceNumber,
           vendorCustomer: after.clientName || undefined,
           project: after.project || undefined,
+          locationId: after.locationId || undefined,
           dueDate: after.dueDate,
         } as any);
       }
@@ -3620,6 +3623,7 @@ export function useApp() {
           reference: inv.invoiceNumber,
           vendorCustomer: inv.clientName || undefined,
           project: inv.project || undefined,
+          locationId: inv.locationId || undefined,
           dueDate: inv.dueDate,
         } as any);
       }

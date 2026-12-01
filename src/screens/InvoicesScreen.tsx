@@ -49,7 +49,8 @@ function lineItemTotal(li: InvoiceLineItem): number {
 }
 
 export default function InvoicesScreen() {
-    const { invoices, addInvoice, updateInvoice, deleteInvoice, markInvoiceStatus, settings, updateSettings, user, navigate, navParams, clearNavParamsFlag, language, transactions, updateTransaction, canViewFinancials } = useApp();
+    const { invoices, addInvoice, updateInvoice, deleteInvoice, markInvoiceStatus, settings, updateSettings, user, navigate, navParams, clearNavParamsFlag, language, transactions, updateTransaction, canViewFinancials, locations } = useApp();
+    const activeLocations = useMemo(() => locations.filter(l => l.isActive), [locations]);
     const currency = settings.currency;
 
     // Modal renders via a portal on web, outside App.tsx's width constraint --
@@ -97,6 +98,7 @@ export default function InvoicesScreen() {
     // (OptimizedContexts.tsx), so a project's revenue shows up under
     // Reports → Projects from the moment the invoice is created.
     const [project, setProject]             = useState('');
+    const [locationId, setLocationId]       = useState('');
     const [lineItems, setLineItems]         = useState<InvoiceLineItem[]>([{ ...EMPTY_LINE }]);
     const [earlyDiscountPct, setEarlyDiscountPct]   = useState('');
     const [earlyDiscountDays, setEarlyDiscountDays] = useState('');
@@ -193,7 +195,7 @@ export default function InvoicesScreen() {
 
     const resetForm = () => {
         setClientName(''); setClientEmail(''); setClientPhone(''); setClientAddress('');
-        setDueDate(''); setIssueDate(''); setNotes(''); setProject('');
+        setDueDate(''); setIssueDate(''); setNotes(''); setProject(''); setLocationId('');
         setLineItems([{ ...EMPTY_LINE }]);
         setEarlyDiscountPct(''); setEarlyDiscountDays('');
         setIsRecurring(false); setRecurringFrequency('monthly');
@@ -227,6 +229,7 @@ export default function InvoicesScreen() {
         setIssueDate(inv.issueDate ?? '');
         setNotes(inv.notes ?? '');
         setProject(inv.project ?? '');
+        setLocationId(inv.locationId ?? '');
         setLineItems(inv.lineItems?.length ? inv.lineItems : [{ ...EMPTY_LINE }]);
         setEarlyDiscountPct(inv.earlyPaymentDiscountPct ? String(inv.earlyPaymentDiscountPct) : '');
         setEarlyDiscountDays(inv.earlyPaymentDiscountDays ? String(inv.earlyPaymentDiscountDays) : '');
@@ -323,6 +326,7 @@ export default function InvoicesScreen() {
             lineItems,
             notes,
             project: project.trim() || undefined,
+            locationId: locationId || undefined,
             status: (preserveStatus ? 'paid' : (asDraft ? 'draft' : 'sent')) as InvoiceStatus,
             ...totals,
             earlyPaymentDiscountPct: parseFloat(earlyDiscountPct) || undefined,
@@ -700,6 +704,28 @@ export default function InvoicesScreen() {
                                 <FLabel>Project (optional)</FLabel>
                                 <FInput value={project} onChangeText={setProject} placeholder="e.g. Project A" />
                                 <Text style={styles.fieldHint}>Tag this invoice to a project to see its revenue under Reports → Projects.</Text>
+                                {activeLocations.length > 0 && (
+                                    <>
+                                        <FLabel>Location (optional)</FLabel>
+                                        <View style={styles.locationChipRow}>
+                                            <TouchableOpacity
+                                                style={[styles.locationChip, !locationId && styles.locationChipActive]}
+                                                onPress={() => setLocationId('')}
+                                            >
+                                                <Text style={[styles.locationChipText, !locationId && styles.locationChipTextActive]}>Unassigned</Text>
+                                            </TouchableOpacity>
+                                            {activeLocations.map(loc => (
+                                                <TouchableOpacity
+                                                    key={loc.id}
+                                                    style={[styles.locationChip, locationId === loc.id && styles.locationChipActive]}
+                                                    onPress={() => setLocationId(loc.id)}
+                                                >
+                                                    <Text style={[styles.locationChipText, locationId === loc.id && styles.locationChipTextActive]}>{loc.name}</Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    </>
+                                )}
                                 <FLabel>{t(language, 'notes')}</FLabel>
                                 <FInput value={notes} onChangeText={setNotes} placeholder="Payment terms, bank details…" multiline />
 
@@ -1078,6 +1104,11 @@ const styles = StyleSheet.create({
         color: Colors.textPrimary, fontSize: 14,
     },
     fieldHint: { fontSize: 11, color: Colors.textMuted, marginTop: 4, lineHeight: 15 },
+    locationChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+    locationChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
+    locationChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    locationChipText: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary },
+    locationChipTextActive: { color: '#fff' },
 
     creditWarnCard:  { borderRadius: Radius.md, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: Colors.expense, backgroundColor: Colors.expense + '15', ...Shadow.sm },
     creditWarnTitle: { fontSize: 13, fontWeight: 'bold', marginBottom: 6, color: Colors.expense },
