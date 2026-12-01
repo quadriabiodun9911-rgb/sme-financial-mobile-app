@@ -352,6 +352,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   // data, and there's no reason two devices should be forced to the same
   // one.
   const [selectedLocationId, setSelectedLocationIdState] = useState<string | null>(null);
+  // Guards against the mount-time AsyncStorage read below clobbering a
+  // selection the user already made in the brief window before it resolves.
+  const selectedLocationTouchedRef = useRef(false);
   const [capitalCommitments, setCapitalCommitments] = useState<CapitalCommitment[]>([]);
   const [readinessHistory, setReadinessHistory] = useState<ReadinessSnapshot[]>([]);
   const [forecastHistory, setForecastHistory] = useState<ForecastSnapshot[]>([]);
@@ -621,18 +624,23 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   // above), loaded once on mount independent of the account-identity
   // hydration above -- which device is viewing which location has nothing
   // to do with which business is signed in.
-  useEffect(() => { loadSelectedLocationId().then(setSelectedLocationIdState).catch(() => {}); }, []);
+  useEffect(() => {
+    loadSelectedLocationId().then((id) => {
+      if (!selectedLocationTouchedRef.current) setSelectedLocationIdState(id);
+    }).catch(() => {});
+  }, []);
 
   // A selectedLocationId left over from a different business (switched
-  // accounts on this device, or the location itself got deleted) shouldn't
-  // silently filter everything to nothing -- falls back to "All Locations"
-  // the moment the loaded location list no longer contains it. Skipped
-  // while locations is still its empty initial value before hydration, so
-  // this doesn't clear a just-loaded selection before locations has
-  // actually finished loading.
+  // accounts on this device, the location itself got deleted, or it was
+  // merely deactivated -- the Header stops offering it as a choice either
+  // way) shouldn't silently filter everything to nothing -- falls back to
+  // "All Locations" the moment it's no longer a selectable active location.
+  // Skipped while locations is still its empty initial value before
+  // hydration, so this doesn't clear a just-loaded selection before
+  // locations has actually finished loading.
   useEffect(() => {
     if (!hydrated || !selectedLocationId) return;
-    if (!locations.some((l) => l.id === selectedLocationId)) {
+    if (!locations.some((l) => l.id === selectedLocationId && l.isActive)) {
       setSelectedLocationIdState(null);
       saveSelectedLocationId(null).catch(() => {});
     }
@@ -894,7 +902,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           const refundTx: Transaction = {
             id: refundTransactionId, type: 'expense', category: 'Sales Returns & Refunds',
             amount: quantity * (item.sellingPrice || 0), description: `Refund — ${item.name}`,
-            date, status: 'paid',
+            date, status: 'paid', locationId: item.locationId,
           };
           if (!isDemoMode) trackTransactionAdded(refundTx.type, refundTx.amount, settingsForFinance?.settings?.currency ?? '₦');
           setTransactions((prev) => [...prev, refundTx]);
@@ -1236,6 +1244,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
             transactionCategory: 'purchase',
             vendorCustomer: supplier || undefined,
             inventoryItemId: id,
+            locationId: item.locationId,
           };
           setTransactions((prev) => [...prev, purchaseTx]);
           // Posts regardless of isDemoMode -- see addTransaction's own
@@ -1273,7 +1282,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           } : i))
         );
         setTransactions((prev) =>
-          prev.map((t) => (t.id === transactionId ? { ...t, inventoryItemId: itemId } : t))
+          prev.map((t) => (t.id === transactionId ? { ...t, inventoryItemId: itemId, locationId: item.locationId } : t))
         );
       },
 
@@ -1329,6 +1338,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       },
       selectedLocationId,
       setSelectedLocationId: (id) => {
+        selectedLocationTouchedRef.current = true;
         setSelectedLocationIdState(id);
         saveSelectedLocationId(id).catch(() => {});
       },

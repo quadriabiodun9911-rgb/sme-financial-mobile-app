@@ -561,6 +561,7 @@ export interface UnlinkedInventoryCostPurchase {
     date: string;
     description: string;
     amount: number;
+    locationId?: string;
 }
 
 // The Inventory equivalent of computeUnregisteredAssetPurchases: a bank
@@ -580,7 +581,7 @@ export interface UnlinkedInventoryCostPurchase {
 export function computeUnlinkedInventoryCostPurchases(transactions: Transaction[]): UnlinkedInventoryCostPurchase[] {
     return transactions
         .filter(t => t.type === 'expense' && t.transactionCategory === 'cost' && !t.inventoryItemId)
-        .map(t => ({ transactionId: t.id, date: t.date, description: t.description || 'Stock purchase', amount: t.amount ?? 0 }));
+        .map(t => ({ transactionId: t.id, date: t.date, description: t.description || 'Stock purchase', amount: t.amount ?? 0, locationId: t.locationId }));
 }
 
 export interface AssetPaybackInfo {

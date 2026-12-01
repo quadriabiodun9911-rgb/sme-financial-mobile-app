@@ -191,6 +191,28 @@ export default function ReportsScreen() {
         if (period === 'custom') return filterByDateRange(locationTransactions, customRange);
         return filterByPeriod(locationTransactions, period);
     }, [locationTransactions, period, customRange]);
+    // computeEnhancedPnL sums these directly as period expense, with no
+    // location awareness of its own -- passing the full business-wide
+    // arrays here while `filteredTx` is location-filtered would put every
+    // other location's bad debt, write-offs, and stock write-downs onto
+    // THIS location's P&L. Filtered by the underlying transaction/
+    // inventory item's own locationId, since none of these three carry one
+    // directly.
+    const locationBadDebtProvisions = useMemo(() => {
+        if (!viewingLocation) return badDebtProvisions;
+        const ids = new Set(locationTransactions.map(t => t.id));
+        return badDebtProvisions.filter(p => ids.has(p.transactionId));
+    }, [badDebtProvisions, locationTransactions, viewingLocation]);
+    const locationReceivableWriteOffs = useMemo(() => {
+        if (!viewingLocation) return receivableWriteOffs;
+        const ids = new Set(locationTransactions.map(t => t.id));
+        return receivableWriteOffs.filter(w => ids.has(w.transactionId));
+    }, [receivableWriteOffs, locationTransactions, viewingLocation]);
+    const locationInventoryWriteDowns = useMemo(() => {
+        if (!viewingLocation) return inventoryWriteDowns;
+        const ids = new Set(inventory.filter(i => i.locationId === viewingLocation.id).map(i => i.id));
+        return inventoryWriteDowns.filter(w => ids.has(w.inventoryItemId));
+    }, [inventoryWriteDowns, inventory, viewingLocation]);
     // Same period window as filteredTx, but deliberately over EVERY
     // location's transactions -- the Location Comparison tab's whole job is
     // comparing them side by side, so it can't start from whichever one the
@@ -234,8 +256,8 @@ export default function ReportsScreen() {
     // for why this matters specifically for badDebtExpense.
     const pnlPeriodEnd = period === 'custom' ? customRange.to : today;
     const enhPnL     = useMemo(
-        () => computeEnhancedPnL(filteredTx, assets, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, pnlPeriodEnd),
-        [filteredTx, assets, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, pnlPeriodEnd]
+        () => computeEnhancedPnL(filteredTx, assets, locationBadDebtProvisions, locationReceivableWriteOffs, locationInventoryWriteDowns, pnlPeriodEnd),
+        [filteredTx, assets, locationBadDebtProvisions, locationReceivableWriteOffs, locationInventoryWriteDowns, pnlPeriodEnd]
     );
     // Exactly the transactions enhPnL.revenue was summed from -- see
     // computeEnhancedPnL's own revenue line -- so the P&L's drill-down
@@ -248,9 +270,9 @@ export default function ReportsScreen() {
     const prevFinance = useMemo(() => {
         if (period === 'all' || period === 'custom') return null;
         const { previous } = getPreviousPeriodRange(period);
-        const prevTx = filterByDateRange(transactions, previous);
+        const prevTx = filterByDateRange(locationTransactions, previous);
         return computeFinance(prevTx, settings);
-    }, [period, transactions, settings]);
+    }, [period, locationTransactions, settings]);
 
     // Shared with BalanceSheetComparisonTable below (same manual-entry
     // fields feeding both) so the formal Balance Sheet statement's figures
@@ -783,7 +805,7 @@ export default function ReportsScreen() {
                                 Quarterly/Yearly above should show the Jan-Dec
                                 breakdown right away, not after scrolling past the
                                 whole P&L card and chart. */}
-                            <PeriodComparisonTable businessName={businessName} transactions={transactions} currency={currency} />
+                            <PeriodComparisonTable businessName={businessName} transactions={locationTransactions} currency={currency} />
 
                             <View style={styles.card}>
                                 <Text style={styles.cardTitle}>Money Owed To / By You</Text>
@@ -856,7 +878,7 @@ export default function ReportsScreen() {
                         <>
                             <TaxSummary
                                 periodTransactions={filteredTx}
-                                allTransactions={transactions}
+                                allTransactions={locationTransactions}
                                 currency={currency}
                                 periodLabel={periodDateLabel}
                                 onOpenTaxPlanning={() => setActiveTab('tax-planning')}

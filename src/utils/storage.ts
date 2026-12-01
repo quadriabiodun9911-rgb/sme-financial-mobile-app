@@ -1398,13 +1398,19 @@ export async function loadLocations(): Promise<Location[] | null> {
     if (ownerId) {
         try {
             const { data, error } = await supabase.from('locations').select('data').eq('user_id', ownerId);
-            if (error) { logSyncError('locations', 'load', error); }
-            else if (data && data.length > 0) {
+            // A successful query with zero rows is authoritative (the
+            // workspace genuinely has none), not "try local instead" --
+            // falling through to a stale local cache here could resurrect
+            // locations already deleted from another device, or another
+            // workspace's locations after a business switch. Same fix
+            // already applied to currency_accounts above.
+            if (!error && data) {
                 const locations = data.map(r => r.data as Location);
                 const merged = await mergePendingRows('locations', locations, LOCATIONS_KEY);
                 await AsyncStorage.setItem(LOCATIONS_KEY, JSON.stringify(merged));
                 return merged;
             }
+            if (error) logSyncError('locations', 'load', error);
         } catch (e) { logSyncError('locations', 'load', e); }
     }
     const raw = await AsyncStorage.getItem(LOCATIONS_KEY);
@@ -1781,6 +1787,9 @@ export async function saveInventory(items: InventoryItem[]): Promise<void> {
             // Received" action is lost the moment this device's cache is
             // rebuilt from Supabase (next launch, or a second device).
             pending_deliveries: item.pendingDeliveries ?? [],
+            // Same gap as pending_deliveries above, reopened by locationId
+            // (added this same multi-location feature) -- see migration 055.
+            location_id: item.locationId ?? null,
             created_at: item.createdAt,
             updated_at: item.updatedAt,
         }));
@@ -1841,6 +1850,7 @@ export async function loadInventory(): Promise<InventoryItem[] | null> {
                     stockCountHistory: row.stock_count_history && row.stock_count_history.length > 0 ? row.stock_count_history : undefined,
                     batches: row.batches && row.batches.length > 0 ? row.batches : undefined,
                     pendingDeliveries: row.pending_deliveries && row.pending_deliveries.length > 0 ? row.pending_deliveries : undefined,
+                    locationId: row.location_id ?? undefined,
                     createdAt: row.created_at,
                     updatedAt: row.updated_at,
                 } as InventoryItem));
@@ -1890,6 +1900,7 @@ export async function loadInventoryForOwner(ownerId: string): Promise<InventoryI
             stockCountHistory: row.stock_count_history && row.stock_count_history.length > 0 ? row.stock_count_history : undefined,
             batches: row.batches && row.batches.length > 0 ? row.batches : undefined,
             pendingDeliveries: row.pending_deliveries && row.pending_deliveries.length > 0 ? row.pending_deliveries : undefined,
+            locationId: row.location_id ?? undefined,
             createdAt: row.created_at,
             updatedAt: row.updated_at,
         } as InventoryItem));

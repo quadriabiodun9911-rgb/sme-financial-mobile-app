@@ -263,8 +263,16 @@ export default function InventoryScreen() {
     // A bank-statement import can tag a row "Cost of Goods" (see
     // transactionCategorization.ts) but has no quantity to work with -- this
     // finds those so they can be applied to an actual item's stock levels
-    // instead of just sitting in the transaction list unlinked.
-    const unlinkedCostPurchases = useMemo(() => computeUnlinkedInventoryCostPurchases(transactions), [transactions]);
+    // instead of just sitting in the transaction list unlinked. Restricted
+    // to this location's own (or never-tagged) purchases when one is
+    // selected -- otherwise a purchase tagged to another branch could be
+    // linked to a visible item here, misattributing that branch's cost and
+    // quantity into this one's stock.
+    const unlinkedCostPurchases = useMemo(
+        () => computeUnlinkedInventoryCostPurchases(transactions)
+            .filter(p => !selectedLocationId || !p.locationId || p.locationId === selectedLocationId),
+        [transactions, selectedLocationId],
+    );
 
     const openLinkModal = (p: { transactionId: string; date: string; description: string; amount: number }) => {
         setLinkModal(p);
@@ -573,6 +581,7 @@ export default function InventoryScreen() {
             inventoryItemId: item.id,
             unitsSold: qty,
             discountAmount: discAmount > 0 ? discAmount : undefined,
+            locationId: item.locationId,
         });
         closeSellModal();
         showAlert('Recorded', `${qty} ${item.unit} of ${item.name} sold.`);

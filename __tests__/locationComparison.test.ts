@@ -129,14 +129,19 @@ describe('computeLocationComparison', () => {
     });
 
     it('computes accounts receivable per location from unpaid invoices', () => {
-        const loc = makeLocation();
+        const lagos = makeLocation({ id: 'loc-lagos', name: 'Lagos' });
+        const abuja = makeLocation({ id: 'loc-abuja', name: 'Abuja' });
         const result = computeLocationComparison(
-            [loc],
+            [lagos, abuja],
             [],
-            [makeInvoice({ locationId: 'loc-1', status: 'sent', total: 75000 })],
+            [
+                makeInvoice({ locationId: 'loc-lagos', status: 'sent', total: 75000 }),
+                makeInvoice({ locationId: 'loc-abuja', status: 'sent', total: 20000 }),
+            ],
             [],
         );
-        expect(result.rows[0].accountsReceivable).toBeGreaterThan(0);
+        expect(result.rows.find(r => r.id === 'loc-lagos')!.accountsReceivable).toBe(75000);
+        expect(result.rows.find(r => r.id === 'loc-abuja')!.accountsReceivable).toBe(20000);
     });
 
     it('computes margin percentage from profit over revenue', () => {
@@ -167,10 +172,46 @@ describe('computeLocationComparison', () => {
             [
                 makeTx({ type: 'income', amount: 100000, locationId: 'loc-1', status: 'paid' }),
                 makeTx({ type: 'income', amount: 50000, locationId: 'loc-1', status: 'pending' }),
+                makeTx({ type: 'expense', amount: 30000, locationId: 'loc-1', status: 'paid' }),
+                makeTx({ type: 'expense', amount: 15000, locationId: 'loc-1', status: 'overdue' }),
             ],
             [],
             [],
         );
         expect(result.rows[0].revenue).toBe(100000);
+        expect(result.rows[0].expense).toBe(30000);
+    });
+
+    it('excludes equity movements and loan principal from revenue and expense, matching the P&L', () => {
+        const loc = makeLocation();
+        const result = computeLocationComparison(
+            [loc],
+            [
+                makeTx({ type: 'income', amount: 100000, locationId: 'loc-1' }),
+                makeTx({ type: 'income', amount: 500000, locationId: 'loc-1', equityMovement: 'owner-contribution' }),
+                makeTx({ type: 'expense', amount: 40000, locationId: 'loc-1', principalPortion: 15000 }),
+            ],
+            [],
+            [],
+        );
+        expect(result.rows[0].revenue).toBe(100000);
+        expect(result.rows[0].expense).toBe(25000);
+    });
+
+    it('includes an inactive location that still has tagged records in the period', () => {
+        const closed = makeLocation({ id: 'loc-closed', name: 'Closed Branch', isActive: false });
+        const result = computeLocationComparison(
+            [closed],
+            [makeTx({ type: 'income', amount: 40000, locationId: 'loc-closed' })],
+            [],
+            [],
+        );
+        expect(result.rows.find(r => r.id === 'loc-closed')?.revenue).toBe(40000);
+    });
+
+    it('excludes an inactive location with nothing tagged to it', () => {
+        const closed = makeLocation({ id: 'loc-closed', name: 'Closed Branch', isActive: false });
+        const result = computeLocationComparison([closed], [], [], []);
+        expect(result.rows.some(r => r.id === 'loc-closed')).toBe(false);
     });
 });

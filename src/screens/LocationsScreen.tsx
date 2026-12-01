@@ -7,6 +7,7 @@ import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
 import { Location } from '../types';
+import { canWriteBusinessData } from '../utils/rolePermissions';
 
 function AddEditForm({ initial, onSave, onCancel }: {
     initial?: Location;
@@ -54,7 +55,11 @@ export default function LocationsScreen() {
     const { locations, addLocation, updateLocation, selectedLocationId, setSelectedLocationId, navigate, userRole } = useApp();
     const [adding, setAdding] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
-    const canManage = userRole !== 'staff';
+    // Opening a new branch (or editing/deactivating one) is a write action,
+    // same bar as every other business-data write -- viewer and
+    // external_accountant are documented as never writing anywhere, not
+    // just "not staff" (see canWriteBusinessData's own comment).
+    const canManage = canWriteBusinessData(userRole);
 
     const activeLocations = locations.filter(l => l.isActive);
     const inactiveLocations = locations.filter(l => !l.isActive);

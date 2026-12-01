@@ -43,8 +43,14 @@ export function computeLocationComparison(
         const inv = invoices.filter(i => (i.locationId ?? null) === id);
         const items = inventory.filter(i => (i.locationId ?? null) === id);
 
-        const revenue = tx.filter(t => t.type === 'income' && (t.status ?? 'paid') === 'paid').reduce((s, t) => s + (t.amount ?? 0), 0);
-        const expense = tx.filter(t => t.type === 'expense' && (t.status ?? 'paid') === 'paid').reduce((s, t) => s + (t.amount ?? 0), 0);
+        // Same P&L treatment as computeFinance/computeEnhancedPnL: an
+        // equityMovement is the owner's own capital in or out, never
+        // revenue/expense, and only a loan repayment's interest portion is
+        // a real expense -- principalPortion is a balance-sheet movement,
+        // not a cost of doing business. Without this, a location's figures
+        // here would disagree with the same location's own P&L.
+        const revenue = tx.filter(t => t.type === 'income' && !t.equityMovement && (t.status ?? 'paid') === 'paid').reduce((s, t) => s + (t.amount ?? 0), 0);
+        const expense = tx.filter(t => t.type === 'expense' && !t.equityMovement && (t.status ?? 'paid') === 'paid').reduce((s, t) => s + (t.amount ?? 0) - (t.principalPortion || 0), 0);
         const profit = revenue - expense;
         const wc = computeWorkingCapitalMetrics(tx, inv, receivableWriteOffs);
 
@@ -62,7 +68,21 @@ export function computeLocationComparison(
         };
     };
 
-    const rows = locations.filter(l => l.isActive).map(l => buildRow(l.id, l.name));
+    // A deactivated location isn't offered as a choice any more (see
+    // Header.tsx/LocationsScreen.tsx), but its past revenue, receivables and
+    // stock are real recorded history -- dropping it here would make a
+    // business's own numbers silently disappear from a report the moment
+    // someone closes a branch. Included whenever it actually has tagged
+    // records in this view; an inactive location with nothing tagged to it
+    // (never used, or already fully reassigned) stays off the table.
+    const hasAnyData = (id: string) =>
+        transactions.some(t => t.locationId === id) ||
+        invoices.some(i => i.locationId === id) ||
+        inventory.some(i => i.locationId === id);
+
+    const rows = locations
+        .filter(l => l.isActive || hasAnyData(l.id))
+        .map(l => buildRow(l.id, l.name));
 
     const unassignedTouched =
         transactions.some(t => !t.locationId) ||
