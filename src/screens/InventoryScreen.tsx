@@ -53,6 +53,7 @@ type FormState = {
     supplier: string;
     expiryDate: string;
     itemType: '' | 'raw_material' | 'finished_good';
+    locationId: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -67,6 +68,7 @@ const EMPTY_FORM: FormState = {
     sellingPrice: '',
     lowStockThreshold: '5',
     supplier: '',
+    locationId: '',
 };
 
 type StockInForm = {
@@ -157,7 +159,26 @@ function StockBar({ quantity, threshold, color }: { quantity: number; threshold:
 }
 
 export default function InventoryScreen() {
-    const { inventory, addInventoryItem, updateInventoryItem, deleteInventoryItem, stockInInventory, linkInventoryCostTransaction, settings, navigate, addTransaction, transactions, finance, navParams, canViewFinancials, inventoryWriteDowns, addInventoryWriteDown, reverseInventoryWriteDown, stockAdjustments, addStockAdjustment, invoices, user } = useApp();
+    const { inventory: allInventoryItems, addInventoryItem, updateInventoryItem, deleteInventoryItem, stockInInventory, linkInventoryCostTransaction, settings, navigate, addTransaction, transactions, finance, navParams, canViewFinancials, inventoryWriteDowns, addInventoryWriteDown, reverseInventoryWriteDown, stockAdjustments, addStockAdjustment, invoices, user, locations, selectedLocationId } = useApp();
+    // Unlike Transaction/Invoice (one business-wide ledger, viewed through a
+    // location lens), stock is genuinely separate per location -- the same
+    // SKU at two shops is two real piles, not one record two locations
+    // happened to touch. So this screen filters its one `inventory` array
+    // once, here, rather than every read switching between a filtered and
+    // unfiltered copy: with a Location selected, EVERY list, total, and
+    // lookup below -- barcode scans included -- sees only that location's
+    // stock (plus nothing else, by design: see Location's locationId
+    // comment in types/index.ts). With "All Locations" selected
+    // (selectedLocationId is null), nothing changes from before this
+    // feature shipped.
+    const inventory = useMemo(
+        () => selectedLocationId ? allInventoryItems.filter(i => i.locationId === selectedLocationId) : allInventoryItems,
+        [allInventoryItems, selectedLocationId],
+    );
+    const viewingLocation = useMemo(
+        () => selectedLocationId ? locations.find(l => l.id === selectedLocationId) ?? null : null,
+        [locations, selectedLocationId],
+    );
     // 'staff' can open Inventory (STAFF_ALLOWED_SCREENS in rolePermissions.ts
     // -- "manage stock" is explicitly their job) but is documented app-wide
     // as having "no visibility into P&L, cash balance, bank/loan details"
@@ -382,7 +403,10 @@ export default function InventoryScreen() {
     // ── Modal helpers ─────────────────────────────────────────────────────────
     const openAdd = () => {
         setEditingId(null);
-        setForm(EMPTY_FORM);
+        // Defaults to whatever Location the Header is currently switched to
+        // -- stock just added is almost always sitting at the location
+        // you're looking at, not "Unassigned."
+        setForm({ ...EMPTY_FORM, locationId: selectedLocationId ?? '' });
         setModalOpen(true);
     };
 
@@ -400,6 +424,7 @@ export default function InventoryScreen() {
             supplier: item.supplier ?? '',
             expiryDate: item.expiryDate ?? '',
             itemType: item.itemType ?? '',
+            locationId: item.locationId ?? '',
         });
         setModalOpen(true);
     };
@@ -459,6 +484,7 @@ export default function InventoryScreen() {
             supplier: form.supplier.trim() || undefined,
             expiryDate: form.expiryDate.trim() || undefined,
             itemType: form.itemType || undefined,
+            locationId: form.locationId || undefined,
         };
 
         if (editingId) {
@@ -840,6 +866,15 @@ export default function InventoryScreen() {
                     </View>
                 </View>
 
+                {viewingLocation && (
+                    <View style={styles.locationBanner}>
+                        <Icon name="map-pin" size={12} color={Colors.primary} />
+                        <Text style={styles.locationBannerText}>
+                            Showing {viewingLocation.name} stock only -- items at other locations aren't included here.
+                        </Text>
+                    </View>
+                )}
+
                 {/* ── STOCK TAB ──────────────────────────────────────────── */}
                 {activeTab === 'stock' && (
                     <>
@@ -985,7 +1020,15 @@ export default function InventoryScreen() {
                                     <View style={styles.itemHeader}>
                                         <View style={styles.flex}>
                                             <Text style={styles.itemName}>{item.name}</Text>
-                                            <Text style={styles.itemCategory}>{item.category}{item.sku ? ` · ${item.sku}` : ''}</Text>
+                                            <Text style={styles.itemCategory}>
+                                                {item.category}{item.sku ? ` · ${item.sku}` : ''}
+                                                {/* Only worth naming the location when "All Locations" is
+                                                    selected -- with one location picked, every card below
+                                                    already belongs to it (see the banner above). */}
+                                                {!viewingLocation && locations.filter(l => l.isActive).length > 1 && item.locationId && (
+                                                    ` · ${locations.find(l => l.id === item.locationId)?.name ?? ''}`
+                                                )}
+                                            </Text>
                                             {canSeeMargins && activeWriteDownByItemId.has(item.id) && (
                                                 <View style={styles.writeDownBadge}>
                                                     <Icon name="trending-down" size={10} color={Colors.expense} />
@@ -1511,6 +1554,29 @@ export default function InventoryScreen() {
                             <View style={{ marginBottom: 12 }}>
                                 <Text style={styles.discountLabel}>Expiry Date (optional)</Text>
                                 <DateInput value={form.expiryDate} onChange={v => setForm(f => ({ ...f, expiryDate: v }))} />
+                            </View>
+                        )}
+
+                        {/* Which Location this stock sits at -- only shown once a
+                            second location actually exists (same threshold as the
+                            Header's switcher pill), since a single-location
+                            business has nothing to choose between. */}
+                        {locations.filter(l => l.isActive).length > 1 && (
+                            <View style={{ marginBottom: 12 }}>
+                                <Text style={styles.discountLabel}>Location (optional)</Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                                        {locations.filter(l => l.isActive).map(loc => (
+                                            <TouchableOpacity
+                                                key={loc.id}
+                                                style={[styles.discountTypePill, form.locationId === loc.id && styles.discountTypePillActive]}
+                                                onPress={() => setForm(f => ({ ...f, locationId: f.locationId === loc.id ? '' : loc.id }))}
+                                            >
+                                                <Text style={[styles.discountTypePillText, form.locationId === loc.id && styles.discountTypePillTextActive]}>{loc.name}</Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </ScrollView>
                             </View>
                         )}
 
@@ -2371,6 +2437,9 @@ const styles = StyleSheet.create({
     scroll: { flex: 1, backgroundColor: Colors.bg },
     pad:    { padding: Spacing.lg, paddingBottom: 100 },
     flex:   { flex: 1 },
+
+    locationBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primary + '12', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 },
+    locationBannerText: { fontSize: 11.5, color: Colors.primary, fontWeight: '600', flex: 1 },
 
     // Tab bar
     tabBar:         { flexDirection: 'row', backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border },

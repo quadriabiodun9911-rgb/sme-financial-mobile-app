@@ -737,6 +737,15 @@ export interface InventoryItem {
     // material -- see ProductionCostCalculator.tsx -- so this is additive
     // and never breaks an existing user who hasn't started tagging.
     itemType?: 'raw_material' | 'finished_good';
+    // Which Location this stock physically sits at -- undefined means
+    // "Unassigned" (every item predates this feature, or a single-location
+    // business that's never needed it). Unlike Transaction/Invoice,
+    // inventory is genuinely separate per location (the same SKU at two
+    // shops is two piles of real stock, not one ledger entry two locations
+    // happened to touch), so there's deliberately no business-wide
+    // "combine all locations" quantity -- Inventory filters to one location
+    // (or Unassigned) at a time rather than summing across them.
+    locationId?: string;
 }
 
 export interface PriceHistoryEntry {
