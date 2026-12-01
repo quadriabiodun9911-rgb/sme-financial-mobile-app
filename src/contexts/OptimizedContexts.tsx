@@ -10,7 +10,7 @@
 
 import React, { createContext, useContext, useState, useMemo, useEffect, useRef, useCallback, ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { User, Invoice, InvoiceStatus, Bill, Transaction, Loan, Asset, Budget, InventoryItem, FinanceData, BusinessSettings, FinancialGoal, FinancingContextData, MerchantFinancingApplication, FinancingOutcomeInput, LoanPurpose, StaffMember, PayrollRun, PayrollItem, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, UserRole, Screen, Account, JournalEntry, JournalLine, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment } from '../types';
+import { User, Invoice, InvoiceStatus, Bill, Transaction, Loan, Asset, Budget, InventoryItem, FinanceData, BusinessSettings, FinancialGoal, FinancingContextData, MerchantFinancingApplication, FinancingOutcomeInput, LoanPurpose, StaffMember, PayrollRun, PayrollItem, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, UserRole, Screen, Account, JournalEntry, JournalLine, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location } from '../types';
 import { computeFinance, computeAssetCurrentValue, countActiveMonths, getMonthlyExpenseAverage, computeRiskScore, computeLoanPaymentSplit } from '../utils/finance';
 import { buildDefaultChartOfAccounts } from '../utils/chartOfAccounts';
 import {
@@ -47,6 +47,8 @@ import {
   loadPayrollRuns, savePayrollRuns, deletePayrollRunRemote,
   loadCashPockets, saveCashPockets, deleteCashPocketRemote,
   loadCurrencyAccounts, saveCurrencyAccounts, deleteCurrencyAccountRemote,
+  loadLocations, saveLocations, deleteLocationRemote,
+  loadSelectedLocationId, saveSelectedLocationId,
   loadCapitalCommitments, saveCapitalCommitments,
   loadReadinessHistory, saveReadinessHistory,
   loadForecastHistory, saveForecastHistory,
@@ -185,6 +187,12 @@ interface FinanceContextValue {
   payrollRuns: PayrollRun[];
   cashPockets: CashPocket[];
   currencyAccounts: CurrencyAccount[];
+  locations: Location[];
+  selectedLocationId: string | null; // null = "All Locations"
+  setSelectedLocationId: (id: string | null) => void;
+  addLocation: (name: string, address?: string) => void;
+  updateLocation: (id: string, patch: Partial<Pick<Location, 'name' | 'address' | 'isActive'>>) => void;
+  deleteLocation: (id: string) => void;
   addStaff: (s: Omit<StaffMember, 'id' | 'createdAt'>) => void;
   updateStaff: (id: string, patch: Partial<StaffMember>) => void;
   deleteStaff: (id: string) => void;
@@ -336,6 +344,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
   const [cashPockets, setCashPockets] = useState<CashPocket[]>([]);
   const [currencyAccounts, setCurrencyAccounts] = useState<CurrencyAccount[]>([]);
+  const [locations, setLocations] = useState<Location[]>([]);
+  // Which location's data the UI is currently scoped to -- null means "All
+  // Locations" (today's unfiltered behavior, and the only state that ever
+  // existed before this feature). A per-device view preference, never
+  // synced: which location an owner is looking at right now isn't business
+  // data, and there's no reason two devices should be forced to the same
+  // one.
+  const [selectedLocationId, setSelectedLocationIdState] = useState<string | null>(null);
   const [capitalCommitments, setCapitalCommitments] = useState<CapitalCommitment[]>([]);
   const [readinessHistory, setReadinessHistory] = useState<ReadinessSnapshot[]>([]);
   const [forecastHistory, setForecastHistory] = useState<ForecastSnapshot[]>([]);
@@ -444,7 +460,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     // otherwise be re-saved into the newly-signed-in user's cloud account.
     setHydrated(false);
     setTransactions([]); setAssets([]); setLoans([]); setBudgets([]); setInventory([]);
-    setStaff([]); setPayrollRuns([]); setCashPockets([]); setCurrencyAccounts([]); setCapitalCommitments([]); setReadinessHistory([]);
+    setStaff([]); setPayrollRuns([]); setCashPockets([]); setCurrencyAccounts([]); setCapitalCommitments([]); setReadinessHistory([]); setLocations([]);
     setForecastHistory([]); setDataConfidenceHistory([]); setAccounts([]); setJournalEntries([]); setBadDebtProvisions([]); setReceivableWriteOffs([]); setInventoryWriteDowns([]); setProductionCycles([]); setStockAdjustments([]);
     setFinancing({
       isQualified: false, qualification: undefined, minQualifiedAmount: undefined,
@@ -492,7 +508,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         if (l) setLoans(l.map((x) => ({ ...x, payments: x.payments ?? [] })));
         if (b) setBudgets(b);
         if (inv) setInventory(inv);
-        const [st, pr, cp, ca, cc, rh, fh, dch, hsh, bdp, rwo, iwd, pc, sa] = await Promise.all([
+        const [st, pr, cp, ca, cc, rh, fh, dch, hsh, bdp, rwo, iwd, pc, sa, loc] = await Promise.all([
           isStaffRole ? Promise.resolve(null) : loadStaff(),
           isStaffRole ? Promise.resolve(null) : loadPayrollRuns(),
           isStaffRole ? Promise.resolve(null) : loadCashPockets(),
@@ -504,12 +520,17 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           isStaffRole ? Promise.resolve(null) : loadInventoryWriteDowns(),
           isStaffRole ? Promise.resolve(null) : loadProductionCycles(),
           isStaffRole ? Promise.resolve(null) : loadStockAdjustments(),
+          // Not gated by isStaffRole, unlike the financial collections above --
+          // a location is just a store name, and staff needs the list to
+          // filter/switch by it exactly like an owner does.
+          loadLocations(),
         ]);
         if (st) setStaff(st);
         if (pr) setPayrollRuns(pr);
         if (cp) setCashPockets(cp);
         if (ca) setCurrencyAccounts(ca);
         if (cc) setCapitalCommitments(cc);
+        if (loc) setLocations(loc);
         if (rh) setReadinessHistory(rh);
         if (fh) setForecastHistory(fh);
         if (dch) setDataConfidenceHistory(dch);
@@ -590,6 +611,32 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (hydrated && !isDemoMode && !isStaffRole) saveCashPockets(cashPockets).catch(() => {}); }, [cashPockets, hydrated, isDemoMode, isStaffRole]);
   useEffect(() => { if (hydrated && !isDemoMode && !isStaffRole) saveCurrencyAccounts(currencyAccounts).catch(() => {}); }, [currencyAccounts, hydrated, isDemoMode, isStaffRole]);
   useEffect(() => { if (hydrated && !isDemoMode && !isStaffRole) saveCapitalCommitments(capitalCommitments).catch(() => {}); }, [capitalCommitments, hydrated, isDemoMode, isStaffRole]);
+  // !isStaffRole here means staff can SEE/filter by existing locations
+  // (loaded above with no such gate) but can't add/edit/delete one --
+  // opening a new branch is an owner/manager decision, not routine staff
+  // work, same reasoning as every other owner-level collection here.
+  useEffect(() => { if (hydrated && !isDemoMode && !isStaffRole) saveLocations(locations).catch(() => {}); }, [locations, hydrated, isDemoMode, isStaffRole]);
+
+  // selectedLocationId is a per-device view preference (see its own comment
+  // above), loaded once on mount independent of the account-identity
+  // hydration above -- which device is viewing which location has nothing
+  // to do with which business is signed in.
+  useEffect(() => { loadSelectedLocationId().then(setSelectedLocationIdState).catch(() => {}); }, []);
+
+  // A selectedLocationId left over from a different business (switched
+  // accounts on this device, or the location itself got deleted) shouldn't
+  // silently filter everything to nothing -- falls back to "All Locations"
+  // the moment the loaded location list no longer contains it. Skipped
+  // while locations is still its empty initial value before hydration, so
+  // this doesn't clear a just-loaded selection before locations has
+  // actually finished loading.
+  useEffect(() => {
+    if (!hydrated || !selectedLocationId) return;
+    if (!locations.some((l) => l.id === selectedLocationId)) {
+      setSelectedLocationIdState(null);
+      saveSelectedLocationId(null).catch(() => {});
+    }
+  }, [locations, hydrated, selectedLocationId]);
   useEffect(() => { if (hydrated && !isDemoMode) saveReadinessHistory(readinessHistory).catch(() => {}); }, [readinessHistory, hydrated, isDemoMode]);
   useEffect(() => { if (hydrated && !isDemoMode) saveForecastHistory(forecastHistory).catch(() => {}); }, [forecastHistory, hydrated, isDemoMode]);
   useEffect(() => { if (hydrated && !isDemoMode) saveDataConfidenceHistory(dataConfidenceHistory).catch(() => {}); }, [dataConfidenceHistory, hydrated, isDemoMode]);
@@ -1234,6 +1281,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       payrollRuns,
       cashPockets,
       currencyAccounts,
+      locations,
       addStaff: (s) => setStaff((prev) => [...prev, { ...s, id: genId(), createdAt: new Date().toISOString() } as StaffMember]),
       updateStaff: (id, patch) => setStaff((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x))),
       deleteStaff: (id) => {
@@ -1278,6 +1326,26 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       deleteCashPocket: (id) => {
         setCashPockets((prev) => prev.filter((p) => p.id !== id));
         if (!isDemoMode) deleteCashPocketRemote(id).catch(() => {});
+      },
+      selectedLocationId,
+      setSelectedLocationId: (id) => {
+        setSelectedLocationIdState(id);
+        saveSelectedLocationId(id).catch(() => {});
+      },
+      addLocation: (name, address) => setLocations((prev) => [...prev, { id: genId(), name, address, isActive: true, createdAt: new Date().toISOString() }]),
+      updateLocation: (id, patch) => setLocations((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l))),
+      deleteLocation: (id) => {
+        setLocations((prev) => prev.filter((l) => l.id !== id));
+        // Clearing the live selection synchronously here (rather than
+        // waiting on the validation effect above) means a screen reading
+        // selectedLocationId in the same render pass that deletes it never
+        // briefly filters against an id nothing matches anymore.
+        setSelectedLocationIdState((cur) => {
+          if (cur !== id) return cur;
+          saveSelectedLocationId(null).catch(() => {});
+          return null;
+        });
+        if (!isDemoMode) deleteLocationRemote(id).catch(() => {});
       },
       addCurrencyAccount: (label, currencyCode, balance, exchangeRateToBase) => setCurrencyAccounts((prev) => [...prev, { id: genId(), label, currencyCode, balance, exchangeRateToBase, updatedAt: new Date().toISOString() }]),
       updateCurrencyAccount: (id, patch) => setCurrencyAccounts((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: new Date().toISOString() } : a))),
@@ -1405,7 +1473,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         });
       },
     }),
-    [transactions, assets, loans, budgets, inventory, staff, payrollRuns, cashPockets, currencyAccounts, capitalCommitments, readinessHistory, forecastHistory, dataConfidenceHistory, healthScoreHistory, recordHealthScoreSnapshot, financing, syncUserId, finance, isDemoMode, settingsForFinance?.settings?.currency, hydrated, accounts, journalEntries, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, productionCycles, stockAdjustments]
+    [transactions, assets, loans, budgets, inventory, staff, payrollRuns, cashPockets, currencyAccounts, locations, selectedLocationId, capitalCommitments, readinessHistory, forecastHistory, dataConfidenceHistory, healthScoreHistory, recordHealthScoreSnapshot, financing, syncUserId, finance, isDemoMode, settingsForFinance?.settings?.currency, hydrated, accounts, journalEntries, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, productionCycles, stockAdjustments]
   );
 
   return (
@@ -3418,6 +3486,12 @@ export function useApp() {
     exitDemo: auth.exitDemo || (() => {}),
     cashPockets: finance?.cashPockets ?? [],
     currencyAccounts: finance?.currencyAccounts ?? [],
+    locations: finance?.locations ?? [],
+    selectedLocationId: finance?.selectedLocationId ?? null,
+    setSelectedLocationId: finance?.setSelectedLocationId || (() => {}),
+    addLocation: finance?.addLocation || (() => {}),
+    updateLocation: finance?.updateLocation || (() => {}),
+    deleteLocation: finance?.deleteLocation || (() => {}),
     financing: finance?.financing ?? {
       isQualified: false, qualification: undefined, minQualifiedAmount: undefined,
       maxQualifiedAmount: undefined, application: undefined,
@@ -3507,7 +3581,7 @@ export function useApp() {
     exportData: () => exportAllData({
       transactions, settings: (settings?.settings as any), goals: goalsArray,
       invoices: invoicesArray, assets, loans, budgets, inventory,
-      cashPockets: finance?.cashPockets ?? [], currencyAccounts: finance?.currencyAccounts ?? [], staff: finance?.staff ?? [], payrollRuns: finance?.payrollRuns ?? [],
+      cashPockets: finance?.cashPockets ?? [], currencyAccounts: finance?.currencyAccounts ?? [], locations: finance?.locations ?? [], staff: finance?.staff ?? [], payrollRuns: finance?.payrollRuns ?? [],
       capitalCommitments: finance?.capitalCommitments ?? [], readinessHistory: finance?.readinessHistory ?? [],
       forecastHistory: finance?.forecastHistory ?? [],
       dataConfidenceHistory: finance?.dataConfidenceHistory ?? [],

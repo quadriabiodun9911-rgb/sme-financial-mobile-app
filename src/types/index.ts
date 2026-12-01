@@ -32,6 +32,7 @@ export type Screen =
     | 'reconciliation'
     | 'credit-worthiness'
     | 'customer-ledger'
+    | 'locations'
     | 'onboarding-choice'
     | 'action-tracker'
     | 'financial-assessment'
@@ -1348,6 +1349,25 @@ export interface CashPocket {
     name: string;
     amount: number;
     updatedAt: string; // ISO date
+}
+
+// A business's physical store/branch -- the unit a Transaction, Invoice, or
+// InventoryItem can optionally be tagged with (locationId, added separately
+// on those types) to support a business operating more than one location.
+// Deliberately NOT the same thing as the multi-business switcher
+// (createBusiness/switchBusiness, Header.tsx) -- that's several entirely
+// separate, siloed businesses under one login; a Location is one of several
+// branches WITHIN a single business, meant to roll up into that business's
+// one combined Business Health Score and lender export, never scored
+// separately. isActive lets a closed location stay in historical
+// reports/the comparison view without offering it in the switcher for new
+// records.
+export interface Location {
+    id: string;
+    name: string;
+    address?: string;
+    isActive: boolean;
+    createdAt: string; // ISO date
 }
 
 // Currency Accounts -- "what do I actually hold, across currencies," as an

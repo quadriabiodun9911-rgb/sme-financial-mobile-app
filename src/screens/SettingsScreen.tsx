@@ -99,7 +99,7 @@ export default function SettingsScreen() {
         transactions, addTransaction, updateTransaction, user, updateProfile,
         finance, assets, loans, isDemoMode,
         invoices, bills, inventory, goals, budgets, accounts, journalEntries,
-        currencyAccounts,
+        currencyAccounts, locations,
     } = useApp() as ReturnType<typeof useApp>;
 
     // "Export Data" in the More menu used to just open this screen with no
@@ -618,6 +618,17 @@ export default function SettingsScreen() {
                                 placeholderTextColor="#888"
                                 keyboardType="phone-pad"
                             />
+                        </Section>
+
+                        <Section title="Locations">
+                            <Text style={styles.hint}>
+                                {locations.length > 0
+                                    ? `${locations.filter(l => l.isActive).length} active location${locations.filter(l => l.isActive).length === 1 ? '' : 's'}. Tag transactions, invoices, and inventory with one to see each store's own numbers.`
+                                    : 'Running more than one store or branch? Add them here to tag transactions, invoices, and inventory by location.'}
+                            </Text>
+                            <TouchableOpacity style={styles.locationsLinkBtn} onPress={() => navigate('locations')}>
+                                <Text style={styles.locationsLinkBtnText}>Manage Locations →</Text>
+                            </TouchableOpacity>
                         </Section>
 
                         <Text style={styles.saveScopeHint}>Saves every section on this screen, not just this one.</Text>
@@ -2298,6 +2309,8 @@ const styles = StyleSheet.create({
     saveScopeHint: { fontSize: 11, color: Colors.textMuted, textAlign: 'center', marginBottom: Spacing.sm, fontStyle: 'italic' },
     saveBtn:     { backgroundColor: Colors.primary, paddingVertical: 14, borderRadius: 10, alignItems: 'center', marginBottom: Spacing.md },
     saveBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
+    locationsLinkBtn: { alignSelf: 'flex-start', marginTop: 8 },
+    locationsLinkBtnText: { color: Colors.primary, fontWeight: '700', fontSize: 13 },
     cancelBtn:   { paddingVertical: Spacing.md, alignItems: 'center' },
     cancelBtnText: { color: Colors.textMuted, fontSize: 14 },
 
