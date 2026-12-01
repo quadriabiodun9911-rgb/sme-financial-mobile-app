@@ -258,6 +258,12 @@ export const FEATURE_INDEX: FeatureEntry[] = [
         screen: 'credit-worthiness',
     },
     {
+        id: 'customer-ledger', label: 'Customer Ledger', icon: '🧾',
+        description: 'Everyone who owes you money right now — unpaid invoices and credit sales logged without one, merged into one per-customer view with a call action',
+        keywords: ['customer debt', 'who owes me', 'credit sale', 'receivables', 'owing', 'debtors', 'ledger', 'collections'],
+        screen: 'customer-ledger',
+    },
+    {
         id: 'financing-marketplace', label: 'Financing Marketplace', icon: '🤝',
         description: 'Sample financing products matched against your business — fit score, why, and what to improve for each',
         keywords: ['financing', 'lenders', 'loan marketplace', 'asset financing', 'working capital', 'invoice financing', 'trade finance', 'fit score'],

@@ -118,6 +118,7 @@ export function canPublishToLenders(role: UserRole): boolean {
 const STAFF_ALLOWED_SCREENS: Screen[] = [
     'landing', 'login', 'contact', 'blog', 'blog-post', 'privacy-policy', '2fa', 'two-factor-verify', 'onboarding-choice',
     'dashboard', 'transactions', 'invoices', 'bills', 'inventory', 'margin-watch', 'payment-link', 'payment-complete',
+    'customer-ledger',
 ];
 // Note: 'settings' is deliberately excluded — it mixes team-management,
 // tax config, and opening balances into one screen alongside things a
@@ -137,7 +138,7 @@ const EXTERNAL_ACCOUNTANT_ALLOWED_SCREENS: Screen[] = [
     'landing', 'login', 'contact', 'blog', 'blog-post', 'privacy-policy', '2fa', 'two-factor-verify', 'onboarding-choice',
     'dashboard', 'reports', 'transactions', 'reconciliation', 'import-transactions',
     'scoreboard', 'cashflow', 'analysis', 'future-statements', 'insights', 'margin-watch',
-    'business-passport', 'financial-assessment', 'financial-health',
+    'business-passport', 'financial-assessment', 'financial-health', 'customer-ledger',
     'risk-management', 'macro-assumptions', 'macroshield-detail', 'audit-log', 'business-timeline', 'data-integrity',
     // Read-only here too (canWriteBusinessData already excludes both this
     // role and 'viewer' below) -- the screen itself gates posting a manual

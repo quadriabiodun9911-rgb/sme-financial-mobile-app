@@ -477,6 +477,10 @@ export default function InvoicesScreen() {
                             onPress={() => navigate('cashflow')}
                         />
                     )}
+                    <NextStepLink
+                        text="See who owes you, across invoices and credit sales — Customer Ledger"
+                        onPress={() => navigate('customer-ledger')}
+                    />
 
                     {/* A payment already sitting in your transactions that
                         matches an unpaid invoice by client name + amount --

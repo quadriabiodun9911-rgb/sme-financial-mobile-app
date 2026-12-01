@@ -31,6 +31,7 @@ export type Screen =
     | 'payroll'
     | 'reconciliation'
     | 'credit-worthiness'
+    | 'customer-ledger'
     | 'onboarding-choice'
     | 'action-tracker'
     | 'financial-assessment'
