@@ -368,7 +368,7 @@ export default function SettingsScreen() {
             return;
         }
         const stored = await loadPin();
-        if (stored && stored !== hashPinValue(biometricPinInput)) {
+        if (!stored || stored !== hashPinValue(biometricPinInput)) {
             showAlert('Incorrect PIN', 'That\'s not your current PIN.');
             return;
         }

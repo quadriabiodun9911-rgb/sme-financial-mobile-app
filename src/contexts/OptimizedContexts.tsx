@@ -1923,7 +1923,7 @@ interface AuthContextValue {
   // Center, see performLogout's comment for why one function covers both.
   signOutEverywhere: () => Promise<void>;
   pendingTwoFactorProfile: { email: string; businessName: string; phone?: string; createdAt?: string } | null;
-  completeTwoFactorLogin: (code: string, method?: 'totp' | 'sms') => Promise<boolean>;
+  completeTwoFactorLogin: (code: string, method?: 'totp' | 'sms', isBackupCode?: boolean) => Promise<boolean>;
   cancelTwoFactorLogin: () => void;
   logout: () => Promise<void>;
   updateProfile: (patch: Partial<Pick<User, 'phone' | 'businessName'>>) => void;
@@ -2507,8 +2507,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return true;
       },
       pendingTwoFactorProfile,
-      completeTwoFactorLogin: async (code: string, method: 'totp' | 'sms' = 'totp'): Promise<boolean> => {
-        const ok = await verifyTwoFactorLogin(code, method).catch(() => false);
+      completeTwoFactorLogin: async (code: string, method: 'totp' | 'sms' = 'totp', isBackupCode: boolean = false): Promise<boolean> => {
+        const ok = await verifyTwoFactorLogin(code, method, isBackupCode).catch(() => false);
         if (!ok || !pendingTwoFactorProfile) return false;
         writeTabIdentity(pendingTwoFactorProfile.email);
         const role = await resolveWorkspaceRole();

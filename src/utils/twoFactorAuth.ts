@@ -252,6 +252,7 @@ export async function disableTwoFactor(): Promise<void> {
 export async function verifyTwoFactorLogin(
     code: string,
     method: TwoFactorMethod,
+    isBackupCode: boolean = false,
 ): Promise<boolean> {
     const config = await loadTwoFactorConfig();
 
@@ -260,7 +261,7 @@ export async function verifyTwoFactorLogin(
         return false;
     }
 
-    if (config.method === 'totp' && method === 'totp') {
+    if (!isBackupCode && config.method === 'totp' && method === 'totp') {
         if (!config.secret) {
             console.error('[Quad360] TOTP secret not found');
             return false;
