@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { localDateStr } from './localDate';
+import { Transaction } from '../types';
 
 const PROVIDER_LABEL: Record<string, string> = {
     paystack: 'Paystack',
@@ -40,6 +41,16 @@ export async function claimIncomingPayments(
     existingReferences: Set<string>,
     addTransaction: (tx: Record<string, unknown>) => void,
     markInvoiceStatus?: (id: string, status: string) => void,
+    // Checkout's "Pay Online" option records a sale's transactions as
+    // pending UP FRONT, at the same moment stock is decremented, tagged
+    // with the gateway reference it's about to request -- it doesn't wait
+    // for confirmation to exist at all, the way a PaymentLinkScreen
+    // checkout does. So confirming one of THOSE here must settle the
+    // transactions already recorded, never create a second, duplicate one
+    // for the same sale. Optional and both-or-neither: omitted entirely,
+    // this behaves exactly as it always has.
+    pendingTransactions?: Transaction[],
+    updateTransaction?: (id: string, patch: Partial<Transaction>) => void,
 ): Promise<number> {
     const { data, error } = await supabase
         .from('incoming_payments')
@@ -62,17 +73,27 @@ export async function claimIncomingPayments(
         // to the previous calendar day for part of the morning in any
         // timezone ahead of UTC.
         const paidAt = p.created_at ? new Date(p.created_at) : new Date();
-        addTransaction({
-            type: 'income',
-            amount: p.amount,
-            description: p.description || `Payment via ${PROVIDER_LABEL[p.provider] || p.provider}`,
-            category: 'Sales',
-            date: localDateStr(paidAt),
-            vendorCustomer: p.customer_name || undefined,
-            status: 'paid',
-            reference: p.tx_ref,
-            paidAt: paidAt.toISOString(),
-        });
+
+        const matchingPending = (pendingTransactions ?? []).filter(
+            t => t.reference === p.tx_ref && t.status !== 'paid'
+        );
+        if (matchingPending.length > 0 && updateTransaction) {
+            for (const tx of matchingPending) {
+                updateTransaction(tx.id, { status: 'paid', paidAt: paidAt.toISOString() });
+            }
+        } else {
+            addTransaction({
+                type: 'income',
+                amount: p.amount,
+                description: p.description || `Payment via ${PROVIDER_LABEL[p.provider] || p.provider}`,
+                category: 'Sales',
+                date: localDateStr(paidAt),
+                vendorCustomer: p.customer_name || undefined,
+                status: 'paid',
+                reference: p.tx_ref,
+                paidAt: paidAt.toISOString(),
+            });
+        }
         if (p.invoice_id && markInvoiceStatus) markInvoiceStatus(p.invoice_id, 'paid');
         existingReferences.add(p.tx_ref);
         claimed++;

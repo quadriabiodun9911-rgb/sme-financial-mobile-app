@@ -35,6 +35,8 @@ import DataQualityBadge from '../components/DataQualityBadge';
 import AccrualCashFlow from '../components/AccrualCashFlow';
 import ProfitAndLossStatement from '../components/ProfitAndLossStatement';
 import { computeRevenueByPaymentMethod } from '../utils/revenueByPaymentMethod';
+import { computeSalesMix } from '../utils/salesMix';
+import { computeSalesByStaff } from '../utils/salesByStaff';
 import BalanceSheetStatement from '../components/BalanceSheetStatement';
 import LiabilitiesWorklistCard from '../components/LiabilitiesWorklistCard';
 import ChangesInEquityStatement from '../components/ChangesInEquityStatement';
@@ -265,6 +267,8 @@ export default function ReportsScreen() {
     const revenueTransactions = useMemo(() => filteredTx.filter(t => t.type === 'income'), [filteredTx]);
     const wcMetrics  = useMemo(() => computeWorkingCapitalMetrics(filteredTx, locationInvoices, receivableWriteOffs), [filteredTx, locationInvoices, receivableWriteOffs]);
     const revenueByPaymentMethod = useMemo(() => computeRevenueByPaymentMethod(filteredTx), [filteredTx]);
+    const salesMix = useMemo(() => computeSalesMix(filteredTx), [filteredTx]);
+    const salesByStaff = useMemo(() => computeSalesByStaff(filteredTx), [filteredTx]);
     const bizSize    = classifyBusinessSize(enhPnL.revenue);
 
     const prevFinance = useMemo(() => {
@@ -798,6 +802,33 @@ export default function ReportsScreen() {
                                         <StatRow label="Not tagged" value={`${currency}${revenueByPaymentMethod.unspecified.toLocaleString()}`} color={Colors.textMuted} />
                                     )}
                                     <StatRow label="Total Revenue" value={`${currency}${revenueByPaymentMethod.total.toLocaleString()}`} color={Colors.textPrimary} bold />
+                                </View>
+                            )}
+
+                            {salesMix.anyPosSales && (
+                                <View style={styles.card}>
+                                    <Text style={styles.cardTitle}>Sales Mix — Retail vs. Services</Text>
+                                    <StatRow label="Retail (products sold)" value={`${currency}${salesMix.retailRevenue.toLocaleString()}`} color={Colors.income} />
+                                    <StatRow label="Services" value={`${currency}${salesMix.serviceRevenue.toLocaleString()}`} color={Colors.income} />
+                                    {salesMix.otherRevenue > 0 && (
+                                        <StatRow label="Other (invoices, manual entries)" value={`${currency}${salesMix.otherRevenue.toLocaleString()}`} color={Colors.textMuted} />
+                                    )}
+                                    <StatRow label="Total Revenue" value={`${currency}${salesMix.total.toLocaleString()}`} color={Colors.textPrimary} bold />
+                                </View>
+                            )}
+
+                            {salesByStaff.anyTagged && (
+                                <View style={styles.card}>
+                                    <Text style={styles.cardTitle}>Sales by Staff</Text>
+                                    {salesByStaff.entries.map(entry => (
+                                        <StatRow
+                                            key={entry.staffId}
+                                            label={`${entry.name} (${entry.saleCount} sale${entry.saleCount !== 1 ? 's' : ''})`}
+                                            value={`${currency}${entry.revenue.toLocaleString()}`}
+                                            color={Colors.income}
+                                        />
+                                    ))}
+                                    <StatRow label="Total Tagged" value={`${currency}${salesByStaff.totalTagged.toLocaleString()}`} color={Colors.textPrimary} bold />
                                 </View>
                             )}
 

@@ -1,13 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, TextInput, StyleSheet, Linking } from 'react-native';
 import { useApp } from '../contexts/OptimizedContexts';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
-import { computeCustomerLedger, CustomerLedgerEntry } from '../utils/customerLedger';
+import { computeCustomerLedger, CustomerLedgerEntry, CustomerLedgerItem } from '../utils/customerLedger';
 import { localDateStr } from '../utils/localDate';
+import { showAlert } from '../utils/webAlert';
+import { Transaction } from '../types';
+import { CheckoutPaymentMethod, PAYMENT_METHOD_OPTIONS } from '../utils/checkoutCart';
+import { splitTransactionPayment, CollectPaymentError } from '../utils/collectPayment';
 
 function SummaryCard({ label, value, color }: { label: string; value: string; color: string }) {
     return (
@@ -18,11 +22,64 @@ function SummaryCard({ label, value, color }: { label: string; value: string; co
     );
 }
 
-function CustomerCard({ entry, currency, expanded, onToggle }: {
+function CollectPaymentForm({ item, currency, onConfirm, onCancel }: {
+    item: CustomerLedgerItem;
+    currency: string;
+    onConfirm: (amount: number, paymentMethod: CheckoutPaymentMethod) => void;
+    onCancel: () => void;
+}) {
+    const [amount, setAmount] = useState(String(item.amount));
+    const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash');
+    const amountNum = parseFloat(amount);
+    const canConfirm = !isNaN(amountNum) && amountNum > 0;
+    return (
+        <View style={s.collectForm}>
+            <Text style={s.collectLabel}>Amount received</Text>
+            <TextInput
+                style={s.collectInput}
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="numeric"
+                placeholder={`${currency}${item.amount.toLocaleString()}`}
+                placeholderTextColor={Colors.textMuted}
+                autoFocus
+            />
+            <View style={s.collectChipRow}>
+                {PAYMENT_METHOD_OPTIONS.map(pm => (
+                    <TouchableOpacity
+                        key={pm.value}
+                        style={[s.collectChip, paymentMethod === pm.value && s.collectChipActive]}
+                        onPress={() => setPaymentMethod(pm.value)}
+                    >
+                        <Text style={[s.collectChipText, paymentMethod === pm.value && s.collectChipTextActive]}>{pm.label}</Text>
+                    </TouchableOpacity>
+                ))}
+            </View>
+            <View style={s.collectActions}>
+                <TouchableOpacity style={s.collectCancelBtn} onPress={onCancel}>
+                    <Text style={s.collectCancelBtnText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[s.collectConfirmBtn, !canConfirm && { opacity: 0.5 }]}
+                    onPress={() => canConfirm && onConfirm(amountNum, paymentMethod)}
+                    disabled={!canConfirm}
+                >
+                    <Text style={s.collectConfirmBtnText}>Confirm</Text>
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+}
+
+function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onStartCollect, onCancelCollect, onConfirmCollect }: {
     entry: CustomerLedgerEntry;
     currency: string;
     expanded: boolean;
     onToggle: () => void;
+    collectingId: string | null;
+    onStartCollect: (item: CustomerLedgerItem) => void;
+    onCancelCollect: () => void;
+    onConfirmCollect: (item: CustomerLedgerItem, amount: number, paymentMethod: CheckoutPaymentMethod) => void;
 }) {
     const hasOverdue = entry.overdueTotal > 0;
     return (
@@ -61,18 +118,33 @@ function CustomerCard({ entry, currency, expanded, onToggle }: {
                         .slice()
                         .sort((a, b) => (b.isOverdue ? 1 : 0) - (a.isOverdue ? 1 : 0) || b.amount - a.amount)
                         .map(item => (
-                            <View key={item.id} style={s.itemRow}>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={s.itemLabel} numberOfLines={1}>{item.label}</Text>
-                                    <Text style={s.itemMeta}>
-                                        {item.source === 'invoice' ? 'Invoice' : 'Sale on credit'} · since {item.sinceDate}
-                                        {item.dueDate ? ` · due ${item.dueDate}` : ''}
-                                    </Text>
+                            <View key={item.id}>
+                                <View style={s.itemRow}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={s.itemLabel} numberOfLines={1}>{item.label}</Text>
+                                        <Text style={s.itemMeta}>
+                                            {item.source === 'invoice' ? 'Invoice' : 'Sale on credit'} · since {item.sinceDate}
+                                            {item.dueDate ? ` · due ${item.dueDate}` : ''}
+                                        </Text>
+                                    </View>
+                                    <View style={{ alignItems: 'flex-end' }}>
+                                        <Text style={s.itemAmount}>{currency}{item.amount.toLocaleString()}</Text>
+                                        {item.isOverdue && <Text style={s.itemOverdueTag}>{item.daysOverdue}d overdue</Text>}
+                                        {item.source === 'sale' && collectingId !== item.id && (
+                                            <TouchableOpacity style={s.collectBtn} onPress={() => onStartCollect(item)}>
+                                                <Text style={s.collectBtnText}>Collect Payment</Text>
+                                            </TouchableOpacity>
+                                        )}
+                                    </View>
                                 </View>
-                                <View style={{ alignItems: 'flex-end' }}>
-                                    <Text style={s.itemAmount}>{currency}{item.amount.toLocaleString()}</Text>
-                                    {item.isOverdue && <Text style={s.itemOverdueTag}>{item.daysOverdue}d overdue</Text>}
-                                </View>
+                                {item.source === 'sale' && collectingId === item.id && (
+                                    <CollectPaymentForm
+                                        item={item}
+                                        currency={currency}
+                                        onCancel={onCancelCollect}
+                                        onConfirm={(amount, pm) => onConfirmCollect(item, amount, pm)}
+                                    />
+                                )}
                             </View>
                         ))}
                 </View>
@@ -82,9 +154,28 @@ function CustomerCard({ entry, currency, expanded, onToggle }: {
 }
 
 export default function CustomerLedgerScreen() {
-    const { transactions, invoices, settings, navigate, canViewFinancials } = useApp();
+    const { transactions, invoices, settings, navigate, canViewFinancials, updateTransaction, addTransaction } = useApp();
     const { currency } = settings;
     const [expandedKey, setExpandedKey] = useState<string | null>(null);
+    const [collectingId, setCollectingId] = useState<string | null>(null);
+
+    const handleConfirmCollect = (item: CustomerLedgerItem, amount: number, paymentMethod: CheckoutPaymentMethod) => {
+        const tx = transactions.find((t: Transaction) => t.id === item.id);
+        if (!tx) { showAlert('Not found', 'This sale no longer exists.'); setCollectingId(null); return; }
+        let result;
+        try {
+            result = splitTransactionPayment(tx, amount, paymentMethod, localDateStr());
+        } catch (e) {
+            showAlert('Cannot record payment', e instanceof CollectPaymentError ? e.message : 'Something went wrong.');
+            return;
+        }
+        updateTransaction(tx.id, result.updatedOriginal);
+        if (result.newPaidTransaction) addTransaction(result.newPaidTransaction);
+        setCollectingId(null);
+        showAlert('Payment recorded', result.newPaidTransaction
+            ? `${currency}${amount.toLocaleString()} collected — ${currency}${result.updatedOriginal.amount.toLocaleString()} still owed.`
+            : `${currency}${amount.toLocaleString()} collected in full.`);
+    };
 
     // "overdue" depends on today's date, not just on transactions/invoices --
     // without todayKey in the dependency list, an item that crosses its due
@@ -135,6 +226,10 @@ export default function CustomerLedgerScreen() {
                         currency={currency}
                         expanded={expandedKey === entry.key}
                         onToggle={() => setExpandedKey(expandedKey === entry.key ? null : entry.key)}
+                        collectingId={collectingId}
+                        onStartCollect={(item) => setCollectingId(item.id)}
+                        onCancelCollect={() => setCollectingId(null)}
+                        onConfirmCollect={handleConfirmCollect}
                     />
                 ))}
             </ScrollView>
@@ -175,4 +270,19 @@ const s = StyleSheet.create({
     itemMeta: { fontSize: 11, color: Colors.textMuted, marginTop: 2 },
     itemAmount: { fontSize: 13, fontWeight: 'bold', color: Colors.textPrimary },
     itemOverdueTag: { fontSize: 10, color: Colors.expense, fontWeight: '600', marginTop: 2 },
+    collectBtn: { marginTop: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: Colors.income },
+    collectBtnText: { fontSize: 11, color: '#fff', fontWeight: '700' },
+    collectForm: { marginTop: 8, marginBottom: 4, padding: 10, borderRadius: Radius.sm, backgroundColor: Colors.bg, borderWidth: 1, borderColor: Colors.border, gap: 8 },
+    collectLabel: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary },
+    collectInput: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface },
+    collectChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    collectChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: Colors.surfaceVariant, borderWidth: 1, borderColor: Colors.border },
+    collectChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    collectChipText: { fontSize: 11, fontWeight: '700', color: Colors.textSecondary },
+    collectChipTextActive: { color: '#fff' },
+    collectActions: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
+    collectCancelBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+    collectCancelBtnText: { fontSize: 12, color: Colors.textSecondary, fontWeight: '600' },
+    collectConfirmBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: Colors.income },
+    collectConfirmBtnText: { fontSize: 12, color: '#fff', fontWeight: '700' },
 });

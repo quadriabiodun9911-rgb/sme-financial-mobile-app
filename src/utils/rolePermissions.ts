@@ -118,7 +118,7 @@ export function canPublishToLenders(role: UserRole): boolean {
 const STAFF_ALLOWED_SCREENS: Screen[] = [
     'landing', 'login', 'contact', 'blog', 'blog-post', 'privacy-policy', '2fa', 'two-factor-verify', 'onboarding-choice',
     'dashboard', 'transactions', 'invoices', 'bills', 'inventory', 'margin-watch', 'payment-link', 'payment-complete',
-    'customer-ledger', 'locations',
+    'customer-ledger', 'locations', 'checkout', 'services',
 ];
 // Note: 'settings' is deliberately excluded — it mixes team-management,
 // tax config, and opening balances into one screen alongside things a

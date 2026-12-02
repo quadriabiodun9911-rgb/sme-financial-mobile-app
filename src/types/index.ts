@@ -33,6 +33,8 @@ export type Screen =
     | 'credit-worthiness'
     | 'customer-ledger'
     | 'locations'
+    | 'checkout'
+    | 'services'
     | 'onboarding-choice'
     | 'action-tracker'
     | 'financial-assessment'
@@ -298,6 +300,25 @@ export interface Transaction {
     // to the older `description === "Sale: {item.name}"` string match for
     // those, same as before this field was introduced.
     inventoryItemId?: string;
+    // Set on a Checkout service-line transaction (src/utils/checkoutCart.ts)
+    // -- the ServiceItem id, the exact symmetric counterpart to
+    // inventoryItemId above for a retail line. A service sale otherwise
+    // carries nothing else distinguishing it from an ordinary manually-typed
+    // income transaction, so without this, salesMix.ts's retail-vs-service
+    // split would have no reliable way to recognize a service sale at all
+    // (unlike a retail sale, which inventoryItemId already flags).
+    serviceId?: string;
+    // Set on a Checkout sale when a cashier was picked -- the StaffMember
+    // id who rang it up or performed the service. There is deliberately no
+    // auto-derivation from the logged-in session's own identity: StaffMember
+    // (the payroll roster this links to) is a pure HR record with no login
+    // of its own, and a shop where every till shares one owner login would
+    // make auto-tagging always say "owner," which is worse than asking.
+    // staffNameLabel snapshots the name at the time of sale (same reasoning
+    // as StockAdjustment.itemNameLabel) so a later-deleted or renamed staff
+    // member doesn't blank out whose sale this was.
+    staffId?: string;
+    staffNameLabel?: string;
     // Set on an Inventory "Sell" transaction: the exact units sold, as
     // entered -- not something later code should reconstruct from amount /
     // item.sellingPrice, because a discounted sale's `amount` is lower than
@@ -1151,6 +1172,13 @@ export interface StockAdjustment {
     value: number; // quantity * costPricePerUnit
     refundIssued?: boolean; // 'return' only
     refundTransactionId?: string; // set when refundIssued posted a real Transaction
+    // The original Checkout sale this return was filed against -- set only
+    // when the cashier picked the return from Checkout's own "Returns" tab
+    // (which looks up a recent sale by its Transaction), undefined for a
+    // return/damaged-stock entry filed the older way, straight off the item
+    // in Inventory with no particular sale in mind. Purely informational
+    // (traceability on this record); nothing recomputes from it.
+    saleTransactionId?: string;
     date: string;
     note?: string;
     createdAt: string;
@@ -1399,6 +1427,24 @@ export interface Location {
     address?: string;
     isActive: boolean;
     createdAt: string; // ISO date
+}
+
+// Quad360 POS's service catalog -- the service-business counterpart to
+// InventoryItem, deliberately NOT a trimmed InventoryItem: a service has no
+// quantity, no stock batches, no FIFO cost, no reorder level, and no
+// supplier -- every one of InventoryItem's defining fields. Carrying it as
+// an InventoryItem with those fields left blank would make every inventory
+// report (stock value, turnover, reorder alerts) have to special-case
+// "except the rows that are actually services," rather than simply never
+// seeing them.
+export interface ServiceItem {
+    id: string;
+    name: string;
+    description?: string;
+    price: number;
+    category: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
 // Currency Accounts -- "what do I actually hold, across currencies," as an

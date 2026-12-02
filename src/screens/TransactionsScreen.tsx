@@ -238,7 +238,7 @@ function formatDateHeader(iso: string): string {
 }
 
 export default function TransactionsScreen() {
-    const { transactions, addTransaction, deleteTransaction, updateTransaction, settings, setCurrentScreen, navParams, invoices, markInvoiceStatus, language, isDemoMode, userRole, canViewFinancials, locations } = useApp();
+    const { transactions, addTransaction, deleteTransaction, updateTransaction, settings, setCurrentScreen, navigate, navParams, invoices, markInvoiceStatus, language, isDemoMode, userRole, canViewFinancials, locations } = useApp();
     const activeLocations = useMemo(() => locations.filter(l => l.isActive), [locations]);
     const canDelete = canDeleteTransactions(userRole);
     // 'viewer'/'external_accountant' can open this screen (see
@@ -726,6 +726,11 @@ export default function TransactionsScreen() {
                 {canWrite && (
                     <TouchableOpacity style={styles.importBtn} onPress={() => { setCsvText(''); setCsvModalOpen(true); }}>
                         <Text style={styles.csvBtnText}>{t(language, 'importCsv')}</Text>
+                    </TouchableOpacity>
+                )}
+                {canWrite && (
+                    <TouchableOpacity style={styles.saleBtn} onPress={() => navigate('checkout')}>
+                        <Text style={styles.addBtnText}>New Sale</Text>
                     </TouchableOpacity>
                 )}
                 {canWrite && (
@@ -1849,6 +1854,7 @@ const styles = StyleSheet.create({
     csvBtnText: { color: Colors.textPrimary, fontWeight: 'bold', fontSize: 12 },
     addBtn:  { backgroundColor: Colors.primary, paddingHorizontal: 14, paddingVertical: Spacing.sm, borderRadius: Radius.sm, justifyContent: 'center' },
     addBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
+    saleBtn: { backgroundColor: Colors.income, paddingHorizontal: 14, paddingVertical: Spacing.sm, borderRadius: Radius.sm, justifyContent: 'center' },
 
     filterBar:    { backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border, flexDirection: 'row', alignItems: 'center' },
     filterScroll: { paddingHorizontal: 10, paddingVertical: Spacing.sm, gap: 6, alignItems: 'center' },

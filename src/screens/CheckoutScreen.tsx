@@ -1,0 +1,669 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
+import { useApp } from '../contexts/OptimizedContexts';
+import { Colors } from '../theme/colors';
+import { Radius, Shadow, Spacing } from '../theme/tokens';
+import Header from '../components/Header';
+import FooterNav from '../components/FooterNav';
+import Icon from '../components/ui/Icon';
+import BarcodeScannerModal from '../components/BarcodeScannerModal';
+import { matchInventoryBySku } from '../utils/barcodeMatch';
+import { localDateStr } from '../utils/localDate';
+import { showAlert } from '../utils/webAlert';
+import { DiscountType } from '../utils/saleDiscount';
+import { buildCheckoutResult, CartLine, CheckoutPaymentMethod, CheckoutSaleType, CheckoutValidationError, PAYMENT_METHOD_OPTIONS, genTransactionReference } from '../utils/checkoutCart';
+import { buildReceiptExportData } from '../utils/receiptBuilder';
+import { generatePDF, sharePDF } from '../utils/pdfExport';
+import { getConnectedProviders } from '../utils/paymentSecrets';
+import { invokePaymentInit } from '../utils/paymentGateway';
+import { claimIncomingPayments } from '../utils/incomingPayments';
+import { getWorkspaceOwnerId } from '../utils/storage';
+import { Transaction } from '../types';
+
+const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
+    { value: 'full', label: 'Full payment' },
+    { value: 'credit', label: 'Credit (pay later)' },
+    { value: 'deposit', label: 'Deposit' },
+];
+
+// Returns are retail-only -- there's no concept of "returning" a service
+// that's already been performed, and StockAdjustment (what this ultimately
+// files) is keyed on an inventory item, not a service.
+const RECENT_SALES_LOOKBACK = 60;
+
+export default function CheckoutScreen() {
+    const { inventory, services, transactions, staff, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId } = useApp();
+    // A service-only business starts on Services, a product-only one on
+    // Products -- 'both' (the common case: a salon that also sells retail
+    // product) starts on Products but either tab is always reachable.
+    const [tab, setTab] = useState<'products' | 'services' | 'returns'>(settings?.businessType === 'service' ? 'services' : 'products');
+    const [returningTxId, setReturningTxId] = useState<string | null>(null);
+    const [returnQty, setReturnQty] = useState('1');
+    const [returnRefund, setReturnRefund] = useState(true);
+    const [returnNote, setReturnNote] = useState('');
+    const [cart, setCart] = useState<CartLine[]>([]);
+    const [discountType, setDiscountType] = useState<DiscountType>('fixed');
+    const [discountValue, setDiscountValue] = useState('');
+    const [scannerOpen, setScannerOpen] = useState(false);
+    const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash');
+    const [saleType, setSaleType] = useState<CheckoutSaleType>('full');
+    const [depositAmount, setDepositAmount] = useState('');
+    const [customerName, setCustomerName] = useState('');
+    const [staffId, setStaffId] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState(false);
+    // Which gateway(s) this business has actually connected its own live
+    // account for -- see paymentSecrets.ts. Starts all-false, same as
+    // PaymentLinkScreen, rather than trusting anything cached client-side.
+    const [connectedGateways, setConnectedGateways] = useState({ paystack: false, flutterwave: false });
+    const [onlinePayment, setOnlinePayment] = useState<{ link: string; reference: string } | null>(null);
+    const [payingOnline, setPayingOnline] = useState(false);
+    const [checkingPayment, setCheckingPayment] = useState(false);
+
+    const currency = settings?.currency || '';
+    const currencyCode = settings?.currencyCode || 'NGN';
+    // Only active staff -- same reasoning as Locations' active/inactive
+    // split: someone no longer with the business shouldn't be pickable for
+    // a brand-new sale, even though past sales still show their name.
+    const activeStaff = useMemo(() => staff.filter(s => s.status === 'active'), [staff]);
+
+    useEffect(() => {
+        let cancelled = false;
+        getConnectedProviders().then(result => {
+            if (!cancelled) setConnectedGateways({ paystack: result.paystack, flutterwave: result.flutterwave });
+        });
+        return () => { cancelled = true; };
+    }, []);
+
+    // Catches a payment the gateway's webhook already confirmed while this
+    // screen was closed -- see checkForOnlinePayment's own comment for why
+    // this can't rely on a redirect-back the way PaymentLinkScreen does.
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            const ownerUserId = await getWorkspaceOwnerId();
+            if (!ownerUserId || cancelled) return;
+            const existingRefs = new Set<string>(transactions.map((t: Transaction) => t.reference).filter(Boolean) as string[]);
+            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, undefined, transactions, updateTransaction);
+        })();
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const addToCart = (kind: CartLine['kind'], id: string, name: string, unitPrice: number, category: string) => {
+        setCart(prev => {
+            const existing = prev.find(l => l.kind === kind && l.id === id);
+            if (existing) return prev.map(l => (l === existing ? { ...l, quantity: l.quantity + 1 } : l));
+            return [...prev, { kind, id, name, unitPrice, category, quantity: 1 }];
+        });
+    };
+
+    const setQty = (kind: CartLine['kind'], id: string, quantity: number) => {
+        setCart(prev => {
+            if (quantity <= 0) return prev.filter(l => !(l.kind === kind && l.id === id));
+            return prev.map(l => (l.kind === kind && l.id === id ? { ...l, quantity } : l));
+        });
+    };
+
+    const removeLine = (kind: CartLine['kind'], id: string) => setCart(prev => prev.filter(l => !(l.kind === kind && l.id === id)));
+
+    const handleScanned = (code: string) => {
+        setScannerOpen(false);
+        const match = matchInventoryBySku(inventory, code);
+        if (!match) { showAlert('Not found', 'No product matches that barcode.'); return; }
+        addToCart('product', match.id, match.name, match.sellingPrice ?? 0, 'Sales');
+    };
+
+    const subtotal = useMemo(() => cart.reduce((s, l) => s + l.quantity * l.unitPrice, 0), [cart]);
+    const discountValueNum = parseFloat(discountValue) || 0;
+
+    // Only a sale that actually moved stock (has inventoryItemId) can be
+    // returned against -- a plain manually-typed income transaction has
+    // nothing in Inventory to put back.
+    const recentSales = useMemo(
+        () => transactions
+            .filter((t: Transaction) => t.type === 'income' && !!t.inventoryItemId)
+            .sort((a: Transaction, b: Transaction) => b.date.localeCompare(a.date))
+            .slice(0, RECENT_SALES_LOOKBACK),
+        [transactions],
+    );
+
+    const openReturn = (tx: Transaction) => {
+        setReturningTxId(tx.id);
+        setReturnQty(String(tx.unitsSold ?? 1));
+        setReturnRefund(true);
+        setReturnNote('');
+    };
+
+    const confirmReturn = (tx: Transaction) => {
+        const qty = parseFloat(returnQty);
+        if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter how many units are being returned.'); return; }
+        addStockAdjustment(tx.inventoryItemId!, 'return', qty, localDateStr(), {
+            refundIssued: returnRefund,
+            note: returnNote.trim() || undefined,
+            saleTransactionId: tx.id,
+        });
+        setReturningTxId(null);
+        showAlert('Return recorded', `${qty} unit${qty === 1 ? '' : 's'} added back to stock.${returnRefund ? ' Refund logged as an expense.' : ''}`);
+    };
+
+    const resetCart = () => {
+        setCart([]);
+        setDiscountValue('');
+        setDepositAmount('');
+        setCustomerName('');
+        setSaleType('full');
+        // Deliberately NOT resetting staffId -- the same person is almost
+        // always ringing up the next sale too, so keeping the pick spares
+        // them re-selecting themselves every single time.
+    };
+
+    const completeSale = async () => {
+        if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
+        if ((saleType === 'credit' || saleType === 'deposit') && !customerName.trim()) {
+            showAlert('Customer needed', 'A credit sale or deposit needs a customer name so the balance can be tracked.');
+            return;
+        }
+        const depositNum = parseFloat(depositAmount) || 0;
+        if (saleType === 'deposit' && depositNum <= 0) {
+            showAlert('Deposit needed', 'Enter how much is being paid now.');
+            return;
+        }
+
+        const pickedStaff = activeStaff.find(s => s.id === staffId);
+
+        let result;
+        try {
+            result = buildCheckoutResult({
+                cart,
+                discountType,
+                discountValue: discountValueNum,
+                paymentMethod,
+                saleType,
+                depositAmount: depositNum,
+                customerName: customerName.trim() || undefined,
+                locationId: selectedLocationId || undefined,
+                date: localDateStr(),
+                inventory,
+                staffId: pickedStaff?.id,
+                staffNameLabel: pickedStaff?.name,
+            });
+        } catch (e) {
+            showAlert('Cannot complete sale', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
+            return;
+        }
+
+        if (saleType === 'deposit' && depositNum >= result.total) {
+            showAlert('Deposit too high', `The deposit can't be the full ${currency}${result.total.toLocaleString()} -- use "Full payment" instead.`);
+            return;
+        }
+
+        setSubmitting(true);
+        try {
+            result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
+            result.transactions.forEach(tx => addTransaction(tx));
+
+            const receiptData = buildReceiptExportData({
+                businessName: settings?.businessName || 'Quad360',
+                currency,
+                date: localDateStr(),
+                lines: result.receiptLines,
+                subtotal: result.subtotal,
+                discountAmount: result.discountAmount,
+                total: result.total,
+                paymentMethod: PAYMENT_METHOD_OPTIONS.find(p => p.value === paymentMethod)?.label || paymentMethod,
+                amountPaid: saleType === 'deposit' ? depositNum : undefined,
+                amountOutstanding: saleType === 'credit' ? result.total : saleType === 'deposit' ? result.total - depositNum : undefined,
+                customerName: customerName.trim() || undefined,
+            });
+            const uri = await generatePDF(receiptData);
+            if (uri) await sharePDF(uri, 'Receipt');
+
+            showAlert('Sale recorded', `${currency}${result.total.toLocaleString()} total.`);
+            resetCart();
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    // Pay Online -- a real hosted checkout against this business's OWN
+    // connected Paystack/Flutterwave account (the exact same payment-init
+    // call PaymentLinkScreen's "Pay with X" buttons make), shown here as a
+    // QR code rather than a redirect: the cashier's own device/screen must
+    // stay on Checkout, so the CUSTOMER's phone is what visits the
+    // provider's page, not this tab. The sale is recorded (pending, stock
+    // already decremented) the moment the QR is generated -- same as a
+    // credit sale -- tagged with the gateway reference so checkForOnline
+    // Payment below can find and settle these exact transactions once the
+    // provider confirms, instead of creating a second, duplicate record.
+    const payOnline = async () => {
+        if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
+        const pickedStaff = activeStaff.find(s => s.id === staffId);
+
+        let result;
+        try {
+            result = buildCheckoutResult({
+                cart,
+                discountType,
+                discountValue: discountValueNum,
+                paymentMethod: 'transfer',
+                saleType: 'credit',
+                customerName: customerName.trim() || undefined,
+                locationId: selectedLocationId || undefined,
+                date: localDateStr(),
+                inventory,
+                staffId: pickedStaff?.id,
+                staffNameLabel: pickedStaff?.name,
+            });
+        } catch (e) {
+            showAlert('Cannot start payment', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
+            return;
+        }
+
+        setPayingOnline(true);
+        try {
+            const reference = genTransactionReference('sale');
+            const provider = connectedGateways.paystack ? 'paystack' : 'flutterwave';
+            const data = await invokePaymentInit({
+                provider,
+                ownerUserId: await getWorkspaceOwnerId(),
+                amount: result.total,
+                currency: currencyCode,
+                email: undefined,
+                name: customerName.trim() || undefined,
+                reference,
+                description: `Checkout sale${customerName.trim() ? ` — ${customerName.trim()}` : ''}`,
+            });
+            const link = data.authorization_url || data.data?.authorization_url || data.checkoutUrl;
+            if (!link) throw new Error('Could not generate a payment link. Please try again.');
+            const finalReference = data.reference || reference;
+
+            result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
+            result.transactions.forEach(tx => addTransaction({ ...tx, reference: finalReference }));
+
+            setOnlinePayment({ link, reference: finalReference });
+            resetCart();
+        } catch (e: any) {
+            showAlert('Cannot start payment', e?.message || 'Could not reach the payment server. Please try again.');
+        } finally {
+            setPayingOnline(false);
+        }
+    };
+
+    // There's no redirect-back to hook into here the way PaymentCompleteScreen
+    // has -- the CUSTOMER's phone is what visits and returns from the
+    // provider's page, not this device -- so confirming payment means asking
+    // the same payment-webhook staging table PaymentLinkScreen polls on
+    // mount, on demand instead.
+    const checkForOnlinePayment = async () => {
+        if (!onlinePayment) return;
+        setCheckingPayment(true);
+        try {
+            const ownerUserId = await getWorkspaceOwnerId();
+            if (!ownerUserId) return;
+            const existingRefs = new Set<string>(transactions.map((t: Transaction) => t.reference).filter(Boolean) as string[]);
+            const claimed = await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, undefined, transactions, updateTransaction);
+            if (claimed > 0) {
+                showAlert('Payment confirmed', 'The sale has been marked paid.');
+                setOnlinePayment(null);
+            } else {
+                showAlert('Not yet received', 'No confirmed payment found for this sale yet. Ask the customer to complete payment, then tap this again.');
+            }
+        } finally {
+            setCheckingPayment(false);
+        }
+    };
+
+    return (
+        <SafeAreaView style={s.safe}>
+            <Header />
+            <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
+                <TouchableOpacity onPress={() => navigate('transactions')}>
+                    <Text style={s.backLink}>← Transactions</Text>
+                </TouchableOpacity>
+
+                <View style={s.titleRow}>
+                    <Icon name="shopping-cart" size={22} color={Colors.textPrimary} />
+                    <Text style={s.title}>New Sale</Text>
+                </View>
+
+                <View style={s.tabRow}>
+                    <TouchableOpacity style={[s.tabBtn, tab === 'products' && s.tabBtnActive]} onPress={() => setTab('products')}>
+                        <Text style={[s.tabBtnText, tab === 'products' && s.tabBtnTextActive]}>Products</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[s.tabBtn, tab === 'services' && s.tabBtnActive]} onPress={() => setTab('services')}>
+                        <Text style={[s.tabBtnText, tab === 'services' && s.tabBtnTextActive]}>Services</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[s.tabBtn, tab === 'returns' && s.tabBtnActive]} onPress={() => setTab('returns')}>
+                        <Text style={[s.tabBtnText, tab === 'returns' && s.tabBtnTextActive]}>Returns</Text>
+                    </TouchableOpacity>
+                    {tab !== 'returns' && (
+                        <TouchableOpacity style={s.scanBtn} onPress={() => setScannerOpen(true)}>
+                            <Icon name="camera" size={14} color={Colors.primary} />
+                            <Text style={s.scanBtnText}>Scan</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+
+                {tab === 'returns' ? (
+                    <>
+                        <Text style={s.sectionLabel}>RECENT SALES</Text>
+                        {recentSales.length === 0 ? (
+                            <View style={s.emptyCard}><Text style={s.emptyText}>No product sales recorded yet.</Text></View>
+                        ) : recentSales.map((tx: Transaction) => (
+                            <View key={tx.id} style={s.cartCard}>
+                                <TouchableOpacity
+                                    style={s.returnRow}
+                                    onPress={() => returningTxId === tx.id ? setReturningTxId(null) : openReturn(tx)}
+                                >
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={s.cartLineName}>{tx.description}</Text>
+                                        <Text style={s.cartLineUnit}>
+                                            {tx.date}{tx.vendorCustomer ? ` · ${tx.vendorCustomer}` : ''}
+                                            {tx.unitsSold ? ` · ${tx.unitsSold} sold` : ''}
+                                        </Text>
+                                    </View>
+                                    <Text style={s.cartLineTotal}>{currency}{tx.amount.toLocaleString()}</Text>
+                                    <Icon name={returningTxId === tx.id ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.textMuted} />
+                                </TouchableOpacity>
+
+                                {returningTxId === tx.id && (
+                                    <View style={s.returnForm}>
+                                        <Text style={s.formLabel}>Units returned</Text>
+                                        <TextInput
+                                            style={s.input}
+                                            value={returnQty}
+                                            onChangeText={setReturnQty}
+                                            keyboardType="numeric"
+                                        />
+                                        <TouchableOpacity style={s.refundToggle} onPress={() => setReturnRefund(!returnRefund)}>
+                                            <Icon name={returnRefund ? 'check-square' : 'square'} size={16} color={Colors.primary} />
+                                            <Text style={s.refundToggleText}>Issue a refund (logged as an expense)</Text>
+                                        </TouchableOpacity>
+                                        <TextInput
+                                            style={s.input}
+                                            placeholder="Note (optional)"
+                                            placeholderTextColor={Colors.textMuted}
+                                            value={returnNote}
+                                            onChangeText={setReturnNote}
+                                        />
+                                        <TouchableOpacity style={s.submitBtn} onPress={() => confirmReturn(tx)}>
+                                            <Text style={s.submitBtnText}>Record Return</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                )}
+                            </View>
+                        ))}
+                    </>
+                ) : (
+                <>
+                <View style={s.grid}>
+                    {tab === 'products' ? (
+                        inventory.length === 0 ? (
+                            <Text style={s.emptyText}>No products yet. Add some in Inventory.</Text>
+                        ) : inventory.map(item => (
+                            <TouchableOpacity
+                                key={item.id}
+                                style={[s.gridItem, item.quantity <= 0 && s.gridItemDisabled]}
+                                onPress={() => item.quantity > 0 && addToCart('product', item.id, item.name, item.sellingPrice ?? 0, 'Sales')}
+                                disabled={item.quantity <= 0}
+                            >
+                                <Text style={s.gridItemName}>{item.name}</Text>
+                                <Text style={s.gridItemPrice}>{currency}{(item.sellingPrice ?? 0).toLocaleString()}</Text>
+                                <Text style={s.gridItemMeta}>{item.quantity <= 0 ? 'Out of stock' : `${item.quantity} ${item.unit} left`}</Text>
+                            </TouchableOpacity>
+                        ))
+                    ) : (
+                        services.length === 0 ? (
+                            <Text style={s.emptyText}>No services yet. Add some in Services.</Text>
+                        ) : services.map(svc => (
+                            <TouchableOpacity
+                                key={svc.id}
+                                style={s.gridItem}
+                                onPress={() => addToCart('service', svc.id, svc.name, svc.price, svc.category)}
+                            >
+                                <Text style={s.gridItemName}>{svc.name}</Text>
+                                <Text style={s.gridItemPrice}>{currency}{svc.price.toLocaleString()}</Text>
+                                <Text style={s.gridItemMeta}>{svc.category}</Text>
+                            </TouchableOpacity>
+                        ))
+                    )}
+                </View>
+
+                <Text style={s.sectionLabel}>CART</Text>
+                {cart.length === 0 ? (
+                    <View style={s.emptyCard}><Text style={s.emptyText}>Tap a product or service to add it.</Text></View>
+                ) : (
+                    <View style={s.cartCard}>
+                        {cart.map(line => (
+                            <View key={`${line.kind}-${line.id}`} style={s.cartRow}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={s.cartLineName}>{line.name}</Text>
+                                    <Text style={s.cartLineUnit}>{currency}{line.unitPrice.toLocaleString()} each</Text>
+                                </View>
+                                <View style={s.qtyStepper}>
+                                    <TouchableOpacity style={s.qtyBtn} onPress={() => setQty(line.kind, line.id, line.quantity - 1)}>
+                                        <Icon name="minus" size={14} color={Colors.textPrimary} />
+                                    </TouchableOpacity>
+                                    <Text style={s.qtyText}>{line.quantity}</Text>
+                                    <TouchableOpacity style={s.qtyBtn} onPress={() => setQty(line.kind, line.id, line.quantity + 1)}>
+                                        <Icon name="plus" size={14} color={Colors.textPrimary} />
+                                    </TouchableOpacity>
+                                </View>
+                                <Text style={s.cartLineTotal}>{currency}{(line.quantity * line.unitPrice).toLocaleString()}</Text>
+                                <TouchableOpacity onPress={() => removeLine(line.kind, line.id)}>
+                                    <Icon name="x" size={16} color={Colors.textMuted} />
+                                </TouchableOpacity>
+                            </View>
+                        ))}
+
+                        <View style={s.discountRow}>
+                            <TouchableOpacity
+                                style={s.discountTypeBtn}
+                                onPress={() => setDiscountType(discountType === 'fixed' ? 'percentage' : 'fixed')}
+                            >
+                                <Text style={s.discountTypeBtnText}>{discountType === 'fixed' ? currency : '%'}</Text>
+                            </TouchableOpacity>
+                            <TextInput
+                                style={s.discountInput}
+                                placeholder="Discount"
+                                placeholderTextColor={Colors.textMuted}
+                                value={discountValue}
+                                onChangeText={setDiscountValue}
+                                keyboardType="numeric"
+                            />
+                        </View>
+
+                        <View style={s.totalsRow}>
+                            <Text style={s.totalsLabel}>Subtotal</Text>
+                            <Text style={s.totalsValue}>{currency}{subtotal.toLocaleString()}</Text>
+                        </View>
+                        <View style={s.totalsRow}>
+                            <Text style={[s.totalsLabel, s.grandTotalLabel]}>Total</Text>
+                            <Text style={s.grandTotalValue}>
+                                {currency}{Math.max(0, subtotal - (discountType === 'percentage' ? subtotal * discountValueNum / 100 : discountValueNum)).toLocaleString()}
+                            </Text>
+                        </View>
+                    </View>
+                )}
+
+                {cart.length > 0 && (
+                    <>
+                        <Text style={s.sectionLabel}>PAYMENT</Text>
+                        <View style={s.chipRow}>
+                            {PAYMENT_METHOD_OPTIONS.map(pm => (
+                                <TouchableOpacity
+                                    key={pm.value}
+                                    style={[s.chip, paymentMethod === pm.value && s.chipActive]}
+                                    onPress={() => setPaymentMethod(pm.value)}
+                                >
+                                    <Text style={[s.chipText, paymentMethod === pm.value && s.chipTextActive]}>{pm.label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                        <View style={s.chipRow}>
+                            {SALE_TYPES.map(st => (
+                                <TouchableOpacity
+                                    key={st.value}
+                                    style={[s.chip, saleType === st.value && s.chipActive]}
+                                    onPress={() => setSaleType(st.value)}
+                                >
+                                    <Text style={[s.chipText, saleType === st.value && s.chipTextActive]}>{st.label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+
+                        {activeStaff.length > 0 && (
+                            <>
+                                <Text style={s.formLabel}>Cashier (optional)</Text>
+                                <View style={s.chipRow}>
+                                    {activeStaff.map(member => (
+                                        <TouchableOpacity
+                                            key={member.id}
+                                            style={[s.chip, staffId === member.id && s.chipActive]}
+                                            onPress={() => setStaffId(staffId === member.id ? null : member.id)}
+                                        >
+                                            <Text style={[s.chipText, staffId === member.id && s.chipTextActive]}>{member.name}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </>
+                        )}
+
+                        {(saleType === 'credit' || saleType === 'deposit') && (
+                            <TextInput
+                                style={s.input}
+                                placeholder="Customer name"
+                                placeholderTextColor={Colors.textMuted}
+                                value={customerName}
+                                onChangeText={setCustomerName}
+                            />
+                        )}
+                        {saleType === 'deposit' && (
+                            <TextInput
+                                style={s.input}
+                                placeholder="Amount being paid now"
+                                placeholderTextColor={Colors.textMuted}
+                                value={depositAmount}
+                                onChangeText={setDepositAmount}
+                                keyboardType="numeric"
+                            />
+                        )}
+
+                        <TouchableOpacity
+                            style={[s.submitBtn, submitting && { opacity: 0.6 }]}
+                            onPress={completeSale}
+                            disabled={submitting}
+                        >
+                            <Text style={s.submitBtnText}>{submitting ? 'Recording…' : 'Complete Sale'}</Text>
+                        </TouchableOpacity>
+
+                        {(connectedGateways.paystack || connectedGateways.flutterwave) && (
+                            <TouchableOpacity
+                                style={[s.payOnlineBtn, payingOnline && { opacity: 0.6 }]}
+                                onPress={payOnline}
+                                disabled={payingOnline}
+                            >
+                                <Icon name={payingOnline ? 'clock' : 'credit-card'} size={15} color={Colors.primary} />
+                                <Text style={s.payOnlineBtnText}>{payingOnline ? 'Generating link…' : 'Pay Online (Card / Transfer)'}</Text>
+                            </TouchableOpacity>
+                        )}
+                    </>
+                )}
+
+                {onlinePayment && (
+                    <View style={s.cartCard}>
+                        <Text style={s.sectionLabel}>SCAN TO PAY</Text>
+                        <Text style={s.emptyText}>
+                            The sale is recorded, pending payment. Have the customer scan this with their own phone to pay by card, bank transfer, USSD, or mobile money.
+                        </Text>
+                        <View style={s.qrWrap}>
+                            <QRCode value={onlinePayment.link} size={176} backgroundColor="#ffffff" color="#000000" />
+                        </View>
+                        <TouchableOpacity
+                            style={[s.submitBtn, checkingPayment && { opacity: 0.6 }]}
+                            onPress={checkForOnlinePayment}
+                            disabled={checkingPayment}
+                        >
+                            <Text style={s.submitBtnText}>{checkingPayment ? 'Checking…' : 'Check for Payment'}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={s.cancelOnlineBtn} onPress={() => setOnlinePayment(null)}>
+                            <Text style={s.cancelOnlineBtnText}>Dismiss (the sale stays recorded as pending)</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+                </>
+                )}
+            </ScrollView>
+            <FooterNav />
+
+            <BarcodeScannerModal
+                visible={scannerOpen}
+                onClose={() => setScannerOpen(false)}
+                onScanned={handleScanned}
+                title="Scan Product Barcode"
+                hint="Adds the matching product to the cart."
+            />
+        </SafeAreaView>
+    );
+}
+
+const s = StyleSheet.create({
+    safe: { flex: 1, backgroundColor: Colors.bg },
+    scroll: { flex: 1 },
+    pad: { padding: Spacing.md, paddingBottom: 100 },
+    backLink: { color: Colors.primary, fontSize: 14, marginBottom: 12 },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
+    title: { fontSize: 22, fontWeight: 'bold', color: Colors.textPrimary },
+    tabRow: { flexDirection: 'row', gap: 8, marginBottom: 12, alignItems: 'center' },
+    tabBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.sm, backgroundColor: Colors.surfaceVariant, borderWidth: 1, borderColor: Colors.border },
+    tabBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    tabBtnText: { fontSize: 13, fontWeight: '700', color: Colors.textSecondary },
+    tabBtnTextActive: { color: '#fff' },
+    scanBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.primary, marginLeft: 'auto' },
+    scanBtnText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 18 },
+    gridItem: { width: '47%', backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 12, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+    gridItemDisabled: { opacity: 0.45 },
+    gridItemName: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
+    gridItemPrice: { fontSize: 15, fontWeight: '800', color: Colors.primary, marginTop: 4 },
+    gridItemMeta: { fontSize: 11, color: Colors.textMuted, marginTop: 4 },
+    emptyText: { fontSize: 13, color: Colors.textMuted },
+    emptyCard: { backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 16, borderWidth: 1, borderColor: Colors.border, marginBottom: 16 },
+    sectionLabel: { fontSize: 11, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
+    cartCard: { backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14, marginBottom: 18, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+    cartRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border },
+    cartLineName: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
+    cartLineUnit: { fontSize: 11, color: Colors.textMuted },
+    qtyStepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    qtyBtn: { width: 24, height: 24, borderRadius: 6, backgroundColor: Colors.surfaceVariant, alignItems: 'center', justifyContent: 'center' },
+    qtyText: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary, minWidth: 20, textAlign: 'center' },
+    cartLineTotal: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary, minWidth: 60, textAlign: 'right' },
+    discountRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    discountTypeBtn: { paddingHorizontal: 12, justifyContent: 'center', borderRadius: 8, backgroundColor: Colors.surfaceVariant, borderWidth: 1, borderColor: Colors.border },
+    discountTypeBtnText: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
+    discountInput: { flex: 1, borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.bg },
+    totalsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+    totalsLabel: { fontSize: 13, color: Colors.textMuted },
+    totalsValue: { fontSize: 13, color: Colors.textPrimary, fontWeight: '600' },
+    grandTotalLabel: { fontSize: 15, fontWeight: '800', color: Colors.textPrimary },
+    grandTotalValue: { fontSize: 18, fontWeight: '800', color: Colors.primary },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+    chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: Colors.surfaceVariant, borderWidth: 1, borderColor: Colors.border },
+    chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    chipText: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary },
+    chipTextActive: { color: '#fff' },
+    input: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface, marginBottom: 10 },
+    submitBtn: { backgroundColor: Colors.income, borderRadius: Radius.md, paddingVertical: 14, alignItems: 'center', marginTop: 8 },
+    submitBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+    returnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    returnForm: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border, gap: 4 },
+    formLabel: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary, marginBottom: 4 },
+    refundToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 8 },
+    refundToggleText: { fontSize: 12, color: Colors.textPrimary, flex: 1 },
+    payOnlineBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.primary, marginTop: 10 },
+    payOnlineBtnText: { fontSize: 14, fontWeight: '700', color: Colors.primary },
+    qrWrap: { alignSelf: 'center', backgroundColor: '#ffffff', padding: 14, borderRadius: Radius.md, marginVertical: 14, ...Shadow.sm },
+    cancelOnlineBtn: { alignItems: 'center', paddingVertical: 10, marginTop: 4 },
+    cancelOnlineBtnText: { fontSize: 12, color: Colors.textMuted },
+});
