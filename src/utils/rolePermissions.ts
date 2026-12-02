@@ -77,16 +77,23 @@ export function canDeleteBusinessData(role: UserRole): boolean {
     return role === 'owner';
 }
 
-// Deleting a single transaction used to have no role check at all -- the
-// Delete button rendered unconditionally in TransactionsScreen.tsx for
-// every role that could reach the screen, including 'viewer' (documented
-// above as "cannot add, edit or delete anything, anywhere") and
-// 'external_accountant' (documented as reporting/reconciliation only, no
-// operational access). Same four roles as canViewFinancials's "full
-// day-to-day trust" tier -- owner/admin/accountant/manager can correct a
-// miskeyed entry; staff, external_accountant and viewer cannot destroy a
-// financial record.
-export function canDeleteTransactions(role: UserRole): boolean {
+// Deleting a single record used to have no role check at all on any of the
+// screens that can destroy one outright -- the Delete button rendered
+// unconditionally in TransactionsScreen.tsx (and, until this was added to
+// InventoryScreen/BillsScreen/InvoicesScreen too, on those as well) for
+// every role that could reach the screen, including 'staff' (an invited
+// operator meant to log sales and manage stock day-to-day, not erase the
+// record of either), 'viewer' (documented above as "cannot add, edit or
+// delete anything, anywhere") and 'external_accountant' (documented as
+// reporting/reconciliation only, no operational access). This is exactly
+// the capability an invited team member with something to hide would use
+// to cover a shortfall -- deleting the inventory item or sale that would
+// have shown it -- so it's deliberately the SAME four-role tier as
+// canViewFinancials's "full day-to-day trust" tier, not the broader
+// canWriteBusinessData one staff normally falls under: owner/admin/
+// accountant/manager can correct a miskeyed entry or remove a bad record;
+// staff, external_accountant and viewer cannot destroy one, on any screen.
+export function canDeleteRecords(role: UserRole): boolean {
     return role === 'owner' || role === 'admin' || role === 'accountant' || role === 'manager';
 }
 
@@ -95,12 +102,12 @@ export function canDeleteTransactions(role: UserRole): boolean {
 // day-to-day operations." Screen-level allowlisting (STAFF_ALLOWED_SCREENS
 // etc. below) only decides whether a role can OPEN a screen; it does
 // nothing to stop a write once they're on one that also has an add/edit/
-// delete action on it (canDeleteTransactions exists for exactly this
+// delete action on it (canDeleteRecords exists for exactly this
 // reason, but only ever covered deleting a transaction -- Quick Add,
 // editing a transaction, editing macro assumptions, editing opening
 // balances, and removing a broken record on Data Integrity were all still
 // wide open to both roles with no check at all). Deliberately broader than
-// canDeleteTransactions: staff IS meant to write here (Quick Add, logging a
+// canDeleteRecords: staff IS meant to write here (Quick Add, logging a
 // sale, is literally staff's job), so this only excludes the two roles
 // documented as never writing anywhere.
 export function canWriteBusinessData(role: UserRole): boolean {

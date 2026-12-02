@@ -6,6 +6,8 @@ const makeEntry = (overrides: Partial<AuditLogRecord> = {}): AuditLogRecord => (
     details: null,
     severity: 'low',
     timestamp: '2026-08-24T14:32:00Z',
+    user_id: 'user-1',
+    actor_email: null,
     ...overrides,
 });
 

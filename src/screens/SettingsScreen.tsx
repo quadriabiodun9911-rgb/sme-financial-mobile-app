@@ -873,7 +873,8 @@ export default function SettingsScreen() {
 
                         <Section title="Activity Log">
                             <Text style={styles.hint}>
-                                See your own recent security-relevant activity — logins, PIN changes, team changes, data exports and imports.
+                                Security-relevant activity — logins, PIN changes, team changes, data exports/imports, and anyone
+                                on the team deleting a transaction, invoice, inventory item, or bill.
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('audit-log')}>
                                 <Text style={styles.dataBtnText}>View Activity Log</Text>

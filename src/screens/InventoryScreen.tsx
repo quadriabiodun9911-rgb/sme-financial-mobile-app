@@ -6,6 +6,8 @@ import {
     Animated, Easing,
 } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { canDeleteRecords } from '../utils/rolePermissions';
+import { auditEvents } from '../utils/auditLog';
 import { Colors } from '../theme/colors';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
@@ -159,7 +161,14 @@ function StockBar({ quantity, threshold, color }: { quantity: number; threshold:
 }
 
 export default function InventoryScreen() {
-    const { inventory: allInventoryItems, addInventoryItem, updateInventoryItem, deleteInventoryItem, stockInInventory, linkInventoryCostTransaction, settings, navigate, addTransaction, transactions, finance, navParams, canViewFinancials, inventoryWriteDowns, addInventoryWriteDown, reverseInventoryWriteDown, stockAdjustments, addStockAdjustment, invoices, user, locations, selectedLocationId } = useApp();
+    const { inventory: allInventoryItems, addInventoryItem, updateInventoryItem, deleteInventoryItem, stockInInventory, linkInventoryCostTransaction, settings, navigate, addTransaction, transactions, finance, navParams, canViewFinancials, inventoryWriteDowns, addInventoryWriteDown, reverseInventoryWriteDown, stockAdjustments, addStockAdjustment, invoices, user, locations, selectedLocationId, userRole, isDemoMode } = useApp();
+    // Same tier as deleting a transaction or an invoice (see
+    // canDeleteRecords's own doc comment) -- an invited 'staff' account is
+    // meant to log sales and manage stock day-to-day, not erase the record
+    // of either, so deleting an inventory item outright is locked out
+    // alongside the rest of that tier rather than left open to anyone who
+    // can reach this screen at all.
+    const canDelete = canDeleteRecords(userRole);
     // Unlike Transaction/Invoice (one business-wide ledger, viewed through a
     // location lens), stock is genuinely separate per location -- the same
     // SKU at two shops is two real piles, not one record two locations
@@ -544,7 +553,10 @@ export default function InventoryScreen() {
     };
 
     const confirmDelete = (item: InventoryItem) => {
-        confirmAction('Delete Item', `Remove "${item.name}" from inventory?`, 'Delete', () => deleteInventoryItem(item.id));
+        confirmAction('Delete Item', `Remove "${item.name}" from inventory?`, 'Delete', () => {
+            deleteInventoryItem(item.id);
+            if (!isDemoMode) auditEvents.inventoryDelete(item.id, item.name);
+        });
     };
 
     const openSell = (item: InventoryItem) => {
@@ -1105,9 +1117,11 @@ export default function InventoryScreen() {
                                             <TouchableOpacity style={styles.actionBtn} onPress={() => openEdit(item)}>
                                                 <Icon name="edit-2" size={14} color={Colors.textPrimary} />
                                             </TouchableOpacity>
-                                            <TouchableOpacity style={[styles.actionBtn, styles.deleteBtn]} onPress={() => confirmDelete(item)}>
-                                                <Icon name="trash-2" size={14} color={Colors.expense} />
-                                            </TouchableOpacity>
+                                            {canDelete && (
+                                                <TouchableOpacity style={[styles.actionBtn, styles.deleteBtn]} onPress={() => confirmDelete(item)}>
+                                                    <Icon name="trash-2" size={14} color={Colors.expense} />
+                                                </TouchableOpacity>
+                                            )}
                                         </View>
                                     </View>
 

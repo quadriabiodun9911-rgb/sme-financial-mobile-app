@@ -13,6 +13,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../contexts/AppContext';
+import { canDeleteRecords } from '../utils/rolePermissions';
+import { auditEvents } from '../utils/auditLog';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
@@ -67,8 +69,12 @@ function FlagRow({ flags }: { flags: BillFlag[] }) {
 export default function BillsScreen() {
     const {
         bills, addBill, updateBill, deleteBill, reviewBill,
-        transactions, finance, settings, navParams,
+        transactions, finance, settings, navParams, userRole, isDemoMode,
     } = useApp() as ReturnType<typeof useApp>;
+    // Same tier as deleting a transaction, invoice or inventory item (see
+    // canDeleteRecords's own doc comment) -- a purchase/bill record is just
+    // as useful to make disappear if something doesn't add up.
+    const canDelete = canDeleteRecords(userRole);
 
     const cur = settings.currency || '';
     // 0/blank means "no threshold set" -- billIntelligence.ts's own
@@ -269,7 +275,10 @@ export default function BillsScreen() {
         'Delete this bill?',
         bill.linkedTransactionId ? 'This also removes the expense it created from Transactions.' : 'This cannot be undone.',
         'Delete',
-        () => deleteBill(bill.id),
+        () => {
+            deleteBill(bill.id);
+            if (!isDemoMode) auditEvents.billDelete(bill.id, bill.vendorName);
+        },
     );
 
     const needsReview = useMemo(() => bills.filter(b => b.status === 'needs_review').sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [bills]);
@@ -324,9 +333,11 @@ export default function BillsScreen() {
                             </TouchableOpacity>
                         </>
                     )}
-                    <TouchableOpacity style={s.actionBtn} onPress={() => doDelete(bill)}>
-                        <Icon name="trash-2" size={13} color={Colors.danger} />
-                    </TouchableOpacity>
+                    {canDelete && (
+                        <TouchableOpacity style={s.actionBtn} onPress={() => doDelete(bill)}>
+                            <Icon name="trash-2" size={13} color={Colors.danger} />
+                        </TouchableOpacity>
+                    )}
                 </View>
             </View>
         );

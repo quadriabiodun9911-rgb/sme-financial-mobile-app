@@ -26,7 +26,7 @@ import { detectPersonalSpending, DISMISSED_PERSONAL_KEY } from '../utils/persona
 import { detectNonRevenueInflows, DISMISSED_NON_REVENUE_KEY } from '../utils/nonRevenueInflowDetector';
 import CostExposureTab from '../components/CostExposureTab';
 import RevenueExposureTab from '../components/RevenueExposureTab';
-import { canDeleteTransactions, canWriteBusinessData } from '../utils/rolePermissions';
+import { canDeleteRecords, canWriteBusinessData } from '../utils/rolePermissions';
 import { convertToBaseCurrency, FOREIGN_CURRENCY_CODES } from '../utils/foreignCurrency';
 import { categorizeTransactionAI, AICategorizationResult } from '../utils/aiCategorization';
 import { computeExpenseIntelligence, ExpenseTier } from '../utils/expenseIntelligence';
@@ -240,7 +240,7 @@ function formatDateHeader(iso: string): string {
 export default function TransactionsScreen() {
     const { transactions, addTransaction, deleteTransaction, updateTransaction, settings, setCurrentScreen, navigate, navParams, invoices, markInvoiceStatus, language, isDemoMode, userRole, canViewFinancials, locations } = useApp();
     const activeLocations = useMemo(() => locations.filter(l => l.isActive), [locations]);
-    const canDelete = canDeleteTransactions(userRole);
+    const canDelete = canDeleteRecords(userRole);
     // 'viewer'/'external_accountant' can open this screen (see
     // rolePermissions.ts's EXTERNAL_ACCOUNTANT_ALLOWED_SCREENS/
     // VIEWER_ALLOWED_SCREENS) but are documented as never writing anywhere
