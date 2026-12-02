@@ -188,7 +188,18 @@ export default function LoansScreen() {
     const [payDate, setPayDate] = useState(localDateStr());
     const [payNote, setPayNote] = useState('');
 
+    // Guard handleSave/handleAddPayment against a double-tap firing the
+    // same submit twice before the form/modal closes and re-renders --
+    // both create a new record (addLoan/addLoanPayment) with no loading
+    // state on their buttons otherwise. Reset whenever a fresh form/modal
+    // session opens, not inside the handler itself (the second tap's event
+    // handler still closes over the same pre-render state, so resetting
+    // there would just let it straight through).
+    const savingLoanRef = useRef(false);
+    const addingPaymentRef = useRef(false);
+
     const resetForm = () => {
+        savingLoanRef.current = false;
         setLender(''); setPurpose(''); setPrincipal(''); setRate(''); setArrangementFeePct('');
         setTerm(''); setStart(localDateStr());
         setStatus('active'); setFromMarketplace(false); setEditingId(null);
@@ -220,6 +231,7 @@ export default function LoansScreen() {
     // to every LoanCard as the `onEdit` prop without each one wrapping it
     // in a fresh per-render closure (see the LoanCard React.memo note below).
     const openEdit = useCallback((l: Loan) => {
+        savingLoanRef.current = false;
         setLender(l.lenderName ?? ''); setPurpose(l.purpose);
         setPrincipal(String(l.principal)); setRate(l.interestRate != null ? String(l.interestRate) : '');
         setArrangementFeePct(l.arrangementFeePct !== undefined ? String(l.arrangementFeePct) : '');
@@ -231,6 +243,7 @@ export default function LoansScreen() {
     }, []);
 
     const handleSave = () => {
+        if (savingLoanRef.current) return;
         if (!lender.trim()) { showAlert('Error', 'Please enter the lender name.'); return; }
         const p = parseFloat(principal);
         const r = parseFloat(rate);
@@ -238,6 +251,7 @@ export default function LoansScreen() {
         if (isNaN(p) || p <= 0) { showAlert('Error', 'Please enter a valid loan amount.'); return; }
         if (isNaN(r) || r < 0) { showAlert('Error', 'Please enter a valid interest rate (0 for interest-free).'); return; }
         if (isNaN(t) || t <= 0) { showAlert('Error', 'Please enter a valid loan term in months.'); return; }
+        savingLoanRef.current = true;
 
         const prevLoan = editingId ? loans.find(l => l.id === editingId) : undefined;
         const closingNow = (status === 'paid_off' || status === 'defaulted') && prevLoan?.status !== status;
@@ -271,8 +285,10 @@ export default function LoansScreen() {
     };
 
     const handleAddPayment = (loanId: string) => {
+        if (addingPaymentRef.current) return;
         const amt = parseFloat(payAmount);
         if (isNaN(amt) || amt <= 0) { showAlert('Error', 'Please enter a valid payment amount.'); return; }
+        addingPaymentRef.current = true;
         addLoanPayment(loanId, { amount: amt, date: payDate, note: payNote.trim() || undefined });
         setShowPayment(null);
         setPayAmount(''); setPayNote('');
@@ -288,6 +304,7 @@ export default function LoansScreen() {
     }, []);
 
     const handleOpenPayment = useCallback((id: string) => {
+        addingPaymentRef.current = false;
         setShowPayment(id);
         setPayDate(localDateStr());
     }, []);

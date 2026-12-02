@@ -210,6 +210,15 @@ export default function InventoryScreen() {
     // much smaller change than restructuring this screen's single
     // ScrollView (shared with the Analytics/Pricing tabs) into a FlatList.
     const [visibleItemCount, setVisibleItemCount] = useState(50);
+    // Guards every confirmSell/confirmStockIn/confirmPriceChange/
+    // confirmWriteDown/confirmCount/confirmAdjust below -- each is a
+    // synchronous stock/cash mutation with no loading state on its button,
+    // so a fast double-tap (common on mobile) could otherwise fire the same
+    // handler twice before the modal closes and re-renders, e.g. selling
+    // the last unit of an item twice and recording two income transactions
+    // for one sale. Only one of these modals is ever open at a time, so one
+    // shared ref is enough instead of a separate one per handler.
+    const stockMutationRef = useRef(false);
     const [form, setForm] = useState<FormState>(EMPTY_FORM);
     const [sellModal, setSellModal] = useState<{ item: InventoryItem } | null>(null);
     const [sellQty, setSellQty] = useState('');
@@ -539,6 +548,7 @@ export default function InventoryScreen() {
     };
 
     const openSell = (item: InventoryItem) => {
+        stockMutationRef.current = false;
         setSellModal({ item });
         setSellQty('');
         setDiscountType('percentage');
@@ -552,11 +562,13 @@ export default function InventoryScreen() {
     };
 
     const confirmSell = () => {
+        if (stockMutationRef.current) return;
         if (!sellModal) return;
         const { item } = sellModal;
         const qty = parseFloat(sellQty);
         if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter a valid quantity.'); return; }
         if (qty > item.quantity) { showAlert('Validation', `Only ${item.quantity} ${item.unit} in stock.`); return; }
+        stockMutationRef.current = true;
         const subtotal = qty * (item.sellingPrice ?? 0);
         const discAmount = computeDiscountAmount(subtotal, discountType, parseFloat(discountValue) || 0);
         // FIFO: this sale draws from the OLDEST batch(es) first, so its real
@@ -588,17 +600,20 @@ export default function InventoryScreen() {
     };
 
     const openStockIn = (item: InventoryItem) => {
+        stockMutationRef.current = false;
         setStockInModal({ item });
         setStockInForm(emptyStockInForm(item));
     };
 
     const confirmStockIn = () => {
+        if (stockMutationRef.current) return;
         if (!stockInModal || !stockInForm) return;
         const { item } = stockInModal;
         const qtyAdded = parseFloat(stockInForm.quantityAdded);
         const cost = parseFloat(stockInForm.costPerUnit);
         if (isNaN(qtyAdded) || qtyAdded <= 0) { showAlert('Validation', 'Enter a valid quantity received.'); return; }
         if (isNaN(cost) || cost < 0) { showAlert('Validation', 'Enter a valid cost per unit.'); return; }
+        stockMutationRef.current = true;
         stockInInventory(item.id, {
             quantityAdded: qtyAdded,
             costPerUnit: cost,
@@ -694,16 +709,19 @@ export default function InventoryScreen() {
     };
 
     const openPriceChange = (item: InventoryItem) => {
+        stockMutationRef.current = false;
         setPriceModal({ item });
         setPriceForm(emptyPriceChangeForm(item));
     };
 
     const confirmPriceChange = () => {
+        if (stockMutationRef.current) return;
         if (!priceModal || !priceForm) return;
         const { item } = priceModal;
         const newPrice = parseFloat(priceForm.newPrice);
         if (isNaN(newPrice) || newPrice < 0) { showAlert('Validation', 'Enter a valid selling price.'); return; }
         if (newPrice === item.sellingPrice) { showAlert('Validation', 'Enter a price different from the current one.'); return; }
+        stockMutationRef.current = true;
         const priceHistory = appendPriceChange(item, newPrice, priceForm.effectiveDate || localDateStr(), priceForm.reason || undefined);
         updateInventoryItem(item.id, { sellingPrice: newPrice, priceHistory });
         setPriceModal(null);
@@ -712,17 +730,20 @@ export default function InventoryScreen() {
     };
 
     const openWriteDown = (item: InventoryItem) => {
+        stockMutationRef.current = false;
         setWriteDownModal({ item });
         setWriteDownNrv(item.sellingPrice != null ? String(item.sellingPrice) : '');
         setWriteDownNote('');
     };
 
     const confirmWriteDown = () => {
+        if (stockMutationRef.current) return;
         if (!writeDownModal) return;
         const { item } = writeDownModal;
         const nrv = parseFloat(writeDownNrv);
         if (isNaN(nrv) || nrv < 0) { showAlert('Validation', 'Enter a valid net realisable value.'); return; }
         if (nrv >= item.costPrice) { showAlert('Validation', 'Net realisable value must be below cost for a write-down -- this stock isn\'t impaired at this estimate.'); return; }
+        stockMutationRef.current = true;
         addInventoryWriteDown(item.id, nrv, localDateStr(), item.name, writeDownNote.trim() || undefined);
         setWriteDownModal(null);
         setWriteDownNrv('');
@@ -735,16 +756,19 @@ export default function InventoryScreen() {
     };
 
     const openCount = (item: InventoryItem) => {
+        stockMutationRef.current = false;
         setCountModal({ item });
         setCountQty(String(item.quantity));
         setCountNote('');
     };
 
     const confirmCount = () => {
+        if (stockMutationRef.current) return;
         if (!countModal) return;
         const { item } = countModal;
         const actual = parseFloat(countQty);
         if (isNaN(actual) || actual < 0) { showAlert('Validation', 'Enter what you actually counted.'); return; }
+        stockMutationRef.current = true;
         const entry = appendStockCount(item, actual, localDateStr(), countNote.trim() || undefined);
         // A count below records reconciles as shrinkage -- consumed FIFO
         // like a sale, oldest stock first, just with no sale/COGS
@@ -770,6 +794,7 @@ export default function InventoryScreen() {
     };
 
     const openAdjust = (item: InventoryItem, kind: 'return' | 'damaged') => {
+        stockMutationRef.current = false;
         setAdjustModal({ item });
         setAdjustKind(kind);
         setAdjustQty('');
@@ -778,11 +803,13 @@ export default function InventoryScreen() {
     };
 
     const confirmAdjust = () => {
+        if (stockMutationRef.current) return;
         if (!adjustModal) return;
         const { item } = adjustModal;
         const qty = parseFloat(adjustQty);
         if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter how many units.'); return; }
         if (adjustKind === 'damaged' && qty > item.quantity) { showAlert('Validation', `Only ${item.quantity} ${item.unit} on hand -- can't record more than that as damaged or lost.`); return; }
+        stockMutationRef.current = true;
         addStockAdjustment(item.id, adjustKind, qty, localDateStr(), {
             refundIssued: adjustKind === 'return' ? adjustRefund : undefined,
             note: adjustNote.trim() || undefined,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, ScrollView,
     StyleSheet, Share, Alert, Linking, Platform,
@@ -15,7 +15,14 @@ import { savePendingPayment, PendingPayment } from '../utils/pendingPayment';
 import { invokePaymentInit } from '../utils/paymentGateway';
 
 export default function PaymentLinkScreen() {
-    const { settings, user, navigate, goBack, navParams, addTransaction, markInvoiceStatus, transactions } = useApp() as any;
+    const { settings, user, navigate, goBack, navParams, addTransaction, updateTransaction, markInvoiceStatus, transactions } = useApp() as any;
+    // Always the latest `transactions`, read inside the claim effect below --
+    // that effect's own closure is fixed at mount (empty deps), so reading
+    // `transactions` directly there would use whatever snapshot existed
+    // before the app finished hydrating from storage, making a payment
+    // that's actually already recorded look unclaimed and get double-booked.
+    const transactionsRef = useRef(transactions);
+    useEffect(() => { transactionsRef.current = transactions; }, [transactions]);
     const params = (navParams ?? {}) as {
         amount?: number; description?: string;
         customerName?: string; customerEmail?: string;
@@ -74,8 +81,17 @@ export default function PaymentLinkScreen() {
         (async () => {
             const ownerUserId = await getWorkspaceOwnerId();
             if (!ownerUserId || cancelled) return;
-            const existingRefs = new Set<string>((transactions || []).map((t: any) => t.reference).filter(Boolean));
-            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus);
+            // Read via the ref, not the `transactions` closed over by this
+            // effect, and build it from only the PAID ones, passing the full
+            // live list through as pendingTransactions -- see
+            // incomingPayments.ts's own doc comment on claimIncomingPayments
+            // for why a still-pending reference must never be in
+            // existingRefs itself.
+            const liveTransactions = transactionsRef.current || [];
+            const existingRefs = new Set<string>(
+                liveTransactions.filter((t: any) => t.status === 'paid').map((t: any) => t.reference).filter(Boolean)
+            );
+            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction);
         })();
         return () => { cancelled = true; };
     }, []);

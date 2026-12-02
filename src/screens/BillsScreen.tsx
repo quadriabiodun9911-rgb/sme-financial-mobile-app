@@ -9,7 +9,7 @@
  * bill about to be approved shows what it actually does to runway before
  * it's recorded, not just what it says.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../contexts/AppContext';
@@ -115,12 +115,20 @@ export default function BillsScreen() {
         [showForm, draftBill, totalNum, transactions, finance.cashBalance]
     );
 
-    const resetForm = () => { setForm(EMPTY_FORM); setEditId(null); setFromScan(false); setScanError(null); };
+    // Guards handleSave against a double-tap firing addBill/updateBill
+    // twice before the form closes and re-renders -- reset wherever a
+    // fresh form session opens (manual, scanned, or edit), never inside
+    // handleSave itself (the second tap's handler still closes over the
+    // same pre-render state, so resetting there would just let it through).
+    const savingBillRef = useRef(false);
+
+    const resetForm = () => { savingBillRef.current = false; setForm(EMPTY_FORM); setEditId(null); setFromScan(false); setScanError(null); };
 
     const openManual = () => { resetForm(); setShowForm(true); };
     const closeForm = () => { setShowForm(false); resetForm(); };
 
     const applyScan = (details: ScannedBillDetails) => {
+        savingBillRef.current = false;
         setForm({
             vendorName: details.vendorName || '',
             invoiceNumber: details.invoiceNumber || '',
@@ -202,8 +210,10 @@ export default function BillsScreen() {
         Platform.OS === 'web' ? handleWeb(source === 'camera') : handleNative(source);
 
     const handleSave = () => {
+        if (savingBillRef.current) return;
         if (!form.vendorName.trim()) { showAlert('Required', "Vendor name can't be blank."); return; }
         if (totalNum <= 0) { showAlert('Invalid amount', 'Enter a subtotal or tax amount greater than zero.'); return; }
+        savingBillRef.current = true;
 
         const payload = {
             vendorName: form.vendorName.trim(),
@@ -226,6 +236,7 @@ export default function BillsScreen() {
     };
 
     const startEdit = (bill: Bill) => {
+        savingBillRef.current = false;
         setEditId(bill.id);
         setForm({
             vendorName: bill.vendorName,

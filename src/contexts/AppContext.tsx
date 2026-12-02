@@ -13,4 +13,4 @@
 //
 // Screens continue to `import { useApp } from '../contexts/AppContext'`
 // unchanged; this just forwards to the one real implementation.
-export { useApp } from './OptimizedContexts';
+export { useApp, useAppReady } from './OptimizedContexts';
