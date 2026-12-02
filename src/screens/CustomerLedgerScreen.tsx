@@ -172,9 +172,15 @@ export default function CustomerLedgerScreen() {
         updateTransaction(tx.id, result.updatedOriginal);
         if (result.newPaidTransaction) addTransaction(result.newPaidTransaction);
         setCollectingId(null);
+        // splitTransactionPayment clamps to what was actually still owed
+        // (Math.min(amount, tx.amount)), so a cashier typing more than the
+        // balance (nothing here stops them) must not be told THAT typed
+        // figure was "collected" -- it overstates the recorded payment with
+        // no trace of the difference anywhere.
+        const actuallyCollected = result.newPaidTransaction ? result.newPaidTransaction.amount : tx.amount;
         showAlert('Payment recorded', result.newPaidTransaction
-            ? `${currency}${amount.toLocaleString()} collected — ${currency}${result.updatedOriginal.amount.toLocaleString()} still owed.`
-            : `${currency}${amount.toLocaleString()} collected in full.`);
+            ? `${currency}${actuallyCollected.toLocaleString()} collected — ${currency}${result.updatedOriginal.amount.toLocaleString()} still owed.`
+            : `${currency}${actuallyCollected.toLocaleString()} collected in full.`);
     };
 
     // "overdue" depends on today's date, not just on transactions/invoices --

@@ -246,7 +246,8 @@ function CombineForm({ onRun, currency }: { onRun: (r: CombinedScenarioResult) =
 
     const revenueValid = revenueOn && revenuePct !== '' && !isNaN(parseFloat(revenuePct));
     const costValid = costOn && costLabel.trim() !== '' && costDelta !== '' && !isNaN(parseFloat(costDelta));
-    const loanValid = loanOn && loanPrincipal && loanRate && loanTerm;
+    const loanValid = loanOn && loanPrincipal !== '' && loanRate !== '' && loanTerm !== ''
+        && !isNaN(parseFloat(loanPrincipal)) && !isNaN(parseFloat(loanRate)) && !isNaN(parseInt(loanTerm, 10));
     const anyValid = revenueValid || costValid || loanValid;
 
     const runCombined = () => {

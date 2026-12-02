@@ -87,6 +87,7 @@ export default function TwoFactorSetupScreen() {
             const config = await loadTwoFactorConfig();
             if (config?.status === 'enabled') {
                 setStatus('enabled');
+                setBackupCodes(config.backupCodes);
                 const count = await getBackupCodesCount();
                 setBackupCodesCount(count);
             } else {
@@ -182,7 +183,14 @@ export default function TwoFactorSetupScreen() {
         );
     }
 
-    if (status === 'enabled') {
+    // setupStep !== 0 right after handleVerifyCode sets both status and
+    // setupStep together (to 'enabled' and 4) -- without this, this check
+    // would win on that very next render and the dedicated "Save Backup
+    // Codes" screen below (reached by falling through steps 0/1/2) would
+    // never be shown. A fresh mount always starts setupStep back at 0, so
+    // this still shows the normal "2FA is Enabled" screen on every later
+    // visit.
+    if (status === 'enabled' && setupStep === 0) {
         return (
             <SafeAreaView style={styles.safe}>
                 <Header />

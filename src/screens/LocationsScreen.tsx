@@ -121,7 +121,14 @@ export default function LocationsScreen() {
                                         </TouchableOpacity>
                                         <TouchableOpacity
                                             style={[s.smallBtn, s.deactivateBtn]}
-                                            onPress={() => updateLocation(loc.id, { isActive: false })}
+                                            onPress={() => {
+                                                updateLocation(loc.id, { isActive: false });
+                                                // Deactivated locations drop off this list, so leaving
+                                                // this selected would keep Dashboard/Reports/Inventory/
+                                                // Checkout silently filtered to a location the owner can
+                                                // no longer see or pick again from here.
+                                                if (selectedLocationId === loc.id) setSelectedLocationId(null);
+                                            }}
                                         >
                                             <Text style={[s.smallBtnText, s.deactivateBtnText]}>Deactivate</Text>
                                         </TouchableOpacity>

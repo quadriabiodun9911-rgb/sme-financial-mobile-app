@@ -136,6 +136,11 @@ export default function CheckoutScreen() {
         setScannerOpen(false);
         const match = matchInventoryBySku(inventory, code);
         if (!match) { showAlert('Not found', 'No product matches that barcode.'); return; }
+        // Same out-of-stock guard the product grid's own tap handler enforces
+        // (it disables the tile and shows "Out of stock" below) -- without
+        // it, scanning a zero-stock item's barcode slips past that guard
+        // entirely and adds it to the cart anyway.
+        if (match.quantity <= 0) { showAlert('Out of stock', `${match.name} has none left in stock.`); return; }
         addToCart('product', match.id, match.name, match.sellingPrice ?? 0, 'Sales');
     };
 

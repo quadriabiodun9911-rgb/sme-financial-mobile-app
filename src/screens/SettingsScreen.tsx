@@ -408,7 +408,7 @@ export default function SettingsScreen() {
         }
     };
 
-    const handleAccountantExport = () => {
+    const handleAccountantExport = async () => {
         try {
             const csv = generateAccountantReportCSV(finance, transactions, assets, loans);
             if (!isDemoMode) { trackDataExported(); auditEvents.dataExport(); }
@@ -422,7 +422,7 @@ export default function SettingsScreen() {
                 a.click();
                 URL.revokeObjectURL(url);
             } else {
-                Share.share({ message: csv, title: filename });
+                await Share.share({ message: csv, title: filename });
             }
         } catch {
             showAlert('Export failed', 'Could not generate report. Please try again.');

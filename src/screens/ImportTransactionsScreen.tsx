@@ -76,20 +76,26 @@ function findCol(headers: string[], aliases: string[]): string | null {
     return null;
 }
 
+// A real amount has at most one decimal point. More than one is the
+// signature of two separate numbers having been fused together upstream
+// (most commonly a PDF column-bucketing artifact where a stray item from
+// an adjacent column — often the running balance — gets joined into the
+// same cell, and the join space is then stripped by parseAmount's own
+// currency-symbol regex).
+function looksFused(raw: string): boolean {
+    const cleaned = (raw || '').replace(/[₦$€£,\s]/g, '');
+    return (cleaned.match(/\./g) || []).length > 1;
+}
+
 function parseAmount(raw: string): number {
     if (!raw) return 0;
     // Remove currency symbols, spaces, commas → parse float
     const cleaned = raw.replace(/[₦$€£,\s]/g, '');
-    // A real amount has at most one decimal point. More than one is the
-    // signature of two separate numbers having been fused together
-    // upstream (most commonly a PDF column-bucketing artifact where a
-    // stray item from an adjacent column — often the running balance —
-    // gets joined into the same cell, and the join space is then stripped
-    // by this very regex). parseFloat would otherwise silently keep only
-    // the digits up to the second '.', truncating the real value instead
-    // of failing loudly — treat it as unparseable so the row gets flagged
-    // for review rather than importing a wrong number.
-    if ((cleaned.match(/\./g) || []).length > 1) return 0;
+    // parseFloat would otherwise silently keep only the digits up to the
+    // second '.', truncating a fused value instead of failing loudly --
+    // treat it as unparseable (the caller surfaces this via looksFused, not
+    // by importing a wrong number).
+    if (looksFused(raw)) return 0;
     return Math.abs(parseFloat(cleaned) || 0);
 }
 
@@ -259,8 +265,10 @@ function parseRows(raw: Record<string, string>[], industry?: string): {
         }
 
         let debit = 0, credit = 0;
+        let amountFused = false;
 
         if (hasSplitAmounts) {
+            amountFused = looksFused(r[debitCol!] || '') || looksFused(r[creditCol!] || '');
             debit  = parseAmount(r[debitCol!]  || '');
             credit = parseAmount(r[creditCol!] || '');
             // Also track the running balance alongside explicit
@@ -269,6 +277,7 @@ function parseRows(raw: Record<string, string>[], industry?: string): {
             // "Closing Balance" summary line in the file.
             if (balCol) { const b = extractBalance(r); if (b !== null) prevBalance = b; }
         } else if (hasSingleAmount) {
+            amountFused = looksFused(r[amtCol!] || '');
             const amt = parseAmount(r[amtCol!] || '');
             // Negative = debit (money out), positive = credit (money in)
             const rawAmt = parseFloat((r[amtCol!] || '').replace(/[₦$€£,\s]/g, ''));
@@ -292,10 +301,15 @@ function parseRows(raw: Record<string, string>[], industry?: string): {
         }
 
         const amount = credit > 0 ? credit : debit;
-        // A zero amount here means either a no-op balance line (delta 0) or
-        // an amount that failed to parse (parseAmount's fused-numbers
-        // guard) — neither is a real transaction worth importing as noise.
-        if (amount <= 0) continue;
+        // A zero amount with nothing fused about it is just a no-op balance
+        // line (delta 0) -- not a real transaction, nothing to show. A zero
+        // amount FROM a fused-numbers parse failure is a real transaction
+        // whose value is simply unknown -- it must still be pushed through
+        // (amountFlagged, same mechanism flagAmountOutliers below already
+        // uses) so the owner sees it and can fix the amount, instead of it
+        // silently vanishing from the preview with no indication anything
+        // was skipped.
+        if (amount <= 0 && !amountFused) continue;
         const direction: 'income' | 'expense' = credit > 0 ? 'income' : 'expense';
         const { category, subCategory, flagged } = classifyByDescription(descRaw, direction, industry);
 
@@ -308,6 +322,7 @@ function parseRows(raw: Record<string, string>[], industry?: string): {
             category,
             subCategory,
             flagged,
+            amountFlagged: amountFused || undefined,
             raw:         r,
         });
     }
@@ -802,6 +817,22 @@ export default function ImportTransactionsScreen() {
 
     const handleImport = () => {
         if (!canWrite) return;
+        // Unlike an uncategorised row (which has a sensible "Uncategorized"
+        // fallback below), a row whose amount never parsed has no sensible
+        // default -- importing it as a literal ₦0 transaction would be
+        // worse than not importing it at all, so this offers to leave just
+        // those rows out rather than silently doing either.
+        const brokenAmount = rows.filter(r => r.amountFlagged && r.amount <= 0);
+        if (brokenAmount.length > 0) {
+            confirmAction(
+                `${brokenAmount.length} transaction${brokenAmount.length > 1 ? 's' : ''} ${brokenAmount.length > 1 ? "couldn't" : "didn't"} parse an amount`,
+                `Tap ${brokenAmount.length > 1 ? 'them' : 'it'} above to fix the amount, or skip ${brokenAmount.length > 1 ? 'them' : 'it'} and import the rest now.`,
+                'Skip & Import Rest',
+                () => setRows(prev => prev.filter(r => !(r.amountFlagged && r.amount <= 0))),
+                false,
+            );
+            return;
+        }
         const flagged = rows.filter(r => r.flagged);
         if (flagged.length > 0) {
             // Not knowing which category a transaction belongs in is normal

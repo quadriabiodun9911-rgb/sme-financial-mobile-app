@@ -14,7 +14,7 @@
  * dashboard — see OptimizedContexts.tsx's isLenderSession handling.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, Platform, useWindowDimensions } from 'react-native';
 import { useApp } from '../contexts/AppContext';
 import { Colors } from '../theme/colors';
@@ -94,6 +94,7 @@ export default function LenderPipelineScreen() {
         return f;
     }, [typeFilter, dscrFilter, minAmtText, maxAmtText]);
 
+    const refreshRequestId = useRef(0);
     const refresh = () => {
         if (isLenderDemo) {
             setLoading(true);
@@ -113,9 +114,18 @@ export default function LenderPipelineScreen() {
             return;
         }
         setLoading(true);
+        const requestId = ++refreshRequestId.current;
         loadPipelineListingsForLender(filters)
-            .then(setListings)
-            .finally(() => setLoading(false));
+            .then(result => {
+                // Typing quickly in the min/max amount fields fires a new
+                // request on every keystroke -- without this, an earlier
+                // request's response arriving after a later one's would
+                // silently overwrite the current (correct) filtered list
+                // with a stale one.
+                if (requestId !== refreshRequestId.current) return;
+                setListings(result);
+            })
+            .finally(() => { if (requestId === refreshRequestId.current) setLoading(false); });
     };
 
     useEffect(() => {
@@ -678,7 +688,11 @@ function ListingsTab({ lenderOrgId, createdByEmail }: { lenderOrgId: string | nu
     const [saving, setSaving] = useState(false);
 
     const reload = async () => {
-        if (!lenderOrgId) return;
+        // loading starts true (see useState above) -- without this, a
+        // lender session whose lenderOrgId never resolves leaves this tab
+        // stuck on "Loading your listings…" forever instead of an empty/
+        // error state, since nothing else ever calls setLoading(false).
+        if (!lenderOrgId) { setLoading(false); return; }
         setLoading(true);
         const rows = await loadFinancingProductsForLenderOrg(lenderOrgId);
         if (rows === null) {

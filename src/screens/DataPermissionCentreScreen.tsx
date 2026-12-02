@@ -6,7 +6,7 @@ import { Radius, Spacing, Shadow } from '../theme/tokens';
 import Icon from '../components/ui/Icon';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
-import { confirmAction } from '../utils/webAlert';
+import { confirmAction, showAlert } from '../utils/webAlert';
 import { loadMyActiveLoanMonitoringShares, revokeLoanMonitoringShare, renewLoanMonitoringShare } from '../utils/loanMonitoringShare';
 import { LoanMonitoringShareRow } from '../utils/loanMonitoringShare';
 import { loadMyPipelineListings, revokePipelineListing } from '../utils/financingPipeline';
@@ -69,8 +69,16 @@ export default function DataPermissionCentreScreen() {
             'Revoke Lender Access',
             `${loan?.lenderName ?? 'This lender'} will stop receiving ongoing status updates for this loan. This takes effect immediately.`,
             'Revoke',
-            () => {
-                revokeLoanMonitoringShare(share.loanId);
+            async () => {
+                // Awaited (and checked) before touching local state -- a
+                // real failure (e.g. offline) must not strip this row from
+                // the list and mark the loan's consent off locally when the
+                // server-side share is still active.
+                const { ok } = await revokeLoanMonitoringShare(share.loanId);
+                if (!ok) {
+                    showAlert('Could not revoke access', "That didn't go through -- please check your connection and try again.");
+                    return;
+                }
                 if (loan) updateLoan(loan.id, { shareWithLenderConsent: false, shareConsentUpdatedAt: new Date().toISOString() });
                 setLoanShares(prev => prev?.filter(s => s.id !== share.id) ?? null);
             },

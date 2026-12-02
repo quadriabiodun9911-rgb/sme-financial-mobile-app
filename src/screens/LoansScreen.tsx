@@ -1285,12 +1285,22 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
     // multiplied that cost by N. The parent already calls useApp() once.
     const [sharing, setSharing] = useState(false);
     const [pinConfirmVisible, setPinConfirmVisible] = useState(false);
-    const applyShareConsent = (next: boolean) => {
-        updateLoan(loan.id, { shareWithLenderConsent: next, shareConsentUpdatedAt: new Date().toISOString() });
+    const applyShareConsent = async (next: boolean) => {
         // Revocation must take effect immediately, not on the next monitor
         // recompute -- the useEffect below only handles publishing while
         // consent is active, so turning it off has to be handled here.
-        if (!next) revokeLoanMonitoringShare(loan.id);
+        // Awaited (and checked) before marking it revoked locally -- this
+        // never throws (see its own try/catch), but a real failure (e.g.
+        // offline) must not leave the local record claiming the lender's
+        // share was turned off when the server-side row is still active.
+        if (!next) {
+            const { ok } = await revokeLoanMonitoringShare(loan.id);
+            if (!ok) {
+                showAlert('Could not revoke sharing', "That didn't go through -- please check your connection and try again.");
+                return;
+            }
+        }
+        updateLoan(loan.id, { shareWithLenderConsent: next, shareConsentUpdatedAt: new Date().toISOString() });
     };
     // Granting consent (turning sharing on) is the step-up-worthy direction --
     // it's the moment loan status starts leaving the business and going to a
