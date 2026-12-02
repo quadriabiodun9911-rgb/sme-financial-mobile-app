@@ -308,6 +308,17 @@ export interface Transaction {
     // split would have no reliable way to recognize a service sale at all
     // (unlike a retail sale, which inventoryItemId already flags).
     serviceId?: string;
+    // Set on a Checkout sale when a cashier was picked -- the StaffMember
+    // id who rang it up or performed the service. There is deliberately no
+    // auto-derivation from the logged-in session's own identity: StaffMember
+    // (the payroll roster this links to) is a pure HR record with no login
+    // of its own, and a shop where every till shares one owner login would
+    // make auto-tagging always say "owner," which is worse than asking.
+    // staffNameLabel snapshots the name at the time of sale (same reasoning
+    // as StockAdjustment.itemNameLabel) so a later-deleted or renamed staff
+    // member doesn't blank out whose sale this was.
+    staffId?: string;
+    staffNameLabel?: string;
     // Set on an Inventory "Sell" transaction: the exact units sold, as
     // entered -- not something later code should reconstruct from amount /
     // item.sellingPrice, because a discounted sale's `amount` is lower than

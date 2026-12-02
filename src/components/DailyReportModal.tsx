@@ -220,6 +220,16 @@ export default function DailyReportModal({ visible, onClose, transactions, goals
                                         <Text style={s.summaryKey}>Expected in drawer:</Text>
                                         <Text style={s.summaryVal}>{cashRecon.expectedNetChange >= 0 ? '+' : ''}{fmt(cashRecon.expectedNetChange)}</Text>
                                     </View>
+                                    {cashRecon.byStaff.length > 0 && (
+                                        <View style={s.byStaffBlock}>
+                                            {cashRecon.byStaff.map(entry => (
+                                                <View key={entry.staffId} style={s.summaryRow}>
+                                                    <Text style={s.byStaffName}>{entry.name}</Text>
+                                                    <Text style={s.byStaffVal}>{entry.expectedNetChange >= 0 ? '+' : ''}{fmt(entry.expectedNetChange)}</Text>
+                                                </View>
+                                            ))}
+                                        </View>
+                                    )}
                                     <Text style={s.cashCountLabel}>Actual cash counted (optional)</Text>
                                     <TextInput
                                         style={s.cashCountInput}
@@ -290,4 +300,7 @@ const s = StyleSheet.create({
     cashCountLabel: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary, marginTop: 10, marginBottom: 6 },
     cashCountInput: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface },
     varianceText: { fontSize: 12, fontWeight: '700', marginTop: 8 },
+    byStaffBlock: { paddingLeft: 10, marginBottom: 4 },
+    byStaffName: { fontSize: 12, color: Colors.textMuted, fontWeight: '500' },
+    byStaffVal: { fontSize: 12, color: Colors.textSecondary, fontWeight: '600' },
 });

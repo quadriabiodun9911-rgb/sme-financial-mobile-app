@@ -40,6 +40,10 @@ export interface CheckoutInput {
     locationId?: string;
     date: string;
     inventory: InventoryItem[];
+    // Who rang this sale up, if a cashier was picked -- see Transaction.staffId's
+    // own comment for why this is never auto-derived from the logged-in session.
+    staffId?: string;
+    staffNameLabel?: string;
 }
 
 export interface CheckoutInventoryUpdate {
@@ -93,7 +97,7 @@ function allocateProportionally(target: number, weights: number[]): number[] {
 // all. Pure and side-effect free: the caller applies `inventoryUpdates` and
 // persists `transactions` itself.
 export function buildCheckoutResult(input: CheckoutInput): CheckoutResult {
-    const { cart, discountType, discountValue, paymentMethod, saleType, customerName, locationId, date } = input;
+    const { cart, discountType, discountValue, paymentMethod, saleType, customerName, locationId, date, staffId, staffNameLabel } = input;
     if (cart.length === 0) throw new CheckoutValidationError('Cart is empty.');
 
     const inventoryUpdates: CheckoutInventoryUpdate[] = [];
@@ -160,6 +164,7 @@ export function buildCheckoutResult(input: CheckoutInput): CheckoutResult {
             ...(inventoryItemId ? { inventoryItemId, costOfGoodsSold: totalCost, unitsSold: line.quantity } : {}),
             ...(serviceId ? { serviceId } : {}),
             ...(lineDiscounts[i] > 0 ? { discountAmount: lineDiscounts[i] } : {}),
+            ...(staffId ? { staffId, staffNameLabel } : {}),
         };
     });
 
@@ -176,6 +181,7 @@ export function buildCheckoutResult(input: CheckoutInput): CheckoutResult {
             vendorCustomer: customerName || undefined,
             reference,
             locationId,
+            ...(staffId ? { staffId, staffNameLabel } : {}),
         });
     }
 

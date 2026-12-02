@@ -147,4 +147,25 @@ describe('buildCheckoutResult', () => {
         const paid = result.transactions.find(t => t.status === 'paid')!;
         expect(paid.amount).toBe(1000);
     });
+
+    it('tags every transaction (including the deposit split) with the picked cashier', () => {
+        const item = makeItem({ quantity: 20, sellingPrice: 500 });
+        const result = buildCheckoutResult({
+            cart: [productLine(item, 2)], discountType: 'fixed', discountValue: 0, paymentMethod: 'cash',
+            saleType: 'deposit', depositAmount: 200, customerName: 'Femi', date: '2026-01-10', inventory: [item],
+            staffId: 'staff1', staffNameLabel: 'Ngozi',
+        });
+        for (const tx of result.transactions) {
+            expect(tx.staffId).toBe('staff1');
+            expect(tx.staffNameLabel).toBe('Ngozi');
+        }
+    });
+
+    it('leaves staffId unset when no cashier was picked', () => {
+        const result = buildCheckoutResult({
+            cart: [serviceLine()], discountType: 'fixed', discountValue: 0, paymentMethod: 'cash',
+            saleType: 'full', date: '2026-01-10', inventory: [],
+        });
+        expect(result.transactions[0].staffId).toBeUndefined();
+    });
 });

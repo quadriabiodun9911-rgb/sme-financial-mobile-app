@@ -28,7 +28,7 @@ const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
 const RECENT_SALES_LOOKBACK = 60;
 
 export default function CheckoutScreen() {
-    const { inventory, services, transactions, updateInventoryItem, addTransaction, addStockAdjustment, navigate, settings, selectedLocationId } = useApp();
+    const { inventory, services, transactions, staff, updateInventoryItem, addTransaction, addStockAdjustment, navigate, settings, selectedLocationId } = useApp();
     // A service-only business starts on Services, a product-only one on
     // Products -- 'both' (the common case: a salon that also sells retail
     // product) starts on Products but either tab is always reachable.
@@ -45,9 +45,14 @@ export default function CheckoutScreen() {
     const [saleType, setSaleType] = useState<CheckoutSaleType>('full');
     const [depositAmount, setDepositAmount] = useState('');
     const [customerName, setCustomerName] = useState('');
+    const [staffId, setStaffId] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
     const currency = settings?.currency || '';
+    // Only active staff -- same reasoning as Locations' active/inactive
+    // split: someone no longer with the business shouldn't be pickable for
+    // a brand-new sale, even though past sales still show their name.
+    const activeStaff = useMemo(() => staff.filter(s => s.status === 'active'), [staff]);
 
     const addToCart = (kind: CartLine['kind'], id: string, name: string, unitPrice: number, category: string) => {
         setCart(prev => {
@@ -112,6 +117,9 @@ export default function CheckoutScreen() {
         setDepositAmount('');
         setCustomerName('');
         setSaleType('full');
+        // Deliberately NOT resetting staffId -- the same person is almost
+        // always ringing up the next sale too, so keeping the pick spares
+        // them re-selecting themselves every single time.
     };
 
     const completeSale = async () => {
@@ -126,6 +134,8 @@ export default function CheckoutScreen() {
             return;
         }
 
+        const pickedStaff = activeStaff.find(s => s.id === staffId);
+
         let result;
         try {
             result = buildCheckoutResult({
@@ -139,6 +149,8 @@ export default function CheckoutScreen() {
                 locationId: selectedLocationId || undefined,
                 date: localDateStr(),
                 inventory,
+                staffId: pickedStaff?.id,
+                staffNameLabel: pickedStaff?.name,
             });
         } catch (e) {
             showAlert('Cannot complete sale', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
@@ -376,6 +388,23 @@ export default function CheckoutScreen() {
                                 </TouchableOpacity>
                             ))}
                         </View>
+
+                        {activeStaff.length > 0 && (
+                            <>
+                                <Text style={s.formLabel}>Cashier (optional)</Text>
+                                <View style={s.chipRow}>
+                                    {activeStaff.map(member => (
+                                        <TouchableOpacity
+                                            key={member.id}
+                                            style={[s.chip, staffId === member.id && s.chipActive]}
+                                            onPress={() => setStaffId(staffId === member.id ? null : member.id)}
+                                        >
+                                            <Text style={[s.chipText, staffId === member.id && s.chipTextActive]}>{member.name}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </>
+                        )}
 
                         {(saleType === 'credit' || saleType === 'deposit') && (
                             <TextInput
