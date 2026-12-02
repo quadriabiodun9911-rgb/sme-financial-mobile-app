@@ -35,7 +35,15 @@ interface IncomingPaymentRow {
 // PaymentLinkScreen.tsx stores this same provider-generated reference on
 // the transaction it creates, so if the merchant already tapped "Mark as
 // Paid" for a checkout the webhook also confirmed, this skips it instead of
-// creating a second transaction for the same payment.
+// creating a second transaction for the same payment. Callers MUST build
+// this from only PAID transactions' references, never every transaction
+// regardless of status -- Checkout's "Pay Online" option tags its PENDING
+// sale with the gateway reference the moment the QR is generated (see
+// CheckoutScreen.tsx), so if a caller included pending references here too,
+// this check would always see that reference as "already recorded" the
+// instant the webhook actually confirms it, skip straight past the
+// pendingTransactions settle logic below, and delete the one-shot staging
+// row for good with the sale never settled.
 export async function claimIncomingPayments(
     ownerUserId: string,
     existingReferences: Set<string>,
@@ -75,7 +83,7 @@ export async function claimIncomingPayments(
         const paidAt = p.created_at ? new Date(p.created_at) : new Date();
 
         const matchingPending = (pendingTransactions ?? []).filter(
-            t => t.reference === p.tx_ref && t.status !== 'paid'
+            t => t.type === 'income' && t.reference === p.tx_ref && t.status !== 'paid'
         );
         if (matchingPending.length > 0 && updateTransaction) {
             for (const tx of matchingPending) {
