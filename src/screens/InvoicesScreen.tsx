@@ -4,6 +4,8 @@ import {
     TouchableOpacity, StyleSheet, Alert, Modal, Share, Linking, Platform, useWindowDimensions,
 } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { canDeleteRecords } from '../utils/rolePermissions';
+import { auditEvents } from '../utils/auditLog';
 import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
@@ -49,7 +51,11 @@ function lineItemTotal(li: InvoiceLineItem): number {
 }
 
 export default function InvoicesScreen() {
-    const { invoices, addInvoice, updateInvoice, deleteInvoice, markInvoiceStatus, settings, updateSettings, user, navigate, navParams, clearNavParamsFlag, language, transactions, updateTransaction, canViewFinancials, locations } = useApp();
+    const { invoices, addInvoice, updateInvoice, deleteInvoice, markInvoiceStatus, settings, updateSettings, user, navigate, navParams, clearNavParamsFlag, language, transactions, updateTransaction, canViewFinancials, locations, userRole, isDemoMode } = useApp();
+    // Same tier as deleting a transaction, bill or inventory item (see
+    // canDeleteRecords's own doc comment) -- an invoice is just as useful
+    // to make disappear if the underlying sale doesn't add up.
+    const canDelete = canDeleteRecords(userRole);
     const activeLocations = useMemo(() => locations.filter(l => l.isActive), [locations]);
     const currency = settings.currency;
 
@@ -377,7 +383,13 @@ export default function InvoicesScreen() {
     };
 
     const handleDelete = (inv: Invoice) => {
-        confirmAction('Delete Invoice', `Delete ${inv.invoiceNumber}? This cannot be undone.`, 'Delete', () => deleteInvoice(inv.id));
+        confirmAction('Delete Invoice', `Delete ${inv.invoiceNumber}? This cannot be undone.`, 'Delete', () => {
+            deleteInvoice(inv.id);
+            // Already existed as a convenience function but was never
+            // actually called anywhere -- deleting an invoice was entirely
+            // unlogged, for every role including the owner's own account.
+            if (!isDemoMode) auditEvents.invoiceDelete(inv.id);
+        });
     };
 
     // SME cash-flow checklist #9: no auto-generation engine (see
@@ -605,7 +617,9 @@ export default function InvoicesScreen() {
                                     {hasRecurringInvoiceSchedule(inv) && isRecurringInvoiceDue(inv) && (
                                         <ActionBtn label="Generate Next" onPress={() => handleGenerateNext(inv)} color={Colors.primary} />
                                     )}
-                                    <ActionBtn label={t(language, 'delete')} onPress={() => handleDelete(inv)} color={Colors.expense} />
+                                    {canDelete && (
+                                        <ActionBtn label={t(language, 'delete')} onPress={() => handleDelete(inv)} color={Colors.expense} />
+                                    )}
                                 </View>
                             </TouchableOpacity>
                         ))

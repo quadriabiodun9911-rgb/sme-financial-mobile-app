@@ -574,6 +574,7 @@ export default function LoginScreen() {
     };
 
     const handleLogin = async () => {
+        if (submitting) return;
         if (isLockedOut && timeRemaining !== null && timeRemaining > 0) {
             showAlert(
                 'Account Locked',
@@ -588,13 +589,18 @@ export default function LoginScreen() {
         // signup form already does, so only a real guess counts.
         if (!/^\d{6}$/.test(returnPin)) { showAlert(t(language, 'error'), 'Please enter your 6-digit PIN.'); return; }
         const typedPin = returnPin;
-        const ok = await login(typedPin);
-        if (!ok) {
-            showAlert(t(language, 'error'), 'Incorrect PIN. Please try again.');
-            setReturnPin('');
-            return;
+        setSubmitting(true);
+        try {
+            const ok = await login(typedPin);
+            if (!ok) {
+                showAlert(t(language, 'error'), 'Incorrect PIN. Please try again.');
+                setReturnPin('');
+                return;
+            }
+            await offerBiometricEnrollment(typedPin);
+        } finally {
+            setSubmitting(false);
         }
-        await offerBiometricEnrollment(typedPin);
     };
 
     // One-time, after a successful MANUAL PIN login -- never after a
@@ -2257,7 +2263,7 @@ export default function LoginScreen() {
                             </TouchableOpacity>
                         </View>
                     </View>
-                    <TouchableOpacity style={styles.btn} onPress={handleLogin}>
+                    <TouchableOpacity style={[styles.btn, submitting && styles.btnDisabled]} onPress={handleLogin} disabled={submitting}>
                         <Text style={styles.btnText}>{t(language, 'unlock')}</Text>
                     </TouchableOpacity>
                     {biometricEnabled && (

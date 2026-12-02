@@ -529,12 +529,16 @@ export default function CashFlowScreen() {
                             />
                             <View style={styles.runwaySubRow}>
                                 <Icon
-                                    name={runwayDays < 30 ? 'alert-circle' : runwayDays < 90 ? 'alert-triangle' : 'check-circle'}
+                                    name={!Number.isFinite(runwayDays)
+                                        ? (hasCashCushion ? 'check-circle' : 'info')
+                                        : runwayDays < 30 ? 'alert-circle' : runwayDays < 90 ? 'alert-triangle' : 'check-circle'}
                                     size={13}
                                     color={runwayColor}
                                 />
                                 <Text style={styles.runwaySub}>
-                                    {runwayDays < 30
+                                    {!Number.isFinite(runwayDays)
+                                        ? (hasCashCushion ? 'No burn history yet — nothing has been drawing this down' : 'No cash and no burn history yet — not enough data')
+                                        : runwayDays < 30
                                         ? 'Critical — less than 30 days of cash remaining'
                                         : runwayDays < 90
                                         ? 'Caution — less than 3 months of runway'

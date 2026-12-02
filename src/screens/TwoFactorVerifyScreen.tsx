@@ -38,7 +38,7 @@ export default function TwoFactorVerifyScreen() {
         }
         setSubmitting(true);
         try {
-            const ok = await completeTwoFactorLogin(trimmed, 'totp');
+            const ok = await completeTwoFactorLogin(trimmed, 'totp', useBackupCode);
             if (!ok) {
                 setCodeError(useBackupCode ? 'That backup code is invalid or already used.' : 'That code is incorrect or has expired. Try again.');
                 setCode('');

@@ -87,12 +87,19 @@ function matchTransactions(bankTxs: BankTx[], appTxs: Transaction[]) {
     // the same ±5-day tolerance the match loop above already allows --
     // keeps this to genuine gaps: app transactions that should have shown
     // up in this statement's period but didn't.
-    const bankDates = bankTxs.map(b => new Date(normalizeDate(b.date)).getTime());
-    const minDate = Math.min(...bankDates) - 5 * 86400000;
-    const maxDate = Math.max(...bankDates) + 5 * 86400000;
-    const unmatchedApp = appTxs.filter(a => {
+    // Dropping unparseable rows before Math.min/max, not after -- a single
+    // bad date (normalizeDate's own fallback just hands the raw string to
+    // Date(), which can come back NaN) would otherwise poison the whole
+    // range: NaN propagates through Math.min/max, and every aDate >=
+    // minDate comparison below is then false, silently hiding every real
+    // "in app, not in bank" gap for this import instead of just the one
+    // malformed row.
+    const bankDates = bankTxs.map(b => new Date(normalizeDate(b.date)).getTime()).filter(d => !isNaN(d));
+    const unmatchedApp = bankDates.length === 0 ? [] : appTxs.filter(a => {
         if (usedAppIds.has(a.id)) return false;
         const aDate = new Date(a.date).getTime();
+        const minDate = Math.min(...bankDates) - 5 * 86400000;
+        const maxDate = Math.max(...bankDates) + 5 * 86400000;
         return aDate >= minDate && aDate <= maxDate;
     });
     return { matched, unmatchedBank, unmatchedApp };

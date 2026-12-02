@@ -368,7 +368,7 @@ export default function SettingsScreen() {
             return;
         }
         const stored = await loadPin();
-        if (stored && stored !== hashPinValue(biometricPinInput)) {
+        if (!stored || stored !== hashPinValue(biometricPinInput)) {
             showAlert('Incorrect PIN', 'That\'s not your current PIN.');
             return;
         }
@@ -408,7 +408,7 @@ export default function SettingsScreen() {
         }
     };
 
-    const handleAccountantExport = () => {
+    const handleAccountantExport = async () => {
         try {
             const csv = generateAccountantReportCSV(finance, transactions, assets, loans);
             if (!isDemoMode) { trackDataExported(); auditEvents.dataExport(); }
@@ -422,7 +422,7 @@ export default function SettingsScreen() {
                 a.click();
                 URL.revokeObjectURL(url);
             } else {
-                Share.share({ message: csv, title: filename });
+                await Share.share({ message: csv, title: filename });
             }
         } catch {
             showAlert('Export failed', 'Could not generate report. Please try again.');
@@ -873,7 +873,8 @@ export default function SettingsScreen() {
 
                         <Section title="Activity Log">
                             <Text style={styles.hint}>
-                                See your own recent security-relevant activity — logins, PIN changes, team changes, data exports and imports.
+                                Security-relevant activity — logins, PIN changes, team changes, data exports/imports, and anyone
+                                on the team deleting a transaction, invoice, inventory item, or bill.
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('audit-log')}>
                                 <Text style={styles.dataBtnText}>View Activity Log</Text>

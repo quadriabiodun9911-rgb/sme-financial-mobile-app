@@ -98,14 +98,14 @@ export default function GeneralLedgerScreen() {
 
     // --- New Journal Entry form state ---
     const [showForm, setShowForm] = useState(false);
-    const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+    const [date, setDate] = useState(() => localDateStr());
     const [memo, setMemo] = useState('');
     const [lines, setLines] = useState<DraftLine[]>([{ accountId: '', side: 'debit', amount: '' }, { accountId: '', side: 'credit', amount: '' }]);
     const [pickerForLine, setPickerForLine] = useState<number | null>(null);
     const [postError, setPostError] = useState<string | null>(null);
 
     const resetForm = () => {
-        setDate(new Date().toISOString().slice(0, 10));
+        setDate(localDateStr());
         setMemo('');
         setLines([{ accountId: '', side: 'debit', amount: '' }, { accountId: '', side: 'credit', amount: '' }]);
         setPickerForLine(null);

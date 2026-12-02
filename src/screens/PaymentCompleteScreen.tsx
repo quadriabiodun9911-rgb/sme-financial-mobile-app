@@ -20,7 +20,7 @@ const POLL_MAX_ATTEMPTS = 18; // ~90s total before offering the manual fallback
 // webhook hasn't recorded it yet, keeps checking rather than leaving the
 // user to wonder or duplicate it themselves.
 export default function PaymentCompleteScreen() {
-    const { navParams, navigate, addTransaction, markInvoiceStatus, transactions } = useApp() as any;
+    const { navParams, navigate, addTransaction, updateTransaction, markInvoiceStatus, transactions } = useApp() as any;
     const status = (navParams?.status || '').toLowerCase();
     const txRef = navParams?.txRef as string | undefined;
     const failed = status === 'cancelled' || status === 'failed';
@@ -28,6 +28,14 @@ export default function PaymentCompleteScreen() {
     const [phase, setPhase] = useState<'checking' | 'waiting' | 'recorded' | 'failed' | 'manual'>('checking');
     const [pending, setPending] = useState<PendingPayment | null>(null);
     const pollAttempts = useRef(0);
+    const recordingManuallyRef = useRef(false);
+    // Always the latest `transactions` -- tryClaim below is defined once per
+    // effect run but called repeatedly over the ~90s poll, and reading
+    // `transactions` directly (fixed at whatever it was on that first,
+    // near-certainly-still-hydrating render) would keep using that same
+    // stale snapshot on every later poll too.
+    const transactionsRef = useRef(transactions);
+    useEffect(() => { transactionsRef.current = transactions; }, [transactions]);
 
     useEffect(() => {
         let cancelled = false;
@@ -36,8 +44,17 @@ export default function PaymentCompleteScreen() {
         const tryClaim = async (): Promise<boolean> => {
             const ownerUserId = await getWorkspaceOwnerId();
             if (!ownerUserId) return false;
-            const existingRefs = new Set<string>((transactions || []).map((t: any) => t.reference).filter(Boolean));
-            const count = await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus);
+            // Only PAID references go in existingRefs -- see
+            // incomingPayments.ts's own doc comment on claimIncomingPayments
+            // for why a still-pending one (e.g. a Checkout Pay Online sale
+            // already tagged with this same gateway reference) must be
+            // passed as pendingTransactions instead, to be settled rather
+            // than skipped as "already recorded".
+            const liveTransactions = transactionsRef.current || [];
+            const existingRefs = new Set<string>(
+                liveTransactions.filter((t: any) => t.status === 'paid').map((t: any) => t.reference).filter(Boolean)
+            );
+            const count = await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction);
             return count > 0;
         };
 
@@ -123,7 +140,9 @@ export default function PaymentCompleteScreen() {
     // pendingPayment.ts), since this is a fresh page load with none of
     // that screen's own component state left to fall back on.
     const recordManually = () => {
+        if (recordingManuallyRef.current) return;
         if (!pending) return;
+        recordingManuallyRef.current = true;
         addTransaction({
             type: 'income', amount: pending.amount,
             description: pending.description,

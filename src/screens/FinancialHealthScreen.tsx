@@ -116,7 +116,13 @@ export default function FinancialHealthScreen() {
     const features = data?.features;
     const activeAccounts: number  = features?.activeAccounts ?? features?.active_accounts ?? 0;
     const loanFlag: boolean       = !!(features?.hasActiveLoan ?? features?.has_active_loan);
-    const mobileMoneyActive: boolean = !!(features?.mobileMoneyActive ?? features?.mobile_money_active ?? true);
+    // Defaults to false, not true, when Pngme returned no features data at
+    // all (or only a partial response) -- same as activeAccounts/loanFlag
+    // just above, which both fall back to the "nothing found" value rather
+    // than a positive one. Defaulting this one to true instead would show
+    // "Mobile Money Active: Yes" with a green check to someone making a
+    // lending decision, backed by no actual data.
+    const mobileMoneyActive: boolean = !!(features?.mobileMoneyActive ?? features?.mobile_money_active ?? false);
 
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>

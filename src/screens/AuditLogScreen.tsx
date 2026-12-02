@@ -5,7 +5,10 @@ import { Radius, Spacing, Shadow } from '../theme/tokens';
 import Icon from '../components/ui/Icon';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
+import { useApp } from '../contexts/AppContext';
+import { canManageTeam } from '../utils/rolePermissions';
 import { loadRecentAuditLogs, describeAuditLog, AuditLogRecord } from '../utils/auditLog';
+import { getAuthUserId } from '../utils/storage';
 
 const SEVERITY_COLOR: Record<AuditLogRecord['severity'], string> = {
     low: Colors.textMuted,
@@ -22,11 +25,19 @@ function formatEntryDate(iso: string): string {
 }
 
 export default function AuditLogScreen() {
+    const { userRole } = useApp();
     const [entries, setEntries] = useState<AuditLogRecord[] | null>(null);
+    const [myUserId, setMyUserId] = useState<string | null>(null);
+    // Owner/admin get every teammate's entries back from loadRecentAuditLogs
+    // now (see its own comment); everyone else still only ever gets their
+    // own, so the "whose activity is this" framing below only needs to
+    // change for the two roles that can actually see more than themselves.
+    const sharedVisibility = canManageTeam(userRole);
 
     useEffect(() => {
         let cancelled = false;
         loadRecentAuditLogs(100).then(rows => { if (!cancelled) setEntries(rows); });
+        getAuthUserId().then(id => { if (!cancelled) setMyUserId(id); });
         return () => { cancelled = true; };
     }, []);
 
@@ -36,8 +47,9 @@ export default function AuditLogScreen() {
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
                 <Text style={styles.title}>Activity Log</Text>
                 <Text style={styles.subtitle}>
-                    A record of security-relevant actions on your account — logins, PIN changes, team changes, data exports and imports.
-                    This shows your own activity; a teammate's actions appear only in their own log.
+                    {sharedVisibility
+                        ? "A record of security-relevant actions across your whole team — logins, PIN changes, team changes, data exports/imports, and anyone deleting a transaction, invoice, inventory item, or bill."
+                        : "A record of security-relevant actions on your account — logins, PIN changes, team changes, data exports and imports. This shows your own activity; the business owner can see the whole team's."}
                 </Text>
 
                 {entries === null ? (
@@ -51,15 +63,24 @@ export default function AuditLogScreen() {
                         <Text style={styles.emptyText}>Security-relevant actions on this account will show up here.</Text>
                     </View>
                 ) : (
-                    entries.map(entry => (
-                        <View key={entry.id} style={styles.row}>
-                            <View style={[styles.dot, { backgroundColor: SEVERITY_COLOR[entry.severity] }]} />
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.rowLabel}>{describeAuditLog(entry)}</Text>
-                                <Text style={styles.rowDate}>{formatEntryDate(entry.timestamp)}</Text>
+                    entries.map(entry => {
+                        // Only worth naming the actor when this screen can show more
+                        // than one person's entries at all, and only on someone
+                        // ELSE's entry -- "by you" on every one of your own rows is
+                        // noise.
+                        const showActor = sharedVisibility && entry.actor_email && entry.user_id !== myUserId;
+                        return (
+                            <View key={entry.id} style={styles.row}>
+                                <View style={[styles.dot, { backgroundColor: SEVERITY_COLOR[entry.severity] }]} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.rowLabel}>{describeAuditLog(entry)}</Text>
+                                    <Text style={styles.rowDate}>
+                                        {formatEntryDate(entry.timestamp)}{showActor ? ` — by ${entry.actor_email}` : ''}
+                                    </Text>
+                                </View>
                             </View>
-                        </View>
-                    ))
+                        );
+                    })
                 )}
             </ScrollView>
             <FooterNav />

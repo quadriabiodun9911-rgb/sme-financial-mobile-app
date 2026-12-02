@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
     SafeAreaView, ScrollView, View, Text, TextInput,
-    TouchableOpacity, StyleSheet, Modal, Platform, useWindowDimensions,
+    TouchableOpacity, StyleSheet, Modal, Platform, useWindowDimensions, ActivityIndicator,
 } from 'react-native';
 import { useApp } from '../contexts/AppContext';
 import { Colors } from '../theme/colors';
@@ -154,7 +154,7 @@ export default function MerchantFinancingSection() {
                     currency={currency}
                     onClose={() => setShowApplyModal(false)}
                     onSubmit={(amount, purpose) => {
-                        applyForMerchantFinancing(amount, purpose as any).then(() => {
+                        return applyForMerchantFinancing(amount, purpose as any).then(() => {
                             setShowApplyModal(false);
                             showAlert('Success', 'Your application has been submitted');
                         }).catch(() => {
@@ -551,11 +551,12 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
     monthlyProfit: number;
     currency: string;
     onClose: () => void;
-    onSubmit: (amount: number, purpose: LoanPurpose) => void;
+    onSubmit: (amount: number, purpose: LoanPurpose) => void | Promise<void>;
 }) {
     const [amount, setAmount] = useState(minLoan);
     const [purpose, setPurpose] = useState<LoanPurpose>('inventory');
     const [step, setStep] = useState<'amount' | 'purpose' | 'review'>('amount');
+    const [submitting, setSubmitting] = useState(false);
 
     // Modal renders via a portal on web, outside App.tsx's width constraint --
     // see FooterNav.tsx for the reference fix. Applied here to the bottom
@@ -573,7 +574,9 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
     };
 
     const handleSubmit = () => {
-        onSubmit(amount, purpose);
+        if (submitting) return;
+        setSubmitting(true);
+        Promise.resolve(onSubmit(amount, purpose)).finally(() => setSubmitting(false));
     };
 
     return (
@@ -783,10 +786,11 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                                 </TouchableOpacity>
                             ) : (
                                 <TouchableOpacity
-                                    style={[s.btn]}
+                                    style={[s.btn, submitting && { opacity: 0.6 }]}
                                     onPress={handleSubmit}
+                                    disabled={submitting}
                                 >
-                                    <Text style={s.btnText}>Submit Application</Text>
+                                    {submitting ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Submit Application</Text>}
                                 </TouchableOpacity>
                             )}
                         </View>

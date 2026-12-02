@@ -149,9 +149,13 @@ export default function MarginWatchScreen() {
             if (sortBy === 'tiedUp') return b.cashTiedUp - a.cashTiedUp;
             if (sortBy === 'profit') return b.grossProfit - a.grossProfit;
             // 'efficiency' -- items with no cash tied up (null efficiency) sort last, not first.
-            const ae = a.cashEfficiency ?? -Infinity;
-            const be = b.cashEfficiency ?? -Infinity;
-            return be - ae;
+            // Comparing two nulls as -Infinity - -Infinity would be NaN, an
+            // invalid comparator result that leaves their relative order
+            // undefined/engine-dependent instead of a stable "sort last".
+            if (a.cashEfficiency == null && b.cashEfficiency == null) return 0;
+            if (a.cashEfficiency == null) return 1;
+            if (b.cashEfficiency == null) return -1;
+            return b.cashEfficiency - a.cashEfficiency;
         });
         return sorted.slice(0, 8);
     }, [inventory, transactions, sortBy]);

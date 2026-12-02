@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import { useApp } from '../contexts/OptimizedContexts';
+import { useApp, useAppReady } from '../contexts/OptimizedContexts';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
@@ -33,7 +33,8 @@ const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
 const RECENT_SALES_LOOKBACK = 60;
 
 export default function CheckoutScreen() {
-    const { inventory, services, transactions, staff, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId } = useApp();
+    const { inventory, services, transactions, staff, stockAdjustments, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId } = useApp();
+    const hydrated = useAppReady();
     // A service-only business starts on Services, a product-only one on
     // Products -- 'both' (the common case: a salon that also sells retail
     // product) starts on Products but either tab is always reachable.
@@ -59,6 +60,12 @@ export default function CheckoutScreen() {
     const [onlinePayment, setOnlinePayment] = useState<{ link: string; reference: string } | null>(null);
     const [payingOnline, setPayingOnline] = useState(false);
     const [checkingPayment, setCheckingPayment] = useState(false);
+    // Reentrancy guards for completeSale/payOnline, separate from the
+    // `submitting`/`payingOnline` STATE above -- a ref is read/written
+    // synchronously, so it actually blocks a second tap fired before React
+    // has re-rendered the button as disabled, which state alone can't do.
+    const completingRef = useRef(false);
+    const payingOnlineRef = useRef(false);
 
     const currency = settings?.currency || '';
     const currencyCode = settings?.currencyCode || 'NGN';
@@ -75,20 +82,38 @@ export default function CheckoutScreen() {
         return () => { cancelled = true; };
     }, []);
 
+    // Only references of transactions already PAID -- never pending ones.
+    // Checkout's own "Pay Online" tags a PENDING sale with the gateway
+    // reference the moment the QR is generated (see payOnline below), so if
+    // this included pending references too, claimIncomingPayments would see
+    // that reference as "already recorded" the instant the webhook actually
+    // confirms it and skip settling it entirely (see that function's own
+    // comment on existingReferences).
+    const buildPaidReferenceSet = () =>
+        new Set<string>(
+            transactions.filter((t: Transaction) => t.status === 'paid').map((t: Transaction) => t.reference).filter(Boolean) as string[]
+        );
+
     // Catches a payment the gateway's webhook already confirmed while this
     // screen was closed -- see checkForOnlinePayment's own comment for why
     // this can't rely on a redirect-back the way PaymentLinkScreen does.
+    // Gated on `hydrated` (not an empty-deps one-shot) so this never runs
+    // against the placeholder empty `transactions` array OptimizedContexts
+    // starts with before its own async AsyncStorage/Supabase load resolves
+    // -- running against that stale empty snapshot would miss a matching
+    // pending sale and let claimIncomingPayments create a duplicate "paid"
+    // transaction instead of settling the real one.
     useEffect(() => {
+        if (!hydrated) return;
         let cancelled = false;
         (async () => {
             const ownerUserId = await getWorkspaceOwnerId();
             if (!ownerUserId || cancelled) return;
-            const existingRefs = new Set<string>(transactions.map((t: Transaction) => t.reference).filter(Boolean) as string[]);
-            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, undefined, transactions, updateTransaction);
+            await claimIncomingPayments(ownerUserId, buildPaidReferenceSet(), addTransaction, undefined, transactions, updateTransaction);
         })();
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [hydrated]);
 
     const addToCart = (kind: CartLine['kind'], id: string, name: string, unitPrice: number, category: string) => {
         setCart(prev => {
@@ -111,6 +136,11 @@ export default function CheckoutScreen() {
         setScannerOpen(false);
         const match = matchInventoryBySku(inventory, code);
         if (!match) { showAlert('Not found', 'No product matches that barcode.'); return; }
+        // Same out-of-stock guard the product grid's own tap handler enforces
+        // (it disables the tile and shows "Out of stock" below) -- without
+        // it, scanning a zero-stock item's barcode slips past that guard
+        // entirely and adds it to the cart anyway.
+        if (match.quantity <= 0) { showAlert('Out of stock', `${match.name} has none left in stock.`); return; }
         addToCart('product', match.id, match.name, match.sellingPrice ?? 0, 'Sales');
     };
 
@@ -135,9 +165,27 @@ export default function CheckoutScreen() {
         setReturnNote('');
     };
 
+    // Units already returned against this exact sale, so a second visit to
+    // the same row (or a qty typed larger than what's left) can't put back
+    // more stock / log more refund expense than this sale actually sold.
+    const alreadyReturnedQty = (txId: string) =>
+        stockAdjustments
+            .filter(a => a.saleTransactionId === txId && a.kind === 'return')
+            .reduce((s, a) => s + a.quantity, 0);
+
     const confirmReturn = (tx: Transaction) => {
         const qty = parseFloat(returnQty);
         if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter how many units are being returned.'); return; }
+        const maxReturnable = (tx.unitsSold ?? 0) - alreadyReturnedQty(tx.id);
+        if (qty > maxReturnable) {
+            showAlert(
+                'Validation',
+                maxReturnable <= 0
+                    ? 'This sale has already been fully returned.'
+                    : `Only ${maxReturnable} unit${maxReturnable === 1 ? '' : 's'} can still be returned from this sale.`
+            );
+            return;
+        }
         addStockAdjustment(tx.inventoryItemId!, 'return', qty, localDateStr(), {
             refundIssued: returnRefund,
             note: returnNote.trim() || undefined,
@@ -159,70 +207,90 @@ export default function CheckoutScreen() {
     };
 
     const completeSale = async () => {
-        if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
-        if ((saleType === 'credit' || saleType === 'deposit') && !customerName.trim()) {
-            showAlert('Customer needed', 'A credit sale or deposit needs a customer name so the balance can be tracked.');
-            return;
-        }
-        const depositNum = parseFloat(depositAmount) || 0;
-        if (saleType === 'deposit' && depositNum <= 0) {
-            showAlert('Deposit needed', 'Enter how much is being paid now.');
-            return;
-        }
-
-        const pickedStaff = activeStaff.find(s => s.id === staffId);
-
-        let result;
+        if (completingRef.current) return;
+        completingRef.current = true;
         try {
-            result = buildCheckoutResult({
-                cart,
-                discountType,
-                discountValue: discountValueNum,
-                paymentMethod,
-                saleType,
-                depositAmount: depositNum,
-                customerName: customerName.trim() || undefined,
-                locationId: selectedLocationId || undefined,
-                date: localDateStr(),
-                inventory,
-                staffId: pickedStaff?.id,
-                staffNameLabel: pickedStaff?.name,
-            });
-        } catch (e) {
-            showAlert('Cannot complete sale', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
-            return;
-        }
+            if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
+            if ((saleType === 'credit' || saleType === 'deposit') && !customerName.trim()) {
+                showAlert('Customer needed', 'A credit sale or deposit needs a customer name so the balance can be tracked.');
+                return;
+            }
+            const depositNum = parseFloat(depositAmount) || 0;
+            if (saleType === 'deposit' && depositNum <= 0) {
+                showAlert('Deposit needed', 'Enter how much is being paid now.');
+                return;
+            }
 
-        if (saleType === 'deposit' && depositNum >= result.total) {
-            showAlert('Deposit too high', `The deposit can't be the full ${currency}${result.total.toLocaleString()} -- use "Full payment" instead.`);
-            return;
-        }
+            const pickedStaff = activeStaff.find(s => s.id === staffId);
 
-        setSubmitting(true);
-        try {
-            result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
-            result.transactions.forEach(tx => addTransaction(tx));
+            let result;
+            try {
+                result = buildCheckoutResult({
+                    cart,
+                    discountType,
+                    discountValue: discountValueNum,
+                    paymentMethod,
+                    saleType,
+                    depositAmount: depositNum,
+                    customerName: customerName.trim() || undefined,
+                    locationId: selectedLocationId || undefined,
+                    date: localDateStr(),
+                    inventory,
+                    staffId: pickedStaff?.id,
+                    staffNameLabel: pickedStaff?.name,
+                });
+            } catch (e) {
+                showAlert('Cannot complete sale', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
+                return;
+            }
 
-            const receiptData = buildReceiptExportData({
-                businessName: settings?.businessName || 'Quad360',
-                currency,
-                date: localDateStr(),
-                lines: result.receiptLines,
-                subtotal: result.subtotal,
-                discountAmount: result.discountAmount,
-                total: result.total,
-                paymentMethod: PAYMENT_METHOD_OPTIONS.find(p => p.value === paymentMethod)?.label || paymentMethod,
-                amountPaid: saleType === 'deposit' ? depositNum : undefined,
-                amountOutstanding: saleType === 'credit' ? result.total : saleType === 'deposit' ? result.total - depositNum : undefined,
-                customerName: customerName.trim() || undefined,
-            });
-            const uri = await generatePDF(receiptData);
-            if (uri) await sharePDF(uri, 'Receipt');
+            if (saleType === 'deposit' && depositNum >= result.total) {
+                showAlert('Deposit too high', `The deposit can't be the full ${currency}${result.total.toLocaleString()} -- use "Full payment" instead.`);
+                return;
+            }
 
-            showAlert('Sale recorded', `${currency}${result.total.toLocaleString()} total.`);
-            resetCart();
+            setSubmitting(true);
+            try {
+                result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
+                result.transactions.forEach(tx => addTransaction(tx));
+
+                // The sale is already recorded above regardless of what
+                // happens next -- a receipt failure (storage full, a flaky
+                // renderer, a share-sheet exception) must never swallow the
+                // "Sale recorded" confirmation or skip resetCart, or the
+                // cashier sees nothing happen and taps Complete Sale again,
+                // recording the same physical sale a second time.
+                let receiptFailed = false;
+                try {
+                    const receiptData = buildReceiptExportData({
+                        businessName: settings?.businessName || 'Quad360',
+                        currency,
+                        date: localDateStr(),
+                        lines: result.receiptLines,
+                        subtotal: result.subtotal,
+                        discountAmount: result.discountAmount,
+                        total: result.total,
+                        paymentMethod: PAYMENT_METHOD_OPTIONS.find(p => p.value === paymentMethod)?.label || paymentMethod,
+                        amountPaid: saleType === 'deposit' ? depositNum : undefined,
+                        amountOutstanding: saleType === 'credit' ? result.total : saleType === 'deposit' ? result.total - depositNum : undefined,
+                        customerName: customerName.trim() || undefined,
+                    });
+                    const uri = await generatePDF(receiptData);
+                    if (uri) await sharePDF(uri, 'Receipt');
+                } catch {
+                    receiptFailed = true;
+                }
+
+                showAlert(
+                    'Sale recorded',
+                    `${currency}${result.total.toLocaleString()} total.${receiptFailed ? ' (The receipt could not be generated.)' : ''}`
+                );
+                resetCart();
+            } finally {
+                setSubmitting(false);
+            }
         } finally {
-            setSubmitting(false);
+            completingRef.current = false;
         }
     };
 
@@ -237,56 +305,79 @@ export default function CheckoutScreen() {
     // Payment below can find and settle these exact transactions once the
     // provider confirms, instead of creating a second, duplicate record.
     const payOnline = async () => {
-        if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
-        const pickedStaff = activeStaff.find(s => s.id === staffId);
-
-        let result;
+        if (payingOnlineRef.current) return;
+        payingOnlineRef.current = true;
         try {
-            result = buildCheckoutResult({
-                cart,
-                discountType,
-                discountValue: discountValueNum,
-                paymentMethod: 'transfer',
-                saleType: 'credit',
-                customerName: customerName.trim() || undefined,
-                locationId: selectedLocationId || undefined,
-                date: localDateStr(),
-                inventory,
-                staffId: pickedStaff?.id,
-                staffNameLabel: pickedStaff?.name,
-            });
-        } catch (e) {
-            showAlert('Cannot start payment', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
-            return;
-        }
+            if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
+            // A deposit means "collect part of this now, in person" -- Pay
+            // Online always bills the full amount through the gateway, so
+            // silently billing the whole total instead of just the deposit
+            // the cashier typed in would overcharge the customer with no
+            // warning. Block the combination outright rather than guess
+            // which amount was really meant.
+            if (saleType === 'deposit') {
+                showAlert(
+                    'Switch sale type first',
+                    'Pay Online always charges the full amount through the gateway. For a deposit, collect it via Cash/Bank/POS/Transfer and use "Complete Sale" instead.'
+                );
+                return;
+            }
+            if (!customerName.trim()) {
+                showAlert('Customer needed', 'Enter a customer name so this sale can be tracked until payment is confirmed.');
+                return;
+            }
+            const pickedStaff = activeStaff.find(s => s.id === staffId);
 
-        setPayingOnline(true);
-        try {
-            const reference = genTransactionReference('sale');
-            const provider = connectedGateways.paystack ? 'paystack' : 'flutterwave';
-            const data = await invokePaymentInit({
-                provider,
-                ownerUserId: await getWorkspaceOwnerId(),
-                amount: result.total,
-                currency: currencyCode,
-                email: undefined,
-                name: customerName.trim() || undefined,
-                reference,
-                description: `Checkout sale${customerName.trim() ? ` — ${customerName.trim()}` : ''}`,
-            });
-            const link = data.authorization_url || data.data?.authorization_url || data.checkoutUrl;
-            if (!link) throw new Error('Could not generate a payment link. Please try again.');
-            const finalReference = data.reference || reference;
+            let result;
+            try {
+                result = buildCheckoutResult({
+                    cart,
+                    discountType,
+                    discountValue: discountValueNum,
+                    paymentMethod: 'transfer',
+                    saleType: 'credit',
+                    customerName: customerName.trim() || undefined,
+                    locationId: selectedLocationId || undefined,
+                    date: localDateStr(),
+                    inventory,
+                    staffId: pickedStaff?.id,
+                    staffNameLabel: pickedStaff?.name,
+                });
+            } catch (e) {
+                showAlert('Cannot start payment', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
+                return;
+            }
 
-            result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
-            result.transactions.forEach(tx => addTransaction({ ...tx, reference: finalReference }));
+            setPayingOnline(true);
+            try {
+                const reference = genTransactionReference('sale');
+                const provider = connectedGateways.paystack ? 'paystack' : 'flutterwave';
+                const data = await invokePaymentInit({
+                    provider,
+                    ownerUserId: await getWorkspaceOwnerId(),
+                    amount: result.total,
+                    currency: currencyCode,
+                    email: undefined,
+                    name: customerName.trim() || undefined,
+                    reference,
+                    description: `Checkout sale${customerName.trim() ? ` — ${customerName.trim()}` : ''}`,
+                });
+                const link = data.authorization_url || data.data?.authorization_url || data.checkoutUrl;
+                if (!link) throw new Error('Could not generate a payment link. Please try again.');
+                const finalReference = data.reference || reference;
 
-            setOnlinePayment({ link, reference: finalReference });
-            resetCart();
-        } catch (e: any) {
-            showAlert('Cannot start payment', e?.message || 'Could not reach the payment server. Please try again.');
+                result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
+                result.transactions.forEach(tx => addTransaction({ ...tx, reference: finalReference }));
+
+                setOnlinePayment({ link, reference: finalReference });
+                resetCart();
+            } catch (e: any) {
+                showAlert('Cannot start payment', e?.message || 'Could not reach the payment server. Please try again.');
+            } finally {
+                setPayingOnline(false);
+            }
         } finally {
-            setPayingOnline(false);
+            payingOnlineRef.current = false;
         }
     };
 
@@ -300,9 +391,11 @@ export default function CheckoutScreen() {
         setCheckingPayment(true);
         try {
             const ownerUserId = await getWorkspaceOwnerId();
-            if (!ownerUserId) return;
-            const existingRefs = new Set<string>(transactions.map((t: Transaction) => t.reference).filter(Boolean) as string[]);
-            const claimed = await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, undefined, transactions, updateTransaction);
+            if (!ownerUserId) {
+                showAlert('Cannot check right now', 'Could not verify your account. Please try again in a moment.');
+                return;
+            }
+            const claimed = await claimIncomingPayments(ownerUserId, buildPaidReferenceSet(), addTransaction, undefined, transactions, updateTransaction);
             if (claimed > 0) {
                 showAlert('Payment confirmed', 'The sale has been marked paid.');
                 setOnlinePayment(null);
@@ -570,7 +663,15 @@ export default function CheckoutScreen() {
                         )}
                     </>
                 )}
+                </>
+                )}
 
+                {/* Rendered unconditionally, regardless of which tab is
+                    selected -- a pending online payment (and the sale it
+                    already recorded) stays live even if the cashier switches
+                    to Products/Services/Returns, so this must never be
+                    nested inside the tab switch above or it silently
+                    disappears from view the moment they tap another tab. */}
                 {onlinePayment && (
                     <View style={s.cartCard}>
                         <Text style={s.sectionLabel}>SCAN TO PAY</Text>
@@ -591,8 +692,6 @@ export default function CheckoutScreen() {
                             <Text style={s.cancelOnlineBtnText}>Dismiss (the sale stays recorded as pending)</Text>
                         </TouchableOpacity>
                     </View>
-                )}
-                </>
                 )}
             </ScrollView>
             <FooterNav />

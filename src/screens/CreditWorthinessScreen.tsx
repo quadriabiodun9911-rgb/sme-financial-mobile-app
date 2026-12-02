@@ -384,7 +384,7 @@ export default function CreditWorthinessScreen() {
         { label: 'Revenue Level', met: (user?.avgMonthlyRevenue || 0) >= revenueLevelThreshold, description: `${currency}${revenueLevelThreshold.toLocaleString()}+ monthly revenue -- a different check from the Revenue Growth factor above, which looks at trend rather than size` },
         { label: 'Business Age', met: (user?.daysActive || 0) >= 90, description: '90+ days operating history' },
         { label: 'Debt Ratio', met: (creditFactors[1]?.score ?? 0) >= 70, description: 'Debt < 30% of available credit' },
-    ], [overallCreditScore, creditFactors, finance.runway, user?.avgMonthlyRevenue, user?.daysActive, currency, revenueLevelThreshold]);
+    ], [overallCreditScore, creditFactors, finance.cashBalance, finance.runway, user?.avgMonthlyRevenue, user?.daysActive, currency, revenueLevelThreshold]);
 
     // Visibility Score: how much of this business's real history the app
     // (and by extension a lender) can actually see — reuses the same

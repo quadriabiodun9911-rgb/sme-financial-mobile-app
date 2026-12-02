@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import { getAuthUserId } from './storage';
+import { getWorkspaceOwnerId } from './storage';
 
 export type AuditAction =
     | 'LOGIN'
@@ -25,6 +25,7 @@ export type AuditAction =
     | 'INVENTORY_CREATE'
     | 'INVENTORY_UPDATE'
     | 'INVENTORY_DELETE'
+    | 'BILL_DELETE'
     | 'DATA_EXPORT'
     | 'DATA_IMPORT'
     | 'DATA_CLEAR'
@@ -53,11 +54,20 @@ interface AuditLogEntry {
  */
 export async function logAudit(entry: AuditLogEntry): Promise<void> {
     try {
-        const userId = await getAuthUserId();
+        const { data: { session } } = await supabase.auth.getSession();
+        const userId = session?.user?.id;
         if (!userId) return; // Only log if user is authenticated
+        // Which workspace this belongs to -- falls back to the caller's own
+        // id when there's no cached workspace pointer (i.e. the caller IS
+        // the owner), so this is never null for an authenticated user. See
+        // loadRecentAuditLogs's own comment for why this, not user_id, is
+        // what the owner's query filters by.
+        const ownerUserId = (await getWorkspaceOwnerId()) ?? userId;
 
         const { error } = await supabase.from('audit_logs').insert({
             user_id: userId,
+            owner_user_id: ownerUserId,
+            actor_email: session?.user?.email ?? null,
             action: entry.action,
             details: entry.details,
             severity: entry.severity ?? 'low',
@@ -80,25 +90,35 @@ export interface AuditLogRecord {
     details: Record<string, any> | null;
     severity: 'low' | 'medium' | 'high';
     timestamp: string;
+    // Whichever authenticated account actually performed this action --
+    // own_user_id matches the signed-in viewer's own id when this is their
+    // own entry, letting the UI tell "something I did" apart from "a
+    // teammate's action" without a second round trip.
+    user_id: string;
+    // Denormalized at write time (see logAudit), not resolved at read time
+    // against team_members/profiles -- so the record of who did something
+    // survives that person later being removed from the team. Null for
+    // rows logged before this column existed.
+    actor_email: string | null;
 }
 
 /**
- * This account's own recent activity — RLS restricts audit_logs to rows
- * where user_id = auth.uid(), so a team member only ever sees what they
- * themselves did, never a teammate's. That's an honest scope for now: a
- * true shared team activity log would need audit_logs to carry a
- * business/workspace id (it doesn't yet) and a matching RLS policy letting
- * the owner read across it, which is a real schema change, not a query
- * change — until then this stays "your own activity," not "the team's."
+ * This workspace's recent activity -- the owner (or an active 'admin' team
+ * member) sees every teammate's entries via owner_user_id, same shared-
+ * workspace RLS pattern every other business table already uses (see
+ * 017_workspace_rls_for_team_members.sql); a plain team member (e.g.
+ * 'staff') still only ever gets back their own, since RLS only grants them
+ * the "own user_id" clause -- this one query serves both audiences
+ * correctly, the database decides what each caller is allowed to see.
  */
 export async function loadRecentAuditLogs(limit: number = 50): Promise<AuditLogRecord[]> {
     try {
-        const userId = await getAuthUserId();
-        if (!userId) return [];
+        const ownerUserId = await getWorkspaceOwnerId();
+        if (!ownerUserId) return [];
         const { data, error } = await supabase
             .from('audit_logs')
-            .select('id, action, details, severity, timestamp')
-            .eq('user_id', userId)
+            .select('id, action, details, severity, timestamp, user_id, actor_email')
+            .eq('owner_user_id', ownerUserId)
             .order('timestamp', { ascending: false })
             .limit(limit);
         if (error || !data) return [];
@@ -132,6 +152,7 @@ const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
     INVENTORY_CREATE: 'Added an inventory item',
     INVENTORY_UPDATE: 'Updated an inventory item',
     INVENTORY_DELETE: 'Deleted an inventory item',
+    BILL_DELETE: 'Deleted a bill',
     DATA_EXPORT: 'Exported data',
     DATA_IMPORT: 'Imported a bank statement',
     DATA_CLEAR: 'Cleared data',
@@ -162,6 +183,8 @@ export function describeAuditLog(entry: AuditLogRecord): string {
     if ((entry.action === 'LENDER_SHARE_GRANTED' || entry.action === 'LENDER_SHARE_REVOKED') && d.lenderOrgId) return `${base} (loan ${d.loanId ?? ''})`;
     if (entry.action === 'PIPELINE_LISTING_PUBLISHED' && d.financingType) return `${base} (${d.financingType})`;
     if (entry.action === 'PIPELINE_LISTING_MATCHED' && d.loanId) return `${base} (loan ${d.loanId})`;
+    if (entry.action === 'INVENTORY_DELETE' && d.name) return `${base} (${d.name})`;
+    if (entry.action === 'BILL_DELETE' && d.vendorName) return `${base} (${d.vendorName})`;
     return base;
 }
 
@@ -184,6 +207,13 @@ export const auditEvents = {
     transactionDelete: (id: string) => logAudit({ action: 'TRANSACTION_DELETE', details: { id }, severity: 'medium' }),
     invoiceCreate: (amount: number) => logAudit({ action: 'INVOICE_CREATE', details: { amount }, severity: 'low' }),
     invoiceDelete: (id: string) => logAudit({ action: 'INVOICE_DELETE', details: { id }, severity: 'medium' }),
+    // INVENTORY_DELETE/BILL_DELETE already had a human-readable label above
+    // (and, for the first, a type entry) but no convenience function and no
+    // call site anywhere actually fired either -- deleting an inventory
+    // item or a bill was entirely unlogged, for every role including the
+    // owner's own account.
+    inventoryDelete: (id: string, name: string) => logAudit({ action: 'INVENTORY_DELETE', details: { id, name }, severity: 'medium' }),
+    billDelete: (id: string, vendorName: string) => logAudit({ action: 'BILL_DELETE', details: { id, vendorName }, severity: 'medium' }),
     dataExport: () => logAudit({ action: 'DATA_EXPORT', severity: 'medium' }),
     dataImport: () => logAudit({ action: 'DATA_IMPORT', severity: 'high' }),
     dataClear: () => logAudit({ action: 'DATA_CLEAR', severity: 'high' }),

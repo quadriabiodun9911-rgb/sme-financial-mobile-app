@@ -119,7 +119,7 @@ describe('computeBusinessTimeline', () => {
 
     it('de-duplicates account_created between the fallback and an ACCOUNT_SETUP audit row, keeping the earliest', () => {
         const auditEntries = [
-            { id: 'a1', action: 'ACCOUNT_SETUP' as const, details: null, severity: 'low' as const, timestamp: '2024-03-01T00:00:00.000Z' },
+            { id: 'a1', action: 'ACCOUNT_SETUP' as const, details: null, severity: 'low' as const, timestamp: '2024-03-01T00:00:00.000Z', user_id: 'user-1', actor_email: null },
         ];
         const events = computeBusinessTimeline([], [], [], [], '₦', '2024-01-01', auditEntries);
         const accountEvents = events.filter(e => e.type === 'account_created');

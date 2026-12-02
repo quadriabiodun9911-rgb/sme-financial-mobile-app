@@ -35,7 +35,13 @@ export default function InsightsScreen() {
     const { currency, targetMargin, minReserve } = settings;
 
     const [decisionCentreExpanded, setDecisionCentreExpanded] = useState(true);
-    const [expandedAction, setExpandedAction] = useState<number | null>(null);
+    // Keyed by bucket+title, not array index -- decisionItems is recomputed
+    // from live financial data on every render, so if a background update
+    // (e.g. the incoming-payment claim effects on Dashboard) changes which
+    // items qualify or their order, an index-based key would stay "open" on
+    // whatever now sits at that position instead of the item the user
+    // actually expanded.
+    const [expandedAction, setExpandedAction] = useState<string | null>(null);
     // Desktop-optimized layout: the simple stat/list cards below (Performance
     // Overview, Cash Reserve Check, Tax Position, Top Expense Categories,
     // Income Sources) flow into a 2-column grid on a wide viewport instead
@@ -83,7 +89,7 @@ export default function InsightsScreen() {
     // decisionCentre.ts -- nothing here is scored independently.
     const diagnosis = useMemo(
         () => performFinancialDiagnosis(transactions, invoices, finance.cashBalance, getMonthlyExpenseAverage(finance.expense, transactions), currency, loans, inventory, assets, settings.industry),
-        [transactions, invoices, finance, currency, loans, inventory, assets],
+        [transactions, invoices, finance, currency, loans, inventory, assets, settings.industry],
     );
     const directionVsStatus = useMemo(() => {
         const risk = computeRiskScore(finance, loans, transactions, inventory);
@@ -94,9 +100,9 @@ export default function InsightsScreen() {
 
     const decisionItems: DecisionCentreItem[] = [...decisionCentre.actNow, ...decisionCentre.watch, ...decisionCentre.improving];
 
-    const toggleAction = (i: number) => {
+    const toggleAction = (key: string) => {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-        setExpandedAction(prev => (prev === i ? null : i));
+        setExpandedAction(prev => (prev === key ? null : key));
     };
 
     return (
@@ -167,12 +173,13 @@ export default function InsightsScreen() {
 
                             {decisionItems.map((item, i) => {
                                 const cfg = BUCKET_CONFIG[item.bucket];
-                                const isOpen = expandedAction === i;
+                                const itemKey = `${item.bucket}:${item.title}`;
+                                const isOpen = expandedAction === itemKey;
                                 return (
                                     <TouchableOpacity
-                                        key={i}
+                                        key={itemKey}
                                         style={[styles.actionCard, { borderLeftColor: cfg.color, backgroundColor: isOpen ? cfg.bg : Colors.surface }]}
-                                        onPress={() => toggleAction(i)}
+                                        onPress={() => toggleAction(itemKey)}
                                         activeOpacity={0.85}
                                     >
                                         <View style={styles.actionTop}>

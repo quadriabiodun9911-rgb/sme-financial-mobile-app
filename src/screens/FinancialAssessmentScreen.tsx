@@ -127,8 +127,27 @@ export default function FinancialAssessmentScreen() {
     [diagnosisHistory, diagnosis.diagnoses]
   );
 
+  // The Previous/Next buttons below clamp selectedDiagnosis themselves, but
+  // diagnosis.diagnoses is live financial data -- it can shrink (or change
+  // identity) on its own while this screen stays mounted, e.g. a new
+  // transaction resolves one of the issues being diagnosed. This effect
+  // catches that going forward, but it only runs AFTER the render that
+  // still has the stale index -- selectedDiagnosisItem below is what
+  // actually keeps that one render from crashing.
+  useEffect(() => {
+    if (selectedDiagnosis > 0 && selectedDiagnosis >= diagnosis.diagnoses.length) {
+      setSelectedDiagnosis(Math.max(0, diagnosis.diagnoses.length - 1));
+    }
+  }, [diagnosis.diagnoses.length, selectedDiagnosis]);
+
+  // The one thing every diagnosis-detail read below should index through --
+  // clamped so a render that still has a stale selectedDiagnosis (see the
+  // effect above) gets the last item instead of indexing past the end of a
+  // diagnoses list that just got shorter.
+  const selectedDiagnosisItem = diagnosis.diagnoses[Math.min(selectedDiagnosis, diagnosis.diagnoses.length - 1)];
+
   const toggleDismissSelected = async () => {
-    const current = diagnosis.diagnoses[selectedDiagnosis];
+    const current = selectedDiagnosisItem;
     if (!current) return;
     const next = dismissedIds.includes(current.id)
       ? await undismissDiagnosis(current.id)
@@ -685,28 +704,28 @@ export default function FinancialAssessmentScreen() {
             )}
           </View>
 
-          {diagnosis.diagnoses.length > 0 ? (
+          {selectedDiagnosisItem ? (
             <View style={[
               styles.diagnosisCard,
-              { borderLeftColor: getSeverityColor(diagnosis.diagnoses[selectedDiagnosis].severity) },
-              dismissedIds.includes(diagnosis.diagnoses[selectedDiagnosis].id) && styles.diagnosisCardDismissed,
+              { borderLeftColor: getSeverityColor(selectedDiagnosisItem.severity) },
+              dismissedIds.includes(selectedDiagnosisItem.id) && styles.diagnosisCardDismissed,
             ]}>
               <View style={styles.diagnosisCardTop}>
                 <View>
                   <Text style={styles.diagnosisProblem}>
-                    {diagnosis.diagnoses[selectedDiagnosis].problem}
+                    {selectedDiagnosisItem.problem}
                   </Text>
                   <View style={styles.severityBadge}>
-                    <Text style={[styles.severityText, { color: getSeverityColor(diagnosis.diagnoses[selectedDiagnosis].severity) }]}>
-                      {diagnosis.diagnoses[selectedDiagnosis].severity.toUpperCase()}
+                    <Text style={[styles.severityText, { color: getSeverityColor(selectedDiagnosisItem.severity) }]}>
+                      {selectedDiagnosisItem.severity.toUpperCase()}
                     </Text>
                   </View>
                 </View>
               </View>
 
-              {diagnosis.diagnoses[selectedDiagnosis].metrics && diagnosis.diagnoses[selectedDiagnosis].metrics!.length > 0 && (
+              {selectedDiagnosisItem.metrics && selectedDiagnosisItem.metrics!.length > 0 && (
                 <View style={styles.narrativeMetricsRow}>
-                  {diagnosis.diagnoses[selectedDiagnosis].metrics!.map((mt, i) => (
+                  {selectedDiagnosisItem.metrics!.map((mt, i) => (
                     <View key={i} style={styles.narrativeMetricTile}>
                       <Text style={styles.narrativeMetricLabel}>{mt.label}</Text>
                       <Text style={[styles.narrativeMetricValue, { color: mt.tone === 'negative' ? Colors.expense : mt.tone === 'positive' ? Colors.income : Colors.textPrimary }]}>{mt.value}</Text>
@@ -718,35 +737,35 @@ export default function FinancialAssessmentScreen() {
 
               <Text style={styles.diagnosisLabel}>Root Cause</Text>
               <Text style={styles.diagnosisText}>
-                {diagnosis.diagnoses[selectedDiagnosis].rootCause}
+                {selectedDiagnosisItem.rootCause}
               </Text>
 
-              {diagnosis.diagnoses[selectedDiagnosis].keyDriver && (
+              {selectedDiagnosisItem.keyDriver && (
                 <>
                   <Text style={styles.diagnosisLabel}>Key Driver</Text>
                   <Text style={styles.diagnosisText}>
-                    {diagnosis.diagnoses[selectedDiagnosis].keyDriver}
+                    {selectedDiagnosisItem.keyDriver}
                   </Text>
                 </>
               )}
 
               <Text style={styles.diagnosisLabel}>Impact</Text>
               <Text style={styles.diagnosisText}>
-                {diagnosis.diagnoses[selectedDiagnosis].impact}
+                {selectedDiagnosisItem.impact}
               </Text>
 
-              {diagnosis.diagnoses[selectedDiagnosis].trigger && (
+              {selectedDiagnosisItem.trigger && (
                 <>
                   <Text style={styles.diagnosisLabel}>Trigger to Watch</Text>
                   <Text style={[styles.diagnosisText, { color: Colors.warning }]}>
-                    {diagnosis.diagnoses[selectedDiagnosis].trigger}
+                    {selectedDiagnosisItem.trigger}
                   </Text>
                 </>
               )}
 
               <Text style={styles.diagnosisLabel}>Opportunity</Text>
               <Text style={[styles.diagnosisText, { color: Colors.income, fontWeight: '600' }]}>
-                → {diagnosis.diagnoses[selectedDiagnosis].opportunity}
+                → {selectedDiagnosisItem.opportunity}
               </Text>
 
               {/* "What the owner can investigate" -- specific, checkable
@@ -755,10 +774,10 @@ export default function FinancialAssessmentScreen() {
                   owner's own starting checklist for understanding WHY
                   before acting, same spirit as Quad360's "estimate the
                   impact of feasible changes" promise. */}
-              {diagnosis.diagnoses[selectedDiagnosis].investigate && diagnosis.diagnoses[selectedDiagnosis].investigate!.length > 0 && (
+              {selectedDiagnosisItem.investigate && selectedDiagnosisItem.investigate!.length > 0 && (
                 <View style={styles.investigateBox}>
                   <Text style={styles.diagnosisLabel}>What you can investigate</Text>
-                  {diagnosis.diagnoses[selectedDiagnosis].investigate!.map((q, i) => (
+                  {selectedDiagnosisItem.investigate!.map((q, i) => (
                     <Text key={i} style={styles.investigateItem}>• {q}</Text>
                   ))}
                 </View>
@@ -769,7 +788,7 @@ export default function FinancialAssessmentScreen() {
                   comparison instead of left as a one-time finding. See
                   diagnosisHistory.ts. */}
               {(() => {
-                const followUp = describeDiagnosisFollowUp(diagnosis.diagnoses[selectedDiagnosis], diagnosisHistory, settings.currency);
+                const followUp = describeDiagnosisFollowUp(selectedDiagnosisItem, diagnosisHistory, settings.currency);
                 if (!followUp) return null;
                 const followUpColor = followUp.kind === 'improving' ? Colors.income : followUp.kind === 'worsening' ? Colors.expense : Colors.textMuted;
                 return (
@@ -790,7 +809,7 @@ export default function FinancialAssessmentScreen() {
                   but it stays visible here, muted, with an undo -- marking
                   something intentional by mistake should be a tap to fix,
                   not a silent disappearance. */}
-              {dismissedIds.includes(diagnosis.diagnoses[selectedDiagnosis].id) ? (
+              {dismissedIds.includes(selectedDiagnosisItem.id) ? (
                 <View style={styles.dismissedRow}>
                   <Icon name="check-circle" size={13} color={Colors.textMuted} />
                   <Text style={styles.dismissedText}>Marked as intentional — not counted in "fix first"</Text>

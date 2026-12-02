@@ -9,10 +9,12 @@
  * bill about to be approved shows what it actually does to runway before
  * it's recorded, not just what it says.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../contexts/AppContext';
+import { canDeleteRecords } from '../utils/rolePermissions';
+import { auditEvents } from '../utils/auditLog';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
@@ -67,8 +69,12 @@ function FlagRow({ flags }: { flags: BillFlag[] }) {
 export default function BillsScreen() {
     const {
         bills, addBill, updateBill, deleteBill, reviewBill,
-        transactions, finance, settings, navParams,
+        transactions, finance, settings, navParams, userRole, isDemoMode,
     } = useApp() as ReturnType<typeof useApp>;
+    // Same tier as deleting a transaction, invoice or inventory item (see
+    // canDeleteRecords's own doc comment) -- a purchase/bill record is just
+    // as useful to make disappear if something doesn't add up.
+    const canDelete = canDeleteRecords(userRole);
 
     const cur = settings.currency || '';
     // 0/blank means "no threshold set" -- billIntelligence.ts's own
@@ -115,12 +121,20 @@ export default function BillsScreen() {
         [showForm, draftBill, totalNum, transactions, finance.cashBalance]
     );
 
-    const resetForm = () => { setForm(EMPTY_FORM); setEditId(null); setFromScan(false); setScanError(null); };
+    // Guards handleSave against a double-tap firing addBill/updateBill
+    // twice before the form closes and re-renders -- reset wherever a
+    // fresh form session opens (manual, scanned, or edit), never inside
+    // handleSave itself (the second tap's handler still closes over the
+    // same pre-render state, so resetting there would just let it through).
+    const savingBillRef = useRef(false);
+
+    const resetForm = () => { savingBillRef.current = false; setForm(EMPTY_FORM); setEditId(null); setFromScan(false); setScanError(null); };
 
     const openManual = () => { resetForm(); setShowForm(true); };
     const closeForm = () => { setShowForm(false); resetForm(); };
 
     const applyScan = (details: ScannedBillDetails) => {
+        savingBillRef.current = false;
         setForm({
             vendorName: details.vendorName || '',
             invoiceNumber: details.invoiceNumber || '',
@@ -202,8 +216,10 @@ export default function BillsScreen() {
         Platform.OS === 'web' ? handleWeb(source === 'camera') : handleNative(source);
 
     const handleSave = () => {
+        if (savingBillRef.current) return;
         if (!form.vendorName.trim()) { showAlert('Required', "Vendor name can't be blank."); return; }
         if (totalNum <= 0) { showAlert('Invalid amount', 'Enter a subtotal or tax amount greater than zero.'); return; }
+        savingBillRef.current = true;
 
         const payload = {
             vendorName: form.vendorName.trim(),
@@ -226,6 +242,7 @@ export default function BillsScreen() {
     };
 
     const startEdit = (bill: Bill) => {
+        savingBillRef.current = false;
         setEditId(bill.id);
         setForm({
             vendorName: bill.vendorName,
@@ -258,7 +275,10 @@ export default function BillsScreen() {
         'Delete this bill?',
         bill.linkedTransactionId ? 'This also removes the expense it created from Transactions.' : 'This cannot be undone.',
         'Delete',
-        () => deleteBill(bill.id),
+        () => {
+            deleteBill(bill.id);
+            if (!isDemoMode) auditEvents.billDelete(bill.id, bill.vendorName);
+        },
     );
 
     const needsReview = useMemo(() => bills.filter(b => b.status === 'needs_review').sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [bills]);
@@ -313,9 +333,11 @@ export default function BillsScreen() {
                             </TouchableOpacity>
                         </>
                     )}
-                    <TouchableOpacity style={s.actionBtn} onPress={() => doDelete(bill)}>
-                        <Icon name="trash-2" size={13} color={Colors.danger} />
-                    </TouchableOpacity>
+                    {canDelete && (
+                        <TouchableOpacity style={s.actionBtn} onPress={() => doDelete(bill)}>
+                            <Icon name="trash-2" size={13} color={Colors.danger} />
+                        </TouchableOpacity>
+                    )}
                 </View>
             </View>
         );

@@ -156,7 +156,15 @@ const PRIORITY_KIND_META: Record<PriorityKind, { icon: IconName; screen: Screen;
 };
 
 export default function DashboardScreen() {
-    const { finance, settings, goals, transactions, invoices, assets, loans, staff, payrollRuns, navigate, setCurrentScreen, navParams, clearNavParamsFlag, language: rawLanguage, isLoading, addTransaction, isDemoMode, demoBusinessId, cashPockets, addGoal, deleteGoal, updateGoal, budgets, inventory, user, financing, canViewFinancials, readinessHistory, healthScoreHistory, markInvoiceStatus, userRole, bills, locations, selectedLocationId } = useApp();
+    const { finance, settings, goals, transactions, invoices, assets, loans, staff, payrollRuns, navigate, setCurrentScreen, navParams, clearNavParamsFlag, language: rawLanguage, isLoading, addTransaction, updateTransaction, isDemoMode, demoBusinessId, cashPockets, addGoal, deleteGoal, updateGoal, budgets, inventory, user, financing, canViewFinancials, readinessHistory, healthScoreHistory, markInvoiceStatus, userRole, bills, locations, selectedLocationId } = useApp();
+    // Always the latest `transactions`, read inside the claim effect below --
+    // that effect's own closure is fixed at mount (empty/near-empty deps),
+    // so reading `transactions` directly there would use whatever snapshot
+    // existed before the app finished hydrating from storage, making a
+    // payment that's actually already recorded look unclaimed and get
+    // double-booked.
+    const transactionsRef = useRef(transactions);
+    useEffect(() => { transactionsRef.current = transactions; }, [transactions]);
 
     // When a specific Location is selected, the headline Profit/Cash/
     // Runway cards switch to that location's own numbers -- recomputed
@@ -210,8 +218,19 @@ export default function DashboardScreen() {
         (async () => {
             const ownerUserId = await getWorkspaceOwnerId();
             if (!ownerUserId || cancelled) return;
-            const existingRefs = new Set<string>((transactions || []).map((t: any) => t.reference).filter(Boolean));
-            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus);
+            // Read via the ref, not the `transactions` closed over by this
+            // effect, and build it from only the PAID ones -- see
+            // incomingPayments.ts's own doc comment on claimIncomingPayments:
+            // including a still-pending reference here (e.g. a Pay Online
+            // sale Checkout tagged with the gateway reference up front) would
+            // make this treat it as "already recorded" the instant the
+            // webhook actually confirms it, so it's passed below as
+            // pendingTransactions instead, to be settled rather than skipped.
+            const liveTransactions = transactionsRef.current || [];
+            const existingRefs = new Set<string>(
+                liveTransactions.filter((t: any) => t.status === 'paid').map((t: any) => t.reference).filter(Boolean)
+            );
+            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction);
             // Same staging-table claim pattern, for transactions logged over
             // WhatsApp instead of a payment webhook -- see
             // whatsappTransactions.ts and whatsapp-webhook/index.ts. Shares
