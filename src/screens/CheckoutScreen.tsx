@@ -1,0 +1,382 @@
+import React, { useMemo, useState } from 'react';
+import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
+import { useApp } from '../contexts/OptimizedContexts';
+import { Colors } from '../theme/colors';
+import { Radius, Shadow, Spacing } from '../theme/tokens';
+import Header from '../components/Header';
+import FooterNav from '../components/FooterNav';
+import Icon from '../components/ui/Icon';
+import BarcodeScannerModal from '../components/BarcodeScannerModal';
+import { matchInventoryBySku } from '../utils/barcodeMatch';
+import { localDateStr } from '../utils/localDate';
+import { showAlert } from '../utils/webAlert';
+import { DiscountType } from '../utils/saleDiscount';
+import { buildCheckoutResult, CartLine, CheckoutPaymentMethod, CheckoutSaleType, CheckoutValidationError } from '../utils/checkoutCart';
+import { buildReceiptExportData } from '../utils/receiptBuilder';
+import { generatePDF, sharePDF } from '../utils/pdfExport';
+
+const PAYMENT_METHODS: { value: CheckoutPaymentMethod; label: string }[] = [
+    { value: 'cash', label: 'Cash' },
+    { value: 'bank', label: 'Bank' },
+    { value: 'pos', label: 'POS' },
+    { value: 'transfer', label: 'Transfer' },
+    { value: 'other', label: 'Other' },
+];
+
+const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
+    { value: 'full', label: 'Full payment' },
+    { value: 'credit', label: 'Credit (pay later)' },
+    { value: 'deposit', label: 'Deposit' },
+];
+
+export default function CheckoutScreen() {
+    const { inventory, services, updateInventoryItem, addTransaction, navigate, settings, selectedLocationId } = useApp();
+    // A service-only business starts on Services, a product-only one on
+    // Products -- 'both' (the common case: a salon that also sells retail
+    // product) starts on Products but either tab is always reachable.
+    const [tab, setTab] = useState<'products' | 'services'>(settings?.businessType === 'service' ? 'services' : 'products');
+    const [cart, setCart] = useState<CartLine[]>([]);
+    const [discountType, setDiscountType] = useState<DiscountType>('fixed');
+    const [discountValue, setDiscountValue] = useState('');
+    const [scannerOpen, setScannerOpen] = useState(false);
+    const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash');
+    const [saleType, setSaleType] = useState<CheckoutSaleType>('full');
+    const [depositAmount, setDepositAmount] = useState('');
+    const [customerName, setCustomerName] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+
+    const currency = settings?.currency || '';
+
+    const addToCart = (kind: CartLine['kind'], id: string, name: string, unitPrice: number, category: string) => {
+        setCart(prev => {
+            const existing = prev.find(l => l.kind === kind && l.id === id);
+            if (existing) return prev.map(l => (l === existing ? { ...l, quantity: l.quantity + 1 } : l));
+            return [...prev, { kind, id, name, unitPrice, category, quantity: 1 }];
+        });
+    };
+
+    const setQty = (kind: CartLine['kind'], id: string, quantity: number) => {
+        setCart(prev => {
+            if (quantity <= 0) return prev.filter(l => !(l.kind === kind && l.id === id));
+            return prev.map(l => (l.kind === kind && l.id === id ? { ...l, quantity } : l));
+        });
+    };
+
+    const removeLine = (kind: CartLine['kind'], id: string) => setCart(prev => prev.filter(l => !(l.kind === kind && l.id === id)));
+
+    const handleScanned = (code: string) => {
+        setScannerOpen(false);
+        const match = matchInventoryBySku(inventory, code);
+        if (!match) { showAlert('Not found', 'No product matches that barcode.'); return; }
+        addToCart('product', match.id, match.name, match.sellingPrice ?? 0, 'Sales');
+    };
+
+    const subtotal = useMemo(() => cart.reduce((s, l) => s + l.quantity * l.unitPrice, 0), [cart]);
+    const discountValueNum = parseFloat(discountValue) || 0;
+
+    const resetCart = () => {
+        setCart([]);
+        setDiscountValue('');
+        setDepositAmount('');
+        setCustomerName('');
+        setSaleType('full');
+    };
+
+    const completeSale = async () => {
+        if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
+        if ((saleType === 'credit' || saleType === 'deposit') && !customerName.trim()) {
+            showAlert('Customer needed', 'A credit sale or deposit needs a customer name so the balance can be tracked.');
+            return;
+        }
+        const depositNum = parseFloat(depositAmount) || 0;
+        if (saleType === 'deposit' && depositNum <= 0) {
+            showAlert('Deposit needed', 'Enter how much is being paid now.');
+            return;
+        }
+
+        let result;
+        try {
+            result = buildCheckoutResult({
+                cart,
+                discountType,
+                discountValue: discountValueNum,
+                paymentMethod,
+                saleType,
+                depositAmount: depositNum,
+                customerName: customerName.trim() || undefined,
+                locationId: selectedLocationId || undefined,
+                date: localDateStr(),
+                inventory,
+            });
+        } catch (e) {
+            showAlert('Cannot complete sale', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
+            return;
+        }
+
+        if (saleType === 'deposit' && depositNum >= result.total) {
+            showAlert('Deposit too high', `The deposit can't be the full ${currency}${result.total.toLocaleString()} -- use "Full payment" instead.`);
+            return;
+        }
+
+        setSubmitting(true);
+        try {
+            result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
+            result.transactions.forEach(tx => addTransaction(tx));
+
+            const receiptData = buildReceiptExportData({
+                businessName: settings?.businessName || 'Quad360',
+                currency,
+                date: localDateStr(),
+                lines: result.receiptLines,
+                subtotal: result.subtotal,
+                discountAmount: result.discountAmount,
+                total: result.total,
+                paymentMethod: PAYMENT_METHODS.find(p => p.value === paymentMethod)?.label || paymentMethod,
+                amountPaid: saleType === 'deposit' ? depositNum : undefined,
+                amountOutstanding: saleType === 'credit' ? result.total : saleType === 'deposit' ? result.total - depositNum : undefined,
+                customerName: customerName.trim() || undefined,
+            });
+            const uri = await generatePDF(receiptData);
+            if (uri) await sharePDF(uri, 'Receipt');
+
+            showAlert('Sale recorded', `${currency}${result.total.toLocaleString()} total.`);
+            resetCart();
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    return (
+        <SafeAreaView style={s.safe}>
+            <Header />
+            <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
+                <TouchableOpacity onPress={() => navigate('transactions')}>
+                    <Text style={s.backLink}>← Transactions</Text>
+                </TouchableOpacity>
+
+                <View style={s.titleRow}>
+                    <Icon name="shopping-cart" size={22} color={Colors.textPrimary} />
+                    <Text style={s.title}>New Sale</Text>
+                </View>
+
+                <View style={s.tabRow}>
+                    <TouchableOpacity style={[s.tabBtn, tab === 'products' && s.tabBtnActive]} onPress={() => setTab('products')}>
+                        <Text style={[s.tabBtnText, tab === 'products' && s.tabBtnTextActive]}>Products</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[s.tabBtn, tab === 'services' && s.tabBtnActive]} onPress={() => setTab('services')}>
+                        <Text style={[s.tabBtnText, tab === 'services' && s.tabBtnTextActive]}>Services</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={s.scanBtn} onPress={() => setScannerOpen(true)}>
+                        <Icon name="camera" size={14} color={Colors.primary} />
+                        <Text style={s.scanBtnText}>Scan</Text>
+                    </TouchableOpacity>
+                </View>
+
+                <View style={s.grid}>
+                    {tab === 'products' ? (
+                        inventory.length === 0 ? (
+                            <Text style={s.emptyText}>No products yet. Add some in Inventory.</Text>
+                        ) : inventory.map(item => (
+                            <TouchableOpacity
+                                key={item.id}
+                                style={[s.gridItem, item.quantity <= 0 && s.gridItemDisabled]}
+                                onPress={() => item.quantity > 0 && addToCart('product', item.id, item.name, item.sellingPrice ?? 0, 'Sales')}
+                                disabled={item.quantity <= 0}
+                            >
+                                <Text style={s.gridItemName}>{item.name}</Text>
+                                <Text style={s.gridItemPrice}>{currency}{(item.sellingPrice ?? 0).toLocaleString()}</Text>
+                                <Text style={s.gridItemMeta}>{item.quantity <= 0 ? 'Out of stock' : `${item.quantity} ${item.unit} left`}</Text>
+                            </TouchableOpacity>
+                        ))
+                    ) : (
+                        services.length === 0 ? (
+                            <Text style={s.emptyText}>No services yet. Add some in Services.</Text>
+                        ) : services.map(svc => (
+                            <TouchableOpacity
+                                key={svc.id}
+                                style={s.gridItem}
+                                onPress={() => addToCart('service', svc.id, svc.name, svc.price, svc.category)}
+                            >
+                                <Text style={s.gridItemName}>{svc.name}</Text>
+                                <Text style={s.gridItemPrice}>{currency}{svc.price.toLocaleString()}</Text>
+                                <Text style={s.gridItemMeta}>{svc.category}</Text>
+                            </TouchableOpacity>
+                        ))
+                    )}
+                </View>
+
+                <Text style={s.sectionLabel}>CART</Text>
+                {cart.length === 0 ? (
+                    <View style={s.emptyCard}><Text style={s.emptyText}>Tap a product or service to add it.</Text></View>
+                ) : (
+                    <View style={s.cartCard}>
+                        {cart.map(line => (
+                            <View key={`${line.kind}-${line.id}`} style={s.cartRow}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={s.cartLineName}>{line.name}</Text>
+                                    <Text style={s.cartLineUnit}>{currency}{line.unitPrice.toLocaleString()} each</Text>
+                                </View>
+                                <View style={s.qtyStepper}>
+                                    <TouchableOpacity style={s.qtyBtn} onPress={() => setQty(line.kind, line.id, line.quantity - 1)}>
+                                        <Icon name="minus" size={14} color={Colors.textPrimary} />
+                                    </TouchableOpacity>
+                                    <Text style={s.qtyText}>{line.quantity}</Text>
+                                    <TouchableOpacity style={s.qtyBtn} onPress={() => setQty(line.kind, line.id, line.quantity + 1)}>
+                                        <Icon name="plus" size={14} color={Colors.textPrimary} />
+                                    </TouchableOpacity>
+                                </View>
+                                <Text style={s.cartLineTotal}>{currency}{(line.quantity * line.unitPrice).toLocaleString()}</Text>
+                                <TouchableOpacity onPress={() => removeLine(line.kind, line.id)}>
+                                    <Icon name="x" size={16} color={Colors.textMuted} />
+                                </TouchableOpacity>
+                            </View>
+                        ))}
+
+                        <View style={s.discountRow}>
+                            <TouchableOpacity
+                                style={s.discountTypeBtn}
+                                onPress={() => setDiscountType(discountType === 'fixed' ? 'percentage' : 'fixed')}
+                            >
+                                <Text style={s.discountTypeBtnText}>{discountType === 'fixed' ? currency : '%'}</Text>
+                            </TouchableOpacity>
+                            <TextInput
+                                style={s.discountInput}
+                                placeholder="Discount"
+                                placeholderTextColor={Colors.textMuted}
+                                value={discountValue}
+                                onChangeText={setDiscountValue}
+                                keyboardType="numeric"
+                            />
+                        </View>
+
+                        <View style={s.totalsRow}>
+                            <Text style={s.totalsLabel}>Subtotal</Text>
+                            <Text style={s.totalsValue}>{currency}{subtotal.toLocaleString()}</Text>
+                        </View>
+                        <View style={s.totalsRow}>
+                            <Text style={[s.totalsLabel, s.grandTotalLabel]}>Total</Text>
+                            <Text style={s.grandTotalValue}>
+                                {currency}{Math.max(0, subtotal - (discountType === 'percentage' ? subtotal * discountValueNum / 100 : discountValueNum)).toLocaleString()}
+                            </Text>
+                        </View>
+                    </View>
+                )}
+
+                {cart.length > 0 && (
+                    <>
+                        <Text style={s.sectionLabel}>PAYMENT</Text>
+                        <View style={s.chipRow}>
+                            {PAYMENT_METHODS.map(pm => (
+                                <TouchableOpacity
+                                    key={pm.value}
+                                    style={[s.chip, paymentMethod === pm.value && s.chipActive]}
+                                    onPress={() => setPaymentMethod(pm.value)}
+                                >
+                                    <Text style={[s.chipText, paymentMethod === pm.value && s.chipTextActive]}>{pm.label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                        <View style={s.chipRow}>
+                            {SALE_TYPES.map(st => (
+                                <TouchableOpacity
+                                    key={st.value}
+                                    style={[s.chip, saleType === st.value && s.chipActive]}
+                                    onPress={() => setSaleType(st.value)}
+                                >
+                                    <Text style={[s.chipText, saleType === st.value && s.chipTextActive]}>{st.label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+
+                        {(saleType === 'credit' || saleType === 'deposit') && (
+                            <TextInput
+                                style={s.input}
+                                placeholder="Customer name"
+                                placeholderTextColor={Colors.textMuted}
+                                value={customerName}
+                                onChangeText={setCustomerName}
+                            />
+                        )}
+                        {saleType === 'deposit' && (
+                            <TextInput
+                                style={s.input}
+                                placeholder="Amount being paid now"
+                                placeholderTextColor={Colors.textMuted}
+                                value={depositAmount}
+                                onChangeText={setDepositAmount}
+                                keyboardType="numeric"
+                            />
+                        )}
+
+                        <TouchableOpacity
+                            style={[s.submitBtn, submitting && { opacity: 0.6 }]}
+                            onPress={completeSale}
+                            disabled={submitting}
+                        >
+                            <Text style={s.submitBtnText}>{submitting ? 'Recording…' : 'Complete Sale'}</Text>
+                        </TouchableOpacity>
+                    </>
+                )}
+            </ScrollView>
+            <FooterNav />
+
+            <BarcodeScannerModal
+                visible={scannerOpen}
+                onClose={() => setScannerOpen(false)}
+                onScanned={handleScanned}
+                title="Scan Product Barcode"
+                hint="Adds the matching product to the cart."
+            />
+        </SafeAreaView>
+    );
+}
+
+const s = StyleSheet.create({
+    safe: { flex: 1, backgroundColor: Colors.bg },
+    scroll: { flex: 1 },
+    pad: { padding: Spacing.md, paddingBottom: 100 },
+    backLink: { color: Colors.primary, fontSize: 14, marginBottom: 12 },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
+    title: { fontSize: 22, fontWeight: 'bold', color: Colors.textPrimary },
+    tabRow: { flexDirection: 'row', gap: 8, marginBottom: 12, alignItems: 'center' },
+    tabBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.sm, backgroundColor: Colors.surfaceVariant, borderWidth: 1, borderColor: Colors.border },
+    tabBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    tabBtnText: { fontSize: 13, fontWeight: '700', color: Colors.textSecondary },
+    tabBtnTextActive: { color: '#fff' },
+    scanBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.primary, marginLeft: 'auto' },
+    scanBtnText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 18 },
+    gridItem: { width: '47%', backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 12, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+    gridItemDisabled: { opacity: 0.45 },
+    gridItemName: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
+    gridItemPrice: { fontSize: 15, fontWeight: '800', color: Colors.primary, marginTop: 4 },
+    gridItemMeta: { fontSize: 11, color: Colors.textMuted, marginTop: 4 },
+    emptyText: { fontSize: 13, color: Colors.textMuted },
+    emptyCard: { backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 16, borderWidth: 1, borderColor: Colors.border, marginBottom: 16 },
+    sectionLabel: { fontSize: 11, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
+    cartCard: { backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14, marginBottom: 18, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+    cartRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border },
+    cartLineName: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
+    cartLineUnit: { fontSize: 11, color: Colors.textMuted },
+    qtyStepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    qtyBtn: { width: 24, height: 24, borderRadius: 6, backgroundColor: Colors.surfaceVariant, alignItems: 'center', justifyContent: 'center' },
+    qtyText: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary, minWidth: 20, textAlign: 'center' },
+    cartLineTotal: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary, minWidth: 60, textAlign: 'right' },
+    discountRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+    discountTypeBtn: { paddingHorizontal: 12, justifyContent: 'center', borderRadius: 8, backgroundColor: Colors.surfaceVariant, borderWidth: 1, borderColor: Colors.border },
+    discountTypeBtnText: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
+    discountInput: { flex: 1, borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.bg },
+    totalsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+    totalsLabel: { fontSize: 13, color: Colors.textMuted },
+    totalsValue: { fontSize: 13, color: Colors.textPrimary, fontWeight: '600' },
+    grandTotalLabel: { fontSize: 15, fontWeight: '800', color: Colors.textPrimary },
+    grandTotalValue: { fontSize: 18, fontWeight: '800', color: Colors.primary },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+    chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: Colors.surfaceVariant, borderWidth: 1, borderColor: Colors.border },
+    chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    chipText: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary },
+    chipTextActive: { color: '#fff' },
+    input: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface, marginBottom: 10 },
+    submitBtn: { backgroundColor: Colors.income, borderRadius: Radius.md, paddingVertical: 14, alignItems: 'center', marginTop: 8 },
+    submitBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+});

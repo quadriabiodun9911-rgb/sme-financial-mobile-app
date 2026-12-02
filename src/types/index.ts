@@ -33,6 +33,8 @@ export type Screen =
     | 'credit-worthiness'
     | 'customer-ledger'
     | 'locations'
+    | 'checkout'
+    | 'services'
     | 'onboarding-choice'
     | 'action-tracker'
     | 'financial-assessment'
@@ -1399,6 +1401,24 @@ export interface Location {
     address?: string;
     isActive: boolean;
     createdAt: string; // ISO date
+}
+
+// Quad360 POS's service catalog -- the service-business counterpart to
+// InventoryItem, deliberately NOT a trimmed InventoryItem: a service has no
+// quantity, no stock batches, no FIFO cost, no reorder level, and no
+// supplier -- every one of InventoryItem's defining fields. Carrying it as
+// an InventoryItem with those fields left blank would make every inventory
+// report (stock value, turnover, reorder alerts) have to special-case
+// "except the rows that are actually services," rather than simply never
+// seeing them.
+export interface ServiceItem {
+    id: string;
+    name: string;
+    description?: string;
+    price: number;
+    category: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
 // Currency Accounts -- "what do I actually hold, across currencies," as an

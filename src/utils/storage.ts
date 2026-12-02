@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CryptoJS from 'crypto-js';
-import { Transaction, BusinessSettings, FinancialGoal, Invoice, Bill, TeamMember, Language, Asset, InventoryItem, Loan, Budget, StaffMember, PayrollRun, FinancingContextData, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, FxRateSnapshot, Account, JournalEntry, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location } from '../types';
+import { Transaction, BusinessSettings, FinancialGoal, Invoice, Bill, TeamMember, Language, Asset, InventoryItem, Loan, Budget, StaffMember, PayrollRun, FinancingContextData, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, FxRateSnapshot, Account, JournalEntry, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location, ServiceItem } from '../types';
 import { supabase } from './supabase';
 import {
     savePinSecurely, loadPinSecurely, clearPinSecurely, clearAllSecureData, saveAuthSecretSecurely, loadAuthSecretSecurely, clearAuthSecretSecurely,
@@ -1417,6 +1417,74 @@ export async function loadLocations(): Promise<Location[] | null> {
     return safeParse<Location[]>(raw);
 }
 
+// ─── Services ───────────────────────────────────────────────────────────────
+// Quad360 POS's service catalog (see ServiceItem in types/index.ts for why
+// this is deliberately separate from InventoryItem). Same JSONB-blob-per-row
+// shape and sync pattern as Locations above, with the empty-result-is-
+// authoritative fix already applied from the start (see loadLocations'
+// own comment above for why that matters).
+
+const SERVICES_KEY = '@quad360/services';
+
+export async function saveServices(services: ServiceItem[]): Promise<void> {
+    await AsyncStorage.setItem(SERVICES_KEY, JSON.stringify(services));
+    const ownerId = await getWorkspaceOwnerId();
+    if (!ownerId) return;
+    const ids = services.map(s => s.id);
+    await markPendingSync('services', ids);
+    try {
+        if (services.length > 0) {
+            const rows = services.map(s => ({
+                id: s.id,
+                user_id: ownerId,
+                data: s,
+                updated_at: new Date().toISOString(),
+            }));
+            const { error } = await supabase.from('services').upsert(rows, { onConflict: 'id' });
+            if (error) {
+                logSyncError('services', 'upsert', error);
+                await enqueue({ table: 'services', op: 'upsert', rows, userId: ownerId });
+                return;
+            }
+        }
+        await clearPendingSync('services', ids);
+    } catch (e) {
+        logSyncError('services', 'sync', e);
+        const rows = services.map(s => ({ id: s.id, user_id: ownerId, data: s, updated_at: new Date().toISOString() }));
+        await enqueue({ table: 'services', op: 'upsert', rows, userId: ownerId });
+    }
+}
+
+export async function deleteServiceRemote(id: string): Promise<void> {
+    const ownerId = await getWorkspaceOwnerId();
+    if (!ownerId) return;
+    try {
+        const { error } = await supabase.from('services').delete().eq('id', id);
+        if (error) throw error;
+    } catch (e) {
+        logSyncError('services', 'delete', e);
+        await enqueue({ table: 'services', op: 'delete', rows: [id], userId: ownerId });
+    }
+}
+
+export async function loadServices(): Promise<ServiceItem[] | null> {
+    const ownerId = await getWorkspaceOwnerId();
+    if (ownerId) {
+        try {
+            const { data, error } = await supabase.from('services').select('data').eq('user_id', ownerId);
+            if (!error && data) {
+                const services = data.map(r => r.data as ServiceItem);
+                const merged = await mergePendingRows('services', services, SERVICES_KEY);
+                await AsyncStorage.setItem(SERVICES_KEY, JSON.stringify(merged));
+                return merged;
+            }
+            if (error) logSyncError('services', 'load', error);
+        } catch (e) { logSyncError('services', 'load', e); }
+    }
+    const raw = await AsyncStorage.getItem(SERVICES_KEY);
+    return safeParse<ServiceItem[]>(raw);
+}
+
 // ─── Team Members ─────────────────────────────────────────────────────────────
 export async function loadTeamMembers(): Promise<TeamMember[]> {
     // getWorkspaceOwnerId() -- same fix as inviteTeamMember: an admin
@@ -2603,6 +2671,7 @@ export interface AppBackup {
     cashPockets?: CashPocket[];
     currencyAccounts?: CurrencyAccount[];
     locations?: Location[];
+    services?: ServiceItem[];
     staff?: StaffMember[];
     payrollRuns?: PayrollRun[];
     capitalCommitments?: CapitalCommitment[];
@@ -2626,6 +2695,7 @@ export interface ExportInput {
     cashPockets: CashPocket[];
     currencyAccounts: CurrencyAccount[];
     locations: Location[];
+    services: ServiceItem[];
     staff: StaffMember[];
     payrollRuns: PayrollRun[];
     capitalCommitments: CapitalCommitment[];
@@ -2684,6 +2754,7 @@ export async function importAllData(json: string): Promise<AppBackup> {
     if (parsed.cashPockets) restores.push(saveCashPockets(parsed.cashPockets));
     if (parsed.currencyAccounts) restores.push(saveCurrencyAccounts(parsed.currencyAccounts));
     if (parsed.locations) restores.push(saveLocations(parsed.locations));
+    if (parsed.services) restores.push(saveServices(parsed.services));
     if (parsed.staff) restores.push(saveStaff(parsed.staff));
     if (parsed.payrollRuns) restores.push(savePayrollRuns(parsed.payrollRuns));
     if (parsed.capitalCommitments) restores.push(saveCapitalCommitments(parsed.capitalCommitments));
@@ -2714,7 +2785,7 @@ export async function importAllData(json: string): Promise<AppBackup> {
 const FINANCIAL_CACHE_KEYS = [
     KEYS.transactions, KEYS.settings, KEYS.goals, KEYS.invoices,
     KEYS.assets, KEYS.loans, KEYS.staff, KEYS.payrollRuns,
-    '@quad360/inventory', '@quad360/budgets', CASH_POCKETS_KEY, CURRENCY_ACCOUNTS_KEY, CAPITAL_COMMITMENTS_KEY, LOCATIONS_KEY,
+    '@quad360/inventory', '@quad360/budgets', CASH_POCKETS_KEY, CURRENCY_ACCOUNTS_KEY, CAPITAL_COMMITMENTS_KEY, LOCATIONS_KEY, SERVICES_KEY,
     'quad360_tactic_executions_v1', 'quad360_tactic_outcomes_v1', '@quad360/financing',
     ...SNAPSHOT_HISTORY_KEYS,
     // transactionCategorization.ts's learned category-correction rules --
