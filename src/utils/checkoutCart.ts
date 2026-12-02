@@ -85,16 +85,19 @@ function allocateProportionally(target: number, weights: number[]): number[] {
 
 // Turns a completed Checkout cart into the exact Transaction records (and
 // inventory FIFO deltas) this app already knows how to read everywhere else
-// -- no new fields, no new concepts, just InventoryScreen.confirmSell's
-// per-item pattern run once per cart line, plus one deliberate extension for
-// deposits (see below). Pure and side-effect free: the caller applies
-// `inventoryUpdates` and persists `transactions` itself.
+// -- just InventoryScreen.confirmSell's per-item pattern run once per cart
+// line, plus one deliberate extension for deposits (see below) and one for
+// tagging a service line with its ServiceItem id (serviceId), the exact
+// symmetric counterpart to a retail line's inventoryItemId -- needed so
+// salesMix.ts can tell a service sale apart from a plain income entry at
+// all. Pure and side-effect free: the caller applies `inventoryUpdates` and
+// persists `transactions` itself.
 export function buildCheckoutResult(input: CheckoutInput): CheckoutResult {
     const { cart, discountType, discountValue, paymentMethod, saleType, customerName, locationId, date } = input;
     if (cart.length === 0) throw new CheckoutValidationError('Cart is empty.');
 
     const inventoryUpdates: CheckoutInventoryUpdate[] = [];
-    const lineCosts: Array<{ totalCost: number; inventoryItemId?: string }> = [];
+    const lineCosts: Array<{ totalCost: number; inventoryItemId?: string; serviceId?: string }> = [];
 
     for (const line of cart) {
         if (line.kind === 'product') {
@@ -112,7 +115,7 @@ export function buildCheckoutResult(input: CheckoutInput): CheckoutResult {
             });
             lineCosts.push({ totalCost, inventoryItemId: item.id });
         } else {
-            lineCosts.push({ totalCost: 0 });
+            lineCosts.push({ totalCost: 0, serviceId: line.id });
         }
     }
 
@@ -141,7 +144,7 @@ export function buildCheckoutResult(input: CheckoutInput): CheckoutResult {
         const recognizedAmount = saleType === 'deposit'
             ? Math.round(lineAmounts[i] * remainderFactor * 100) / 100
             : lineAmounts[i];
-        const { totalCost, inventoryItemId } = lineCosts[i];
+        const { totalCost, inventoryItemId, serviceId } = lineCosts[i];
         return {
             type: 'income',
             amount: recognizedAmount,
@@ -155,6 +158,7 @@ export function buildCheckoutResult(input: CheckoutInput): CheckoutResult {
             reference,
             locationId,
             ...(inventoryItemId ? { inventoryItemId, costOfGoodsSold: totalCost, unitsSold: line.quantity } : {}),
+            ...(serviceId ? { serviceId } : {}),
             ...(lineDiscounts[i] > 0 ? { discountAmount: lineDiscounts[i] } : {}),
         };
     });

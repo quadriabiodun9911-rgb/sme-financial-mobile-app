@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-    Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet, Platform, useWindowDimensions,
+    Modal, View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet, Platform, useWindowDimensions,
 } from 'react-native';
 import { Colors } from '../theme/colors';
 import Icon, { IconName } from './ui/Icon';
@@ -8,6 +8,7 @@ import { Transaction, FinancialGoal, FinanceData, BusinessSettings } from '../ty
 import { Invoice } from '../types';
 import { localDateStr } from '../utils/localDate';
 import { computeDailyGoalTargets } from '../utils/dailyGoalTarget';
+import { computeCashReconciliation } from '../utils/cashReconciliation';
 
 interface Props {
     visible: boolean;
@@ -26,9 +27,19 @@ export default function DailyReportModal({ visible, onClose, transactions, goals
     const { width: windowWidth } = useWindowDimensions();
     const constrainSheetWidth = Platform.OS === 'web' && windowWidth >= 720;
 
+    // Purely local and ephemeral -- never persisted, same as every other
+    // figure in this modal, which is entirely recomputed from `transactions`
+    // on open. A count the cashier types in here is a one-time check against
+    // today's own numbers, not a record anything else in the app reads back.
+    const [actualCashCounted, setActualCashCounted] = useState('');
+
     const today = new Date();
     const todayStr = localDateStr(today);
     const dateLabel = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const cashRecon = computeCashReconciliation(transactions, todayStr);
+    const countedNum = parseFloat(actualCashCounted);
+    const hasCount = !isNaN(countedNum);
+    const variance = hasCount ? Math.round((countedNum - cashRecon.expectedNetChange) * 100) / 100 : 0;
 
     // Today's numbers
     const todayTxns = transactions.filter(t => t.date === todayStr);
@@ -192,6 +203,45 @@ export default function DailyReportModal({ visible, onClose, transactions, goals
                             </View>
                         </View>
 
+                        {/* Cash Reconciliation */}
+                        {cashRecon.anyCashActivity && (
+                            <>
+                                <Text style={s.sectionTitle}>CASH RECONCILIATION</Text>
+                                <View style={s.summaryBlock}>
+                                    <View style={s.summaryRow}>
+                                        <Text style={s.summaryKey}>Cash sales:</Text>
+                                        <Text style={[s.summaryVal, { color: Colors.income }]}>{fmt(cashRecon.cashIn)}</Text>
+                                    </View>
+                                    <View style={s.summaryRow}>
+                                        <Text style={s.summaryKey}>Cash paid out:</Text>
+                                        <Text style={[s.summaryVal, { color: Colors.expense }]}>{fmt(cashRecon.cashOut)}</Text>
+                                    </View>
+                                    <View style={s.summaryRow}>
+                                        <Text style={s.summaryKey}>Expected in drawer:</Text>
+                                        <Text style={s.summaryVal}>{cashRecon.expectedNetChange >= 0 ? '+' : ''}{fmt(cashRecon.expectedNetChange)}</Text>
+                                    </View>
+                                    <Text style={s.cashCountLabel}>Actual cash counted (optional)</Text>
+                                    <TextInput
+                                        style={s.cashCountInput}
+                                        value={actualCashCounted}
+                                        onChangeText={setActualCashCounted}
+                                        keyboardType="numeric"
+                                        placeholder={fmt(cashRecon.expectedNetChange)}
+                                        placeholderTextColor={Colors.textMuted}
+                                    />
+                                    {hasCount && (
+                                        <Text style={[s.varianceText, { color: variance === 0 ? Colors.income : Colors.expense }]}>
+                                            {variance === 0
+                                                ? 'Matches exactly.'
+                                                : variance > 0
+                                                    ? `${fmt(variance)} over -- more cash counted than expected.`
+                                                    : `${fmt(Math.abs(variance))} short -- less cash counted than expected.`}
+                                        </Text>
+                                    )}
+                                </View>
+                            </>
+                        )}
+
                         {/* Verdict */}
                         <Text style={s.sectionTitle}>HOW DID YOU DO?</Text>
                         <View style={s.verdictBlock}>
@@ -237,4 +287,7 @@ const s = StyleSheet.create({
     actionText: { fontSize: 13, color: Colors.textSecondary, flex: 1, lineHeight: 20 },
     closeBtn: { backgroundColor: Colors.primary, paddingVertical: 14, borderRadius: 10, alignItems: 'center', marginTop: 20 },
     closeBtnText: { color: Colors.textPrimary, fontWeight: 'bold', fontSize: 15 },
+    cashCountLabel: { fontSize: 11, fontWeight: '600', color: Colors.textSecondary, marginTop: 10, marginBottom: 6 },
+    cashCountInput: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface },
+    varianceText: { fontSize: 12, fontWeight: '700', marginTop: 8 },
 });

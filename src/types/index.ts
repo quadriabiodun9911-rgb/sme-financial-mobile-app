@@ -300,6 +300,14 @@ export interface Transaction {
     // to the older `description === "Sale: {item.name}"` string match for
     // those, same as before this field was introduced.
     inventoryItemId?: string;
+    // Set on a Checkout service-line transaction (src/utils/checkoutCart.ts)
+    // -- the ServiceItem id, the exact symmetric counterpart to
+    // inventoryItemId above for a retail line. A service sale otherwise
+    // carries nothing else distinguishing it from an ordinary manually-typed
+    // income transaction, so without this, salesMix.ts's retail-vs-service
+    // split would have no reliable way to recognize a service sale at all
+    // (unlike a retail sale, which inventoryItemId already flags).
+    serviceId?: string;
     // Set on an Inventory "Sell" transaction: the exact units sold, as
     // entered -- not something later code should reconstruct from amount /
     // item.sellingPrice, because a discounted sale's `amount` is lower than

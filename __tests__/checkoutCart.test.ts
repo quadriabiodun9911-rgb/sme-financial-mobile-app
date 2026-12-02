@@ -66,6 +66,7 @@ describe('buildCheckoutResult', () => {
         expect(tx.inventoryItemId).toBe('item1');
         expect(tx.unitsSold).toBe(3);
         expect(tx.costOfGoodsSold).toBeCloseTo(900, 0); // 3 units * 300 cost
+        expect(tx.serviceId).toBeUndefined();
         expect(result.inventoryUpdates).toEqual([
             expect.objectContaining({ id: 'item1', quantity: 17 }),
         ]);
@@ -81,6 +82,7 @@ describe('buildCheckoutResult', () => {
         expect(tx.amount).toBe(5000);
         expect(tx.inventoryItemId).toBeUndefined();
         expect(tx.costOfGoodsSold).toBeUndefined();
+        expect(tx.serviceId).toBe('svc1');
     });
 
     it('allocates a cart-level discount proportionally across mixed lines', () => {
