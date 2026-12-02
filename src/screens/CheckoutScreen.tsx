@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { useApp } from '../contexts/OptimizedContexts';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
@@ -11,9 +12,13 @@ import { matchInventoryBySku } from '../utils/barcodeMatch';
 import { localDateStr } from '../utils/localDate';
 import { showAlert } from '../utils/webAlert';
 import { DiscountType } from '../utils/saleDiscount';
-import { buildCheckoutResult, CartLine, CheckoutPaymentMethod, CheckoutSaleType, CheckoutValidationError, PAYMENT_METHOD_OPTIONS } from '../utils/checkoutCart';
+import { buildCheckoutResult, CartLine, CheckoutPaymentMethod, CheckoutSaleType, CheckoutValidationError, PAYMENT_METHOD_OPTIONS, genTransactionReference } from '../utils/checkoutCart';
 import { buildReceiptExportData } from '../utils/receiptBuilder';
 import { generatePDF, sharePDF } from '../utils/pdfExport';
+import { getConnectedProviders } from '../utils/paymentSecrets';
+import { invokePaymentInit } from '../utils/paymentGateway';
+import { claimIncomingPayments } from '../utils/incomingPayments';
+import { getWorkspaceOwnerId } from '../utils/storage';
 import { Transaction } from '../types';
 
 const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
@@ -28,7 +33,7 @@ const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
 const RECENT_SALES_LOOKBACK = 60;
 
 export default function CheckoutScreen() {
-    const { inventory, services, transactions, staff, updateInventoryItem, addTransaction, addStockAdjustment, navigate, settings, selectedLocationId } = useApp();
+    const { inventory, services, transactions, staff, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId } = useApp();
     // A service-only business starts on Services, a product-only one on
     // Products -- 'both' (the common case: a salon that also sells retail
     // product) starts on Products but either tab is always reachable.
@@ -47,12 +52,43 @@ export default function CheckoutScreen() {
     const [customerName, setCustomerName] = useState('');
     const [staffId, setStaffId] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    // Which gateway(s) this business has actually connected its own live
+    // account for -- see paymentSecrets.ts. Starts all-false, same as
+    // PaymentLinkScreen, rather than trusting anything cached client-side.
+    const [connectedGateways, setConnectedGateways] = useState({ paystack: false, flutterwave: false });
+    const [onlinePayment, setOnlinePayment] = useState<{ link: string; reference: string } | null>(null);
+    const [payingOnline, setPayingOnline] = useState(false);
+    const [checkingPayment, setCheckingPayment] = useState(false);
 
     const currency = settings?.currency || '';
+    const currencyCode = settings?.currencyCode || 'NGN';
     // Only active staff -- same reasoning as Locations' active/inactive
     // split: someone no longer with the business shouldn't be pickable for
     // a brand-new sale, even though past sales still show their name.
     const activeStaff = useMemo(() => staff.filter(s => s.status === 'active'), [staff]);
+
+    useEffect(() => {
+        let cancelled = false;
+        getConnectedProviders().then(result => {
+            if (!cancelled) setConnectedGateways({ paystack: result.paystack, flutterwave: result.flutterwave });
+        });
+        return () => { cancelled = true; };
+    }, []);
+
+    // Catches a payment the gateway's webhook already confirmed while this
+    // screen was closed -- see checkForOnlinePayment's own comment for why
+    // this can't rely on a redirect-back the way PaymentLinkScreen does.
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            const ownerUserId = await getWorkspaceOwnerId();
+            if (!ownerUserId || cancelled) return;
+            const existingRefs = new Set<string>(transactions.map((t: Transaction) => t.reference).filter(Boolean) as string[]);
+            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, undefined, transactions, updateTransaction);
+        })();
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const addToCart = (kind: CartLine['kind'], id: string, name: string, unitPrice: number, category: string) => {
         setCart(prev => {
@@ -187,6 +223,94 @@ export default function CheckoutScreen() {
             resetCart();
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    // Pay Online -- a real hosted checkout against this business's OWN
+    // connected Paystack/Flutterwave account (the exact same payment-init
+    // call PaymentLinkScreen's "Pay with X" buttons make), shown here as a
+    // QR code rather than a redirect: the cashier's own device/screen must
+    // stay on Checkout, so the CUSTOMER's phone is what visits the
+    // provider's page, not this tab. The sale is recorded (pending, stock
+    // already decremented) the moment the QR is generated -- same as a
+    // credit sale -- tagged with the gateway reference so checkForOnline
+    // Payment below can find and settle these exact transactions once the
+    // provider confirms, instead of creating a second, duplicate record.
+    const payOnline = async () => {
+        if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
+        const pickedStaff = activeStaff.find(s => s.id === staffId);
+
+        let result;
+        try {
+            result = buildCheckoutResult({
+                cart,
+                discountType,
+                discountValue: discountValueNum,
+                paymentMethod: 'transfer',
+                saleType: 'credit',
+                customerName: customerName.trim() || undefined,
+                locationId: selectedLocationId || undefined,
+                date: localDateStr(),
+                inventory,
+                staffId: pickedStaff?.id,
+                staffNameLabel: pickedStaff?.name,
+            });
+        } catch (e) {
+            showAlert('Cannot start payment', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
+            return;
+        }
+
+        setPayingOnline(true);
+        try {
+            const reference = genTransactionReference('sale');
+            const provider = connectedGateways.paystack ? 'paystack' : 'flutterwave';
+            const data = await invokePaymentInit({
+                provider,
+                ownerUserId: await getWorkspaceOwnerId(),
+                amount: result.total,
+                currency: currencyCode,
+                email: undefined,
+                name: customerName.trim() || undefined,
+                reference,
+                description: `Checkout sale${customerName.trim() ? ` — ${customerName.trim()}` : ''}`,
+            });
+            const link = data.authorization_url || data.data?.authorization_url || data.checkoutUrl;
+            if (!link) throw new Error('Could not generate a payment link. Please try again.');
+            const finalReference = data.reference || reference;
+
+            result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
+            result.transactions.forEach(tx => addTransaction({ ...tx, reference: finalReference }));
+
+            setOnlinePayment({ link, reference: finalReference });
+            resetCart();
+        } catch (e: any) {
+            showAlert('Cannot start payment', e?.message || 'Could not reach the payment server. Please try again.');
+        } finally {
+            setPayingOnline(false);
+        }
+    };
+
+    // There's no redirect-back to hook into here the way PaymentCompleteScreen
+    // has -- the CUSTOMER's phone is what visits and returns from the
+    // provider's page, not this device -- so confirming payment means asking
+    // the same payment-webhook staging table PaymentLinkScreen polls on
+    // mount, on demand instead.
+    const checkForOnlinePayment = async () => {
+        if (!onlinePayment) return;
+        setCheckingPayment(true);
+        try {
+            const ownerUserId = await getWorkspaceOwnerId();
+            if (!ownerUserId) return;
+            const existingRefs = new Set<string>(transactions.map((t: Transaction) => t.reference).filter(Boolean) as string[]);
+            const claimed = await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, undefined, transactions, updateTransaction);
+            if (claimed > 0) {
+                showAlert('Payment confirmed', 'The sale has been marked paid.');
+                setOnlinePayment(null);
+            } else {
+                showAlert('Not yet received', 'No confirmed payment found for this sale yet. Ask the customer to complete payment, then tap this again.');
+            }
+        } finally {
+            setCheckingPayment(false);
         }
     };
 
@@ -433,7 +557,40 @@ export default function CheckoutScreen() {
                         >
                             <Text style={s.submitBtnText}>{submitting ? 'Recording…' : 'Complete Sale'}</Text>
                         </TouchableOpacity>
+
+                        {(connectedGateways.paystack || connectedGateways.flutterwave) && (
+                            <TouchableOpacity
+                                style={[s.payOnlineBtn, payingOnline && { opacity: 0.6 }]}
+                                onPress={payOnline}
+                                disabled={payingOnline}
+                            >
+                                <Icon name={payingOnline ? 'clock' : 'credit-card'} size={15} color={Colors.primary} />
+                                <Text style={s.payOnlineBtnText}>{payingOnline ? 'Generating link…' : 'Pay Online (Card / Transfer)'}</Text>
+                            </TouchableOpacity>
+                        )}
                     </>
+                )}
+
+                {onlinePayment && (
+                    <View style={s.cartCard}>
+                        <Text style={s.sectionLabel}>SCAN TO PAY</Text>
+                        <Text style={s.emptyText}>
+                            The sale is recorded, pending payment. Have the customer scan this with their own phone to pay by card, bank transfer, USSD, or mobile money.
+                        </Text>
+                        <View style={s.qrWrap}>
+                            <QRCode value={onlinePayment.link} size={176} backgroundColor="#ffffff" color="#000000" />
+                        </View>
+                        <TouchableOpacity
+                            style={[s.submitBtn, checkingPayment && { opacity: 0.6 }]}
+                            onPress={checkForOnlinePayment}
+                            disabled={checkingPayment}
+                        >
+                            <Text style={s.submitBtnText}>{checkingPayment ? 'Checking…' : 'Check for Payment'}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={s.cancelOnlineBtn} onPress={() => setOnlinePayment(null)}>
+                            <Text style={s.cancelOnlineBtnText}>Dismiss (the sale stays recorded as pending)</Text>
+                        </TouchableOpacity>
+                    </View>
                 )}
                 </>
                 )}
@@ -504,4 +661,9 @@ const s = StyleSheet.create({
     formLabel: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary, marginBottom: 4 },
     refundToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 8 },
     refundToggleText: { fontSize: 12, color: Colors.textPrimary, flex: 1 },
+    payOnlineBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.primary, marginTop: 10 },
+    payOnlineBtnText: { fontSize: 14, fontWeight: '700', color: Colors.primary },
+    qrWrap: { alignSelf: 'center', backgroundColor: '#ffffff', padding: 14, borderRadius: Radius.md, marginVertical: 14, ...Shadow.sm },
+    cancelOnlineBtn: { alignItems: 'center', paddingVertical: 10, marginTop: 4 },
+    cancelOnlineBtnText: { fontSize: 12, color: Colors.textMuted },
 });

@@ -6,28 +6,13 @@ import {
 import QRCode from 'react-native-qrcode-svg';
 import { useApp } from '../contexts/AppContext';
 import { Colors } from '../theme/colors';
-import { supabase } from '../utils/supabase';
 import Icon from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { getConnectedProviders } from '../utils/paymentSecrets';
 import { getWorkspaceOwnerId } from '../utils/storage';
 import { claimIncomingPayments } from '../utils/incomingPayments';
 import { savePendingPayment, PendingPayment } from '../utils/pendingPayment';
-
-// Same shape as aiAdvisor.ts's askAdvisor -- the edge function always
-// replies with a JSON { error } body on failure, so surface that instead
-// of a generic "Edge Function returned a non-2xx status code".
-async function invokePaymentInit(body: Record<string, unknown>): Promise<any> {
-    const { data, error } = await supabase.functions.invoke('payment-init', { body });
-    if (error) {
-        const errResponse = (error as { context?: Response }).context;
-        const errBody = errResponse && typeof errResponse.json === 'function'
-            ? await errResponse.json().catch(() => null)
-            : null;
-        throw new Error(errBody?.error || error.message || 'Could not start payment.');
-    }
-    return data;
-}
+import { invokePaymentInit } from '../utils/paymentGateway';
 
 export default function PaymentLinkScreen() {
     const { settings, user, navigate, goBack, navParams, addTransaction, markInvoiceStatus, transactions } = useApp() as any;
