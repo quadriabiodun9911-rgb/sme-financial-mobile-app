@@ -311,7 +311,7 @@ interface FinanceContextValue {
     kind: 'return' | 'damaged',
     quantity: number,
     date: string,
-    options?: { refundIssued?: boolean; note?: string },
+    options?: { refundIssued?: boolean; note?: string; saleTransactionId?: string },
   ) => void;
 
   // True once this provider's own async load (AsyncStorage + Supabase) has
@@ -933,6 +933,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           costPricePerUnit, value: quantity * costPricePerUnit,
           refundIssued: kind === 'return' ? refundIssued : undefined,
           refundTransactionId, date, note: options?.note,
+          saleTransactionId: kind === 'return' ? options?.saleTransactionId : undefined,
           createdAt: new Date().toISOString(),
         };
         setStockAdjustments((prev) => [...prev, adjustment]);

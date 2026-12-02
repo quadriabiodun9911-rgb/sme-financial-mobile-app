@@ -11,17 +11,10 @@ import { matchInventoryBySku } from '../utils/barcodeMatch';
 import { localDateStr } from '../utils/localDate';
 import { showAlert } from '../utils/webAlert';
 import { DiscountType } from '../utils/saleDiscount';
-import { buildCheckoutResult, CartLine, CheckoutPaymentMethod, CheckoutSaleType, CheckoutValidationError } from '../utils/checkoutCart';
+import { buildCheckoutResult, CartLine, CheckoutPaymentMethod, CheckoutSaleType, CheckoutValidationError, PAYMENT_METHOD_OPTIONS } from '../utils/checkoutCart';
 import { buildReceiptExportData } from '../utils/receiptBuilder';
 import { generatePDF, sharePDF } from '../utils/pdfExport';
-
-const PAYMENT_METHODS: { value: CheckoutPaymentMethod; label: string }[] = [
-    { value: 'cash', label: 'Cash' },
-    { value: 'bank', label: 'Bank' },
-    { value: 'pos', label: 'POS' },
-    { value: 'transfer', label: 'Transfer' },
-    { value: 'other', label: 'Other' },
-];
+import { Transaction } from '../types';
 
 const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
     { value: 'full', label: 'Full payment' },
@@ -29,12 +22,21 @@ const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
     { value: 'deposit', label: 'Deposit' },
 ];
 
+// Returns are retail-only -- there's no concept of "returning" a service
+// that's already been performed, and StockAdjustment (what this ultimately
+// files) is keyed on an inventory item, not a service.
+const RECENT_SALES_LOOKBACK = 60;
+
 export default function CheckoutScreen() {
-    const { inventory, services, updateInventoryItem, addTransaction, navigate, settings, selectedLocationId } = useApp();
+    const { inventory, services, transactions, updateInventoryItem, addTransaction, addStockAdjustment, navigate, settings, selectedLocationId } = useApp();
     // A service-only business starts on Services, a product-only one on
     // Products -- 'both' (the common case: a salon that also sells retail
     // product) starts on Products but either tab is always reachable.
-    const [tab, setTab] = useState<'products' | 'services'>(settings?.businessType === 'service' ? 'services' : 'products');
+    const [tab, setTab] = useState<'products' | 'services' | 'returns'>(settings?.businessType === 'service' ? 'services' : 'products');
+    const [returningTxId, setReturningTxId] = useState<string | null>(null);
+    const [returnQty, setReturnQty] = useState('1');
+    const [returnRefund, setReturnRefund] = useState(true);
+    const [returnNote, setReturnNote] = useState('');
     const [cart, setCart] = useState<CartLine[]>([]);
     const [discountType, setDiscountType] = useState<DiscountType>('fixed');
     const [discountValue, setDiscountValue] = useState('');
@@ -73,6 +75,36 @@ export default function CheckoutScreen() {
 
     const subtotal = useMemo(() => cart.reduce((s, l) => s + l.quantity * l.unitPrice, 0), [cart]);
     const discountValueNum = parseFloat(discountValue) || 0;
+
+    // Only a sale that actually moved stock (has inventoryItemId) can be
+    // returned against -- a plain manually-typed income transaction has
+    // nothing in Inventory to put back.
+    const recentSales = useMemo(
+        () => transactions
+            .filter((t: Transaction) => t.type === 'income' && !!t.inventoryItemId)
+            .sort((a: Transaction, b: Transaction) => b.date.localeCompare(a.date))
+            .slice(0, RECENT_SALES_LOOKBACK),
+        [transactions],
+    );
+
+    const openReturn = (tx: Transaction) => {
+        setReturningTxId(tx.id);
+        setReturnQty(String(tx.unitsSold ?? 1));
+        setReturnRefund(true);
+        setReturnNote('');
+    };
+
+    const confirmReturn = (tx: Transaction) => {
+        const qty = parseFloat(returnQty);
+        if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter how many units are being returned.'); return; }
+        addStockAdjustment(tx.inventoryItemId!, 'return', qty, localDateStr(), {
+            refundIssued: returnRefund,
+            note: returnNote.trim() || undefined,
+            saleTransactionId: tx.id,
+        });
+        setReturningTxId(null);
+        showAlert('Return recorded', `${qty} unit${qty === 1 ? '' : 's'} added back to stock.${returnRefund ? ' Refund logged as an expense.' : ''}`);
+    };
 
     const resetCart = () => {
         setCart([]);
@@ -131,7 +163,7 @@ export default function CheckoutScreen() {
                 subtotal: result.subtotal,
                 discountAmount: result.discountAmount,
                 total: result.total,
-                paymentMethod: PAYMENT_METHODS.find(p => p.value === paymentMethod)?.label || paymentMethod,
+                paymentMethod: PAYMENT_METHOD_OPTIONS.find(p => p.value === paymentMethod)?.label || paymentMethod,
                 amountPaid: saleType === 'deposit' ? depositNum : undefined,
                 amountOutstanding: saleType === 'credit' ? result.total : saleType === 'deposit' ? result.total - depositNum : undefined,
                 customerName: customerName.trim() || undefined,
@@ -166,12 +198,69 @@ export default function CheckoutScreen() {
                     <TouchableOpacity style={[s.tabBtn, tab === 'services' && s.tabBtnActive]} onPress={() => setTab('services')}>
                         <Text style={[s.tabBtnText, tab === 'services' && s.tabBtnTextActive]}>Services</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={s.scanBtn} onPress={() => setScannerOpen(true)}>
-                        <Icon name="camera" size={14} color={Colors.primary} />
-                        <Text style={s.scanBtnText}>Scan</Text>
+                    <TouchableOpacity style={[s.tabBtn, tab === 'returns' && s.tabBtnActive]} onPress={() => setTab('returns')}>
+                        <Text style={[s.tabBtnText, tab === 'returns' && s.tabBtnTextActive]}>Returns</Text>
                     </TouchableOpacity>
+                    {tab !== 'returns' && (
+                        <TouchableOpacity style={s.scanBtn} onPress={() => setScannerOpen(true)}>
+                            <Icon name="camera" size={14} color={Colors.primary} />
+                            <Text style={s.scanBtnText}>Scan</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
 
+                {tab === 'returns' ? (
+                    <>
+                        <Text style={s.sectionLabel}>RECENT SALES</Text>
+                        {recentSales.length === 0 ? (
+                            <View style={s.emptyCard}><Text style={s.emptyText}>No product sales recorded yet.</Text></View>
+                        ) : recentSales.map((tx: Transaction) => (
+                            <View key={tx.id} style={s.cartCard}>
+                                <TouchableOpacity
+                                    style={s.returnRow}
+                                    onPress={() => returningTxId === tx.id ? setReturningTxId(null) : openReturn(tx)}
+                                >
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={s.cartLineName}>{tx.description}</Text>
+                                        <Text style={s.cartLineUnit}>
+                                            {tx.date}{tx.vendorCustomer ? ` · ${tx.vendorCustomer}` : ''}
+                                            {tx.unitsSold ? ` · ${tx.unitsSold} sold` : ''}
+                                        </Text>
+                                    </View>
+                                    <Text style={s.cartLineTotal}>{currency}{tx.amount.toLocaleString()}</Text>
+                                    <Icon name={returningTxId === tx.id ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.textMuted} />
+                                </TouchableOpacity>
+
+                                {returningTxId === tx.id && (
+                                    <View style={s.returnForm}>
+                                        <Text style={s.formLabel}>Units returned</Text>
+                                        <TextInput
+                                            style={s.input}
+                                            value={returnQty}
+                                            onChangeText={setReturnQty}
+                                            keyboardType="numeric"
+                                        />
+                                        <TouchableOpacity style={s.refundToggle} onPress={() => setReturnRefund(!returnRefund)}>
+                                            <Icon name={returnRefund ? 'check-square' : 'square'} size={16} color={Colors.primary} />
+                                            <Text style={s.refundToggleText}>Issue a refund (logged as an expense)</Text>
+                                        </TouchableOpacity>
+                                        <TextInput
+                                            style={s.input}
+                                            placeholder="Note (optional)"
+                                            placeholderTextColor={Colors.textMuted}
+                                            value={returnNote}
+                                            onChangeText={setReturnNote}
+                                        />
+                                        <TouchableOpacity style={s.submitBtn} onPress={() => confirmReturn(tx)}>
+                                            <Text style={s.submitBtnText}>Record Return</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                )}
+                            </View>
+                        ))}
+                    </>
+                ) : (
+                <>
                 <View style={s.grid}>
                     {tab === 'products' ? (
                         inventory.length === 0 ? (
@@ -266,7 +355,7 @@ export default function CheckoutScreen() {
                     <>
                         <Text style={s.sectionLabel}>PAYMENT</Text>
                         <View style={s.chipRow}>
-                            {PAYMENT_METHODS.map(pm => (
+                            {PAYMENT_METHOD_OPTIONS.map(pm => (
                                 <TouchableOpacity
                                     key={pm.value}
                                     style={[s.chip, paymentMethod === pm.value && s.chipActive]}
@@ -316,6 +405,8 @@ export default function CheckoutScreen() {
                             <Text style={s.submitBtnText}>{submitting ? 'Recording…' : 'Complete Sale'}</Text>
                         </TouchableOpacity>
                     </>
+                )}
+                </>
                 )}
             </ScrollView>
             <FooterNav />
@@ -379,4 +470,9 @@ const s = StyleSheet.create({
     input: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.surface, marginBottom: 10 },
     submitBtn: { backgroundColor: Colors.income, borderRadius: Radius.md, paddingVertical: 14, alignItems: 'center', marginTop: 8 },
     submitBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+    returnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    returnForm: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border, gap: 4 },
+    formLabel: { fontSize: 12, fontWeight: '600', color: Colors.textSecondary, marginBottom: 4 },
+    refundToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 8 },
+    refundToggleText: { fontSize: 12, color: Colors.textPrimary, flex: 1 },
 });

@@ -1153,6 +1153,13 @@ export interface StockAdjustment {
     value: number; // quantity * costPricePerUnit
     refundIssued?: boolean; // 'return' only
     refundTransactionId?: string; // set when refundIssued posted a real Transaction
+    // The original Checkout sale this return was filed against -- set only
+    // when the cashier picked the return from Checkout's own "Returns" tab
+    // (which looks up a recent sale by its Transaction), undefined for a
+    // return/damaged-stock entry filed the older way, straight off the item
+    // in Inventory with no particular sale in mind. Purely informational
+    // (traceability on this record); nothing recomputes from it.
+    saleTransactionId?: string;
     date: string;
     note?: string;
     createdAt: string;

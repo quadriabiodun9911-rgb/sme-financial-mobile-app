@@ -17,6 +17,16 @@ export interface CartLine {
 export type CheckoutPaymentMethod = 'cash' | 'bank' | 'pos' | 'transfer' | 'other';
 export type CheckoutSaleType = 'full' | 'credit' | 'deposit';
 
+// Shared with collectPayment.ts (and any other screen that records how a
+// payment was received) so the label set stays in exactly one place.
+export const PAYMENT_METHOD_OPTIONS: { value: CheckoutPaymentMethod; label: string }[] = [
+    { value: 'cash', label: 'Cash' },
+    { value: 'bank', label: 'Bank' },
+    { value: 'pos', label: 'POS' },
+    { value: 'transfer', label: 'Transfer' },
+    { value: 'other', label: 'Other' },
+];
+
 export interface CheckoutInput {
     cart: CartLine[];
     discountType: DiscountType;
@@ -50,8 +60,11 @@ export interface CheckoutResult {
 
 export class CheckoutValidationError extends Error {}
 
-function genReference(): string {
-    return `sale-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+// Also used by collectPayment.ts, when settling a credit/deposit balance
+// later splits off a second transaction -- same "group these together"
+// purpose, just generated at a different moment than a checkout sale.
+export function genTransactionReference(prefix: string): string {
+    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 // Splits `target` across `shares` (each line's proportion of the whole)
@@ -120,7 +133,7 @@ export function buildCheckoutResult(input: CheckoutInput): CheckoutResult {
     // keeps per-line COGS/unitsSold/margin reporting intact even on a
     // deposit sale, exactly as it already is for a full or credit sale.
     const remainderFactor = saleType === 'deposit' && total > 0 ? (total - depositAmount) / total : 1;
-    const reference = saleType === 'deposit' ? genReference() : undefined;
+    const reference = saleType === 'deposit' ? genTransactionReference('sale') : undefined;
 
     const status: Transaction['status'] = saleType === 'full' ? 'paid' : 'pending';
 
