@@ -186,6 +186,10 @@ export default function ReconciliationScreen() {
     // (a saved bank profile, auto-detection, or the manual-mapping modal) so
     // the dedupe/state-update/success-alert logic exists in exactly one place.
     const finishImport = (mapping: ColumnMapping, sourceCsvText: string) => {
+        if (!canWrite) {
+            showAlert('Read-only access', 'Importing or reconciling bank transactions is not available for this role.');
+            return;
+        }
         const result = parseCSVWithMapping(sourceCsvText, mapping);
         const parsed: BankTx[] = result.transactions.map((t, i) => ({
             id: `bank-${Date.now()}-${i}`,
@@ -236,6 +240,10 @@ export default function ReconciliationScreen() {
     };
 
     const parseCSV = async () => {
+        if (!canWrite) {
+            showAlert('Read-only access', 'Importing or reconciling bank transactions is not available for this role.');
+            return;
+        }
         if (!csvText.trim()) { showAlert('Paste your CSV first'); return; }
         try {
             const rows = csvText.trim().split('\n').filter(l => l.trim());
@@ -313,7 +321,7 @@ export default function ReconciliationScreen() {
         // names the bank, since an unnamed profile would be useless to pick
         // out later from the saved-profiles list.
         if (manualBankName.trim()) {
-            saveBankProfile(manualBankName.trim(), mapping, pendingHeaders);
+            saveBankProfile(manualBankName.trim(), mapping, pendingHeaders).catch(() => {});
         }
 
         setManualMapModal(false);
@@ -321,6 +329,10 @@ export default function ReconciliationScreen() {
     };
 
     const addManualBankTx = () => {
+        if (!canWrite) {
+            showAlert('Read-only access', 'Adding bank transactions is not available for this role.');
+            return;
+        }
         if (!manualForm.description.trim()) { showAlert('Description required'); return; }
         const amt = parseFloat(manualForm.amount);
         if (!amt || amt <= 0) { showAlert('Valid amount required'); return; }

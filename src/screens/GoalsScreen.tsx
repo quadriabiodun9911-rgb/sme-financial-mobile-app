@@ -27,6 +27,9 @@ import { buildInventoryGoalSignal } from '../utils/inventoryIntelligence';
 import { computeGoalBudgetAlignment, computeGoalForecastAlignment, computeRevenueMarginForecastAlignment } from '../utils/goalAlignment';
 import { computeGoalForecastGap } from '../utils/goalForecastGap';
 import { localDateStr } from '../utils/localDate';
+import { generateId } from '../utils/uuid';
+import { canDeleteRecords } from '../utils/rolePermissions';
+import { auditEvents } from '../utils/auditLog';
 
 // Maps each goal type to the closest matching solution category — a
 // revenue/margin goal is fundamentally a pricing/growth problem, a cost or
@@ -91,7 +94,14 @@ const APPROACH_ICON: Record<'revenue-focused' | 'expense-focused' | 'hybrid', Ic
 };
 
 export default function GoalsScreen() {
-    const { goals, addGoal, deleteGoal, updateGoal, finance, transactions, invoices, settings, navParams, navigate, setCurrentScreen, loans, inventory, budgets, assets } = useApp();
+    const { goals, addGoal, deleteGoal, updateGoal, finance, transactions, invoices, settings, navParams, navigate, setCurrentScreen, loans, inventory, budgets, assets, userRole, isDemoMode } = useApp();
+    const canDelete = canDeleteRecords(userRole);
+    // Reentrancy guard for Create/Save-changes -- a fast double-tap before
+    // the modal closes would otherwise call addGoal/updateGoal twice with
+    // the same form snapshot, same pattern as savingBillRef in
+    // BillsScreen.tsx. Reset only on the corresponding modal-open action,
+    // never inside the handler itself.
+    const savingGoalRef = useRef(false);
     const { currency } = settings;
 
     // Modal renders via a portal on web, outside App.tsx's width constraint --
@@ -318,6 +328,7 @@ export default function GoalsScreen() {
     // numbers prefilled, not a blank template the user has to re-derive by
     // hand.
     const openAddModal = (type: GoalType, overrides?: { title?: string; description?: string; targetValue?: number; deadline?: string }) => {
+        savingGoalRef.current = false;
         setSelectedType(type);
         const meta = GOAL_TYPES.find(g => g.type === type)!;
         const defaults = goalDefaults(type, finance, settings, transactions, loans);
@@ -363,30 +374,41 @@ export default function GoalsScreen() {
     };
 
     const handleCreate = () => {
+        if (savingGoalRef.current) return;
         if (!selectedType) return;
         if (!form.title.trim()) { showAlert('Almost there', 'Give your goal a name first'); return; }
         if (!form.deadline.match(/^\d{4}-\d{2}-\d{2}$/)) { showAlert('Please pick a date', 'Tap the date field and choose your deadline'); return; }
         const tv = parseFloat(form.targetValue);
         if (isNaN(tv)) { showAlert('Please enter an amount', 'Type in the target amount, e.g. 50000'); return; }
 
+        savingGoalRef.current = true;
         const pct = parseFloat(form.percentTarget);
-        addGoal(buildNewGoal({
+        const title = form.title.trim();
+        const newGoal = buildNewGoal({
             type: selectedType,
-            title: form.title.trim(),
+            title,
             description: form.description.trim(),
             targetValue: tv,
             deadline: form.deadline,
             percentTarget: isNaN(pct) ? undefined : pct,
-        }, finance, settings, transactions, loans));
+        }, finance, settings, transactions, loans);
+        newGoal.id = generateId();
+        addGoal(newGoal);
+        if (!isDemoMode) auditEvents.goalCreate(newGoal.id, title);
         setAddModalOpen(false);
         setSelectedType(null);
     };
 
     const handleDelete = useCallback((id: string, title: string) => {
-        confirmAction('Delete Goal', `Remove "${title}"?`, 'Delete', () => deleteGoal(id));
-    }, [deleteGoal]);
+        if (!canDelete) return;
+        confirmAction('Delete Goal', `Remove "${title}"?`, 'Delete', () => {
+            deleteGoal(id);
+            if (!isDemoMode) auditEvents.goalDelete(id, title);
+        });
+    }, [deleteGoal, canDelete, isDemoMode]);
 
     const openEditModal = useCallback((goal: FinancialGoal) => {
+        savingGoalRef.current = false;
         setEditGoal(goal);
         setSelectedType(goal.type);
         setForm({ title: goal.title, description: goal.description, targetValue: String(goal.targetValue), deadline: goal.deadline, percentTarget: String(goal.percentTarget ?? '') });
@@ -417,13 +439,16 @@ export default function GoalsScreen() {
     const handleSeeFullPicture = useCallback(() => setCurrentScreen('scoreboard'), [setCurrentScreen]);
 
     const handleEditSave = () => {
+        if (savingGoalRef.current) return;
         if (!editGoal) return;
         if (!form.title.trim()) { showAlert('Almost there', 'Give your goal a name first'); return; }
         if (!form.deadline.match(/^\d{4}-\d{2}-\d{2}$/)) { showAlert('Please pick a date', 'Tap the date field and choose your deadline'); return; }
         const tv = parseFloat(form.targetValue);
         if (isNaN(tv)) { showAlert('Please enter an amount', 'Type in the target amount, e.g. 50000'); return; }
+        savingGoalRef.current = true;
         const pct = parseFloat(form.percentTarget);
         updateGoal(editGoal.id, { title: form.title.trim(), description: form.description.trim(), targetValue: tv, deadline: form.deadline, percentTarget: isNaN(pct) ? undefined : pct });
+        if (!isDemoMode) auditEvents.goalUpdate(editGoal.id);
         setEditGoal(null);
     };
 

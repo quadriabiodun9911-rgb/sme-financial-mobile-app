@@ -23,14 +23,17 @@ import {
     Platform,
     useWindowDimensions,
 } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { useApp } from '../contexts/AppContext';
 import { Colors } from '../theme/colors';
 import Icon from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
+import PinConfirmModal from '../components/PinConfirmModal';
 import { showAlert, confirmAction } from '../utils/webAlert';
 import { accountDisplayName } from '../utils/storage';
+import { auditEvents } from '../utils/auditLog';
 import {
     generateTOTPSecret,
     getTwoFactorStatus,
@@ -58,7 +61,7 @@ const SETUP_STEPS: SetupStep[] = [
 ];
 
 export default function TwoFactorSetupScreen() {
-    const { user, language } = useApp();
+    const { user, language, isDemoMode } = useApp();
 
     // Modal renders via a portal on web, outside App.tsx's width constraint --
     // see FooterNav.tsx for the reference fix. Applied here to the full-page
@@ -77,6 +80,11 @@ export default function TwoFactorSetupScreen() {
     const [backupCodes, setBackupCodes] = useState<string[]>([]);
     const [showBackupCodes, setShowBackupCodes] = useState(false);
     const [backupCodesCount, setBackupCodesCount] = useState(0);
+    // Step-up PIN re-check before disabling 2FA -- same pattern as the other
+    // high-risk actions in SettingsScreen.tsx (remove team member, reset
+    // business data, delete account). Disabling 2FA on an unlocked, left-
+    // open device shouldn't be a single tap-to-confirm away.
+    const [showDisablePin, setShowDisablePin] = useState(false);
 
     useEffect(() => {
         loadTwoFactorStatus();
@@ -136,6 +144,7 @@ export default function TwoFactorSetupScreen() {
 
             setStatus('enabled');
             setSetupStep(4);
+            if (!isDemoMode) auditEvents.twoFactorEnabled();
         } catch (e) {
             setCodeError(`Failed to enable 2FA: ${e}`);
         } finally {
@@ -143,17 +152,25 @@ export default function TwoFactorSetupScreen() {
         }
     };
 
+    const doDisable2FA = async () => {
+        try {
+            await disableTwoFactor();
+            setStatus('disabled');
+            if (!isDemoMode) auditEvents.twoFactorDisabled();
+            showAlert('2FA Disabled', 'Two-factor authentication has been disabled.');
+        } catch (e) {
+            showAlert('Error', `Failed to disable 2FA: ${e}`);
+        }
+    };
+
     const handleDisable2FA = () => {
-        const doDisable = async () => {
-            try {
-                await disableTwoFactor();
-                setStatus('disabled');
-                showAlert('2FA Disabled', 'Two-factor authentication has been disabled.');
-            } catch (e) {
-                showAlert('Error', `Failed to disable 2FA: ${e}`);
-            }
-        };
-        confirmAction('Disable 2FA?', 'Are you sure you want to disable two-factor authentication?', 'Disable', doDisable);
+        confirmAction('Disable 2FA?', 'Are you sure you want to disable two-factor authentication?', 'Disable', () => {
+            // Demo mode has no real account/PIN behind it -- nothing to
+            // step-up-verify, same reasoning as SettingsScreen's own
+            // isDemoMode-gated PIN step-ups.
+            if (isDemoMode) { doDisable2FA(); return; }
+            setShowDisablePin(true);
+        });
     };
 
     const downloadBackupCodes = () => {

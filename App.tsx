@@ -88,7 +88,18 @@ function NavigatorContent() {
     // (most visible right after login, when each provider reloads for the
     // newly-signed-in identity).
     const isLoading = !useAppReady();
-    const userRole = (user?.role === 'Accountant' ? 'accountant' : user?.role === 'Staff' ? 'staff' : 'owner') as UserRole;
+    // user.role is always one of the seven canonical lowercase UserRole
+    // values by the time it's set (see resolveWorkspaceRole in storage.ts)
+    // -- this allowlist is defense in depth, not the primary check: an
+    // unrecognized value fails CLOSED to the most restrictive role
+    // ('staff'), never to 'owner'. This used to compare against
+    // capitalized display strings ('Accountant'/'Staff') that never
+    // matched the real lowercase values, silently defaulting every
+    // non-owner role -- including 'admin', 'manager', 'external_accountant'
+    // and 'viewer' -- to 'owner', which made the isScreenAllowedForRole
+    // check below a no-op for every signed-in user.
+    const KNOWN_ROLES: UserRole[] = ['owner', 'admin', 'accountant', 'manager', 'staff', 'external_accountant', 'viewer'];
+    const userRole = (KNOWN_ROLES.includes(user?.role as UserRole) ? (user!.role as UserRole) : 'staff') as UserRole;
     const { width: windowWidth } = useWindowDimensions();
 
     // Once per cold start, not tied to any account/demo state -- this fires

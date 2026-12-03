@@ -281,12 +281,12 @@ export default function TransactionsScreen() {
             if (raw) {
                 try { setDismissedPersonalIds(JSON.parse(raw)); } catch { /* corrupt value, start fresh */ }
             }
-        });
+        }).catch(() => {});
         AsyncStorage.getItem(DISMISSED_NON_REVENUE_KEY).then(raw => {
             if (raw) {
                 try { setDismissedNonRevenueIds(JSON.parse(raw)); } catch { /* corrupt value, start fresh */ }
             }
-        });
+        }).catch(() => {});
     }, []);
 
     const dismissPersonalFlag = (transactionId: string) => {
@@ -470,11 +470,18 @@ export default function TransactionsScreen() {
         }
         return { incomeMap, expenseMap, totalIncome, totalExpense };
     }, [filtered]);
+    // Reentrancy guard for handleSave, same pattern as BillsScreen's
+    // savingBillRef -- reset only when the form is (re)opened for a fresh
+    // entry, never inside handleSave itself, so a second tap fired before
+    // React re-renders the modal closed can't slip through.
+    const savingTxRef = useRef(false);
+
     const openNew = () => {
         setEditingId(null);
         setForm({ ...EMPTY_FORM, taxRate: defaultTaxRate, date: todayStr() });
         setAiSuggestion(null);
         setAiError(null);
+        savingTxRef.current = false;
         setModalOpen(true);
     };
 
@@ -483,6 +490,7 @@ export default function TransactionsScreen() {
         setForm(formFromTx(tx));
         setAiSuggestion(null);
         setAiError(null);
+        savingTxRef.current = false;
         setModalOpen(true);
     };
 
@@ -495,11 +503,13 @@ export default function TransactionsScreen() {
     }, [navParams]);
 
     const handleSave = () => {
+        if (savingTxRef.current) return;
         const amt = parseFloat(form.amount);
         if (!form.description.trim() || isNaN(amt) || amt <= 0) {
             showAlert('Almost done', 'Add a description and a valid amount to save this transaction.');
             return;
         }
+        savingTxRef.current = true;
 
         // An owner capital movement is never a sale or a business cost, so
         // tax/VAT handling below doesn't apply to it at all -- determined

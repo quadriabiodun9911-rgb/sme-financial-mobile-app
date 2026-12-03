@@ -18,6 +18,7 @@ import { getEconomicReference } from '../utils/economicContext';
 import { DRIVER_LABEL } from '../utils/externalRiskInsights';
 import { RiskScore, RISK_BAND_STYLE, getMonthlyExpenseAverage, DSCR_THRESHOLDS } from '../utils/finance';
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
+import { canWriteBusinessData } from '../utils/rolePermissions';
 import { generateActionPlan } from '../utils/actionRecommendationEngine';
 import { scenarioAdjustments, summarizeScenario, SCENARIO_SWING, ScenarioName } from '../utils/scenarioForecast';
 import { computeExternalScenarioStress, ImpactLevel, ProbabilityLevel } from '../utils/externalFactorsPanel';
@@ -57,7 +58,13 @@ function AdjustmentInput({ label, value, onChange, suffix }: { label: string; va
 }
 
 export default function FutureFinancialStatementsScreen() {
-    const { transactions, loans, finance, settings, staff, goBack, inventory, invoices, navigate, navParams, assets, forecastHistory } = useApp();
+    const { transactions, loans, finance, settings, staff, goBack, inventory, invoices, navigate, navParams, assets, forecastHistory, userRole } = useApp();
+    // Managing future events is a real write (updateSettings({ futureEvents })
+    // inside the modal) -- external_accountant/viewer are on this screen's
+    // allowlist for the read-only forecast itself, but without this gate
+    // they could mutate forecast events through "Manage Events" despite
+    // being documented app-wide as unable to write anything.
+    const canWrite = canWriteBusinessData(userRole);
     const { currency } = settings;
 
     const [activeStatement, setActiveStatement] = useState<Statement>('pnl');
@@ -879,9 +886,11 @@ export default function FutureFinancialStatementsScreen() {
                                         already know about aren't in your transaction history yet. Add one so this
                                         forecast can place it in the right month.
                                     </Text>
-                                    <TouchableOpacity onPress={() => setShowEventsManager(true)}>
-                                        <Text style={s.aiCardLink}>Add a Known Future Event →</Text>
-                                    </TouchableOpacity>
+                                    {canWrite && (
+                                        <TouchableOpacity onPress={() => setShowEventsManager(true)}>
+                                            <Text style={s.aiCardLink}>Add a Known Future Event →</Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </>
                             ) : forecastSummary.includedFutureEvents.length === 0 ? (
                                 <Text style={s.baselineNote}>
@@ -905,9 +914,11 @@ export default function FutureFinancialStatementsScreen() {
                                             </Text>
                                         </View>
                                     ))}
-                                    <TouchableOpacity onPress={() => setShowEventsManager(true)}>
-                                        <Text style={s.aiCardLink}>Manage Future Events →</Text>
-                                    </TouchableOpacity>
+                                    {canWrite && (
+                                        <TouchableOpacity onPress={() => setShowEventsManager(true)}>
+                                            <Text style={s.aiCardLink}>Manage Future Events →</Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </>
                             )}
                         </View>
@@ -1308,7 +1319,7 @@ export default function FutureFinancialStatementsScreen() {
                 )}
             </ScrollView>
             <FooterNav />
-            <FutureEventsManagerModal visible={showEventsManager} onClose={() => setShowEventsManager(false)} />
+            <FutureEventsManagerModal visible={showEventsManager} onClose={() => setShowEventsManager(false)} canWrite={canWrite} />
         </SafeAreaView>
     );
 }

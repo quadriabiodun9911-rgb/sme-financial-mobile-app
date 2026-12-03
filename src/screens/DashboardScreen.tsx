@@ -156,7 +156,7 @@ const PRIORITY_KIND_META: Record<PriorityKind, { icon: IconName; screen: Screen;
 };
 
 export default function DashboardScreen() {
-    const { finance, settings, goals, transactions, invoices, assets, loans, staff, payrollRuns, navigate, setCurrentScreen, navParams, clearNavParamsFlag, language: rawLanguage, isLoading, addTransaction, updateTransaction, isDemoMode, demoBusinessId, cashPockets, addGoal, deleteGoal, updateGoal, budgets, inventory, user, financing, canViewFinancials, readinessHistory, healthScoreHistory, markInvoiceStatus, userRole, bills, locations, selectedLocationId } = useApp();
+    const { finance, settings, goals, transactions, invoices, assets, loans, staff, payrollRuns, navigate, setCurrentScreen, navParams, clearNavParamsFlag, language: rawLanguage, isLoading, addTransaction, updateTransaction, isDemoMode, demoBusinessId, cashPockets, addGoal, updateGoal, budgets, inventory, user, financing, canViewFinancials, readinessHistory, healthScoreHistory, markInvoiceStatus, userRole, bills, locations, selectedLocationId } = useApp();
     // Always the latest `transactions`, read inside the claim effect below --
     // that effect's own closure is fixed at mount (empty/near-empty deps),
     // so reading `transactions` directly there would use whatever snapshot
@@ -975,6 +975,7 @@ export default function DashboardScreen() {
     };
 
     const handleSetNextGoal = () => {
+        if (!canWrite) return;
         if (!goalToCelebrate || !nextGoalType || !nextGoalPreview) return;
         const deadline = localDateStr(new Date(Date.now() + 90 * 86400000));
         addGoal(buildNewGoal({
@@ -2262,7 +2263,7 @@ export default function DashboardScreen() {
                         : 'Nice work! Keep it up — explore new goals whenever you\'re ready.'}
                     </Text>
                     <View style={styles.celebrationActions}>
-                      {nextGoalType && nextGoalPreview && (
+                      {canWrite && nextGoalType && nextGoalPreview && (
                         <TouchableOpacity style={styles.celebrationPrimaryBtn} onPress={handleSetNextGoal} activeOpacity={0.85}>
                           <Text style={styles.celebrationPrimaryBtnText}>Set This Goal</Text>
                         </TouchableOpacity>

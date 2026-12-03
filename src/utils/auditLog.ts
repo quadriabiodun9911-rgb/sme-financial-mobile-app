@@ -26,9 +26,14 @@ export type AuditAction =
     | 'INVENTORY_UPDATE'
     | 'INVENTORY_DELETE'
     | 'BILL_DELETE'
+    | 'LOAN_DELETE'
     | 'DATA_EXPORT'
     | 'DATA_IMPORT'
     | 'DATA_CLEAR'
+    | 'BUSINESS_DATA_RESET'
+    | 'ACCOUNT_DELETE'
+    | 'TWO_FACTOR_ENABLED'
+    | 'TWO_FACTOR_DISABLED'
     | 'FAILED_LOGIN'
     | 'ACCOUNT_LOCKED'
     | 'LENDER_SHARE_GRANTED'
@@ -153,9 +158,14 @@ const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
     INVENTORY_UPDATE: 'Updated an inventory item',
     INVENTORY_DELETE: 'Deleted an inventory item',
     BILL_DELETE: 'Deleted a bill',
+    LOAN_DELETE: 'Deleted a loan',
     DATA_EXPORT: 'Exported data',
     DATA_IMPORT: 'Imported a bank statement',
     DATA_CLEAR: 'Cleared data',
+    BUSINESS_DATA_RESET: 'Reset all business data',
+    ACCOUNT_DELETE: 'Deleted the account',
+    TWO_FACTOR_ENABLED: 'Enabled two-factor authentication',
+    TWO_FACTOR_DISABLED: 'Disabled two-factor authentication',
     FAILED_LOGIN: 'Failed login attempt',
     ACCOUNT_LOCKED: 'Account locked after failed attempts',
     LENDER_SHARE_GRANTED: 'Shared loan status with a lender',
@@ -185,6 +195,9 @@ export function describeAuditLog(entry: AuditLogRecord): string {
     if (entry.action === 'PIPELINE_LISTING_MATCHED' && d.loanId) return `${base} (loan ${d.loanId})`;
     if (entry.action === 'INVENTORY_DELETE' && d.name) return `${base} (${d.name})`;
     if (entry.action === 'BILL_DELETE' && d.vendorName) return `${base} (${d.vendorName})`;
+    if (entry.action === 'ASSET_DELETE' && d.name) return `${base} (${d.name})`;
+    if ((entry.action === 'GOAL_CREATE' || entry.action === 'GOAL_DELETE') && d.title) return `${base} (${d.title})`;
+    if (entry.action === 'LOAN_DELETE' && d.lenderName) return `${base} (${d.lenderName})`;
     return base;
 }
 
@@ -214,9 +227,25 @@ export const auditEvents = {
     // owner's own account.
     inventoryDelete: (id: string, name: string) => logAudit({ action: 'INVENTORY_DELETE', details: { id, name }, severity: 'medium' }),
     billDelete: (id: string, vendorName: string) => logAudit({ action: 'BILL_DELETE', details: { id, vendorName }, severity: 'medium' }),
+    // GOAL_CREATE/UPDATE/DELETE and ASSET_DELETE already had type entries
+    // and human-readable labels above but no convenience function and no
+    // call site anywhere -- same half-wired-feature gap as INVENTORY_DELETE/
+    // BILL_DELETE had before those were closed.
+    assetDelete: (id: string, name: string) => logAudit({ action: 'ASSET_DELETE', details: { id, name }, severity: 'medium' }),
+    goalCreate: (id: string, title: string) => logAudit({ action: 'GOAL_CREATE', details: { id, title }, severity: 'low' }),
+    goalUpdate: (id: string) => logAudit({ action: 'GOAL_UPDATE', details: { id }, severity: 'low' }),
+    goalDelete: (id: string, title: string) => logAudit({ action: 'GOAL_DELETE', details: { id, title }, severity: 'medium' }),
+    loanDelete: (id: string, lenderName: string) => logAudit({ action: 'LOAN_DELETE', details: { id, lenderName }, severity: 'medium' }),
     dataExport: () => logAudit({ action: 'DATA_EXPORT', severity: 'medium' }),
     dataImport: () => logAudit({ action: 'DATA_IMPORT', severity: 'high' }),
     dataClear: () => logAudit({ action: 'DATA_CLEAR', severity: 'high' }),
+    // The two most destructive actions in the app -- wiping every business
+    // record, and deleting the account/cloud data outright -- had no audit
+    // trail at all, not even an action type, unlike every lesser delete.
+    businessDataReset: () => logAudit({ action: 'BUSINESS_DATA_RESET', severity: 'high' }),
+    accountDelete: () => logAudit({ action: 'ACCOUNT_DELETE', severity: 'high' }),
+    twoFactorEnabled: () => logAudit({ action: 'TWO_FACTOR_ENABLED', severity: 'high' }),
+    twoFactorDisabled: () => logAudit({ action: 'TWO_FACTOR_DISABLED', severity: 'high' }),
     lenderShareGranted: (loanId: string, lenderOrgId: string) => logAudit({ action: 'LENDER_SHARE_GRANTED', details: { loanId, lenderOrgId }, severity: 'high' }),
     lenderShareRevoked: (loanId: string) => logAudit({ action: 'LENDER_SHARE_REVOKED', details: { loanId }, severity: 'medium' }),
     pipelineListingPublished: (financingType: string) => logAudit({ action: 'PIPELINE_LISTING_PUBLISHED', details: { financingType }, severity: 'high' }),

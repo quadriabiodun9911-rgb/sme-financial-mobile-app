@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
 import { useApp } from '../contexts/OptimizedContexts';
 import { Colors } from '../theme/colors';
@@ -16,6 +16,12 @@ function AddEditForm({ initial, onSave, onCancel }: {
 }) {
     const [name, setName] = useState(initial?.name ?? '');
     const [address, setAddress] = useState(initial?.address ?? '');
+    // A fresh instance (and a fresh ref) mounts each time the form is
+    // opened, so this needs no separate reset on open the way a guard
+    // living in the parent screen would -- a fast double-tap on Save
+    // before onSave unmounts this form would otherwise call onSave twice,
+    // creating two duplicate locations from one tap.
+    const savingRef = useRef(false);
     return (
         <View style={s.form}>
             <Text style={s.formLabel}>Name</Text>
@@ -41,7 +47,11 @@ function AddEditForm({ initial, onSave, onCancel }: {
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[s.saveBtn, !name.trim() && { opacity: 0.5 }]}
-                    onPress={() => name.trim() && onSave(name.trim(), address.trim())}
+                    onPress={() => {
+                        if (savingRef.current || !name.trim()) return;
+                        savingRef.current = true;
+                        onSave(name.trim(), address.trim());
+                    }}
                     disabled={!name.trim()}
                 >
                     <Text style={s.saveBtnText}>Save</Text>

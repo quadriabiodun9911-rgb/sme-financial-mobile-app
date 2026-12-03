@@ -228,6 +228,7 @@ export default function InventoryScreen() {
     // for one sale. Only one of these modals is ever open at a time, so one
     // shared ref is enough instead of a separate one per handler.
     const stockMutationRef = useRef(false);
+    const savingItemRef = useRef(false);
     const [form, setForm] = useState<FormState>(EMPTY_FORM);
     const [sellModal, setSellModal] = useState<{ item: InventoryItem } | null>(null);
     const [sellQty, setSellQty] = useState('');
@@ -428,6 +429,7 @@ export default function InventoryScreen() {
 
     // ── Modal helpers ─────────────────────────────────────────────────────────
     const openAdd = () => {
+        savingItemRef.current = false;
         setEditingId(null);
         // Defaults to whatever Location the Header is currently switched to
         // -- stock just added is almost always sitting at the location
@@ -437,6 +439,7 @@ export default function InventoryScreen() {
     };
 
     const openEdit = (item: InventoryItem) => {
+        savingItemRef.current = false;
         setEditingId(item.id);
         setForm({
             name: item.name,
@@ -483,6 +486,7 @@ export default function InventoryScreen() {
     };
 
     const submitForm = () => {
+        if (savingItemRef.current) return;
         const qty = parseFloat(form.quantity);
         const cost = parseFloat(form.costPrice);
         const sell = parseFloat(form.sellingPrice);
@@ -497,6 +501,7 @@ export default function InventoryScreen() {
         if (isNaN(qty) || qty < 0) { showAlert('Validation', 'Enter a valid quantity.'); return; }
         if (isNaN(cost) || cost < 0) { showAlert('Validation', 'Enter a valid cost price.'); return; }
         if (isNaN(sell) || sell < 0) { showAlert('Validation', 'Enter a valid selling price.'); return; }
+        savingItemRef.current = true;
 
         const payload = {
             name: form.name.trim(),

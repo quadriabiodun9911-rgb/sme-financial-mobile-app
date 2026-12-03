@@ -28,6 +28,8 @@ import { computeLendingCapacityEstimate } from '../utils/lendingCapacity';
 import { assessCapitalNeed } from '../utils/capitalNeedAssessment';
 import { computeDataQuality } from '../utils/dataQuality';
 import { computeInventoryValue } from '../utils/stockVelocity';
+import { canDeleteRecords } from '../utils/rolePermissions';
+import { auditEvents } from '../utils/auditLog';
 
 const CATEGORIES: AssetCategory[] = ['equipment', 'vehicle', 'furniture', 'property', 'intangible', 'other'];
 
@@ -43,8 +45,15 @@ function categoryLabel(cat: AssetCategory, lang: Parameters<typeof t>[0]): strin
 type FilterTab = 'active' | 'disposed' | 'all';
 
 export default function AssetsScreen() {
-    const { assets, addAsset, updateAsset, deleteAsset, disposeAsset, settings, language, setCurrentScreen, navigate, finance, addLoan, addTransaction, transactions, loans, inventory, user } = useApp();
+    const { assets, addAsset, updateAsset, deleteAsset, disposeAsset, settings, language, setCurrentScreen, navigate, finance, addLoan, addTransaction, transactions, loans, inventory, user, userRole, isDemoMode } = useApp();
     const { currency } = settings;
+    // Deleting/disposing an asset is a record-destroying action, same tier
+    // as deleting a transaction/inventory item/bill (canDeleteRecords's own
+    // doc comment) -- not currently reachable by staff/external_accountant/
+    // viewer since 'assets' isn't in any of their screen allowlists, but
+    // gated here too for defense in depth and parity with those screens.
+    const canDelete = canDeleteRecords(userRole);
+    const savingAssetRef = useRef(false);
 
     // Modal renders via a portal on web, outside App.tsx's width constraint --
     // see FooterNav.tsx for the reference fix. Applied here to the bottom
@@ -93,6 +102,7 @@ export default function AssetsScreen() {
     const [disposalValue, setDispVal] = useState('0');
 
     const resetForm = () => {
+        savingAssetRef.current = false;
         setName(''); setCategory('equipment'); setDesc('');
         setPDate(localDateStr());
         setPCost(''); setAdditionalCosts(''); setLife('5'); setResidual('0');

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, TextInput, StyleSheet, Linking } from 'react-native';
 import { useApp } from '../contexts/OptimizedContexts';
 import { Colors } from '../theme/colors';
@@ -12,6 +12,7 @@ import { showAlert } from '../utils/webAlert';
 import { Transaction } from '../types';
 import { CheckoutPaymentMethod, PAYMENT_METHOD_OPTIONS } from '../utils/checkoutCart';
 import { splitTransactionPayment, CollectPaymentError } from '../utils/collectPayment';
+import { canWriteBusinessData } from '../utils/rolePermissions';
 
 function SummaryCard({ label, value, color }: { label: string; value: string; color: string }) {
     return (
@@ -71,7 +72,7 @@ function CollectPaymentForm({ item, currency, onConfirm, onCancel }: {
     );
 }
 
-function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onStartCollect, onCancelCollect, onConfirmCollect }: {
+function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onStartCollect, onCancelCollect, onConfirmCollect, canCollect }: {
     entry: CustomerLedgerEntry;
     currency: string;
     expanded: boolean;
@@ -80,6 +81,7 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
     onStartCollect: (item: CustomerLedgerItem) => void;
     onCancelCollect: () => void;
     onConfirmCollect: (item: CustomerLedgerItem, amount: number, paymentMethod: CheckoutPaymentMethod) => void;
+    canCollect: boolean;
 }) {
     const hasOverdue = entry.overdueTotal > 0;
     return (
@@ -130,14 +132,14 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
                                     <View style={{ alignItems: 'flex-end' }}>
                                         <Text style={s.itemAmount}>{currency}{item.amount.toLocaleString()}</Text>
                                         {item.isOverdue && <Text style={s.itemOverdueTag}>{item.daysOverdue}d overdue</Text>}
-                                        {item.source === 'sale' && collectingId !== item.id && (
+                                        {canCollect && item.source === 'sale' && collectingId !== item.id && (
                                             <TouchableOpacity style={s.collectBtn} onPress={() => onStartCollect(item)}>
                                                 <Text style={s.collectBtnText}>Collect Payment</Text>
                                             </TouchableOpacity>
                                         )}
                                     </View>
                                 </View>
-                                {item.source === 'sale' && collectingId === item.id && (
+                                {canCollect && item.source === 'sale' && collectingId === item.id && (
                                     <CollectPaymentForm
                                         item={item}
                                         currency={currency}
@@ -154,33 +156,49 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
 }
 
 export default function CustomerLedgerScreen() {
-    const { transactions, invoices, settings, navigate, canViewFinancials, updateTransaction, addTransaction } = useApp();
+    const { transactions, invoices, settings, navigate, canViewFinancials, userRole, updateTransaction, addTransaction } = useApp();
     const { currency } = settings;
     const [expandedKey, setExpandedKey] = useState<string | null>(null);
     const [collectingId, setCollectingId] = useState<string | null>(null);
+    // "Collect Payment" is a real write (splits/closes a transaction) --
+    // viewer/external_accountant are documented app-wide as read-only, but
+    // this screen is on both of their allowlists, so without this gate they
+    // could record a payment despite never being able to touch anything
+    // else.
+    const canCollect = canWriteBusinessData(userRole);
+    // A ref, not state -- read/written synchronously so it actually blocks
+    // a second tap fired before React re-renders the form, same reasoning
+    // as CheckoutScreen's completingRef.
+    const collectingRef = useRef(false);
 
     const handleConfirmCollect = (item: CustomerLedgerItem, amount: number, paymentMethod: CheckoutPaymentMethod) => {
-        const tx = transactions.find((t: Transaction) => t.id === item.id);
-        if (!tx) { showAlert('Not found', 'This sale no longer exists.'); setCollectingId(null); return; }
-        let result;
+        if (collectingRef.current) return;
+        collectingRef.current = true;
         try {
-            result = splitTransactionPayment(tx, amount, paymentMethod, localDateStr());
-        } catch (e) {
-            showAlert('Cannot record payment', e instanceof CollectPaymentError ? e.message : 'Something went wrong.');
-            return;
+            const tx = transactions.find((t: Transaction) => t.id === item.id);
+            if (!tx) { showAlert('Not found', 'This sale no longer exists.'); setCollectingId(null); return; }
+            let result;
+            try {
+                result = splitTransactionPayment(tx, amount, paymentMethod, localDateStr());
+            } catch (e) {
+                showAlert('Cannot record payment', e instanceof CollectPaymentError ? e.message : 'Something went wrong.');
+                return;
+            }
+            updateTransaction(tx.id, result.updatedOriginal);
+            if (result.newPaidTransaction) addTransaction(result.newPaidTransaction);
+            setCollectingId(null);
+            // splitTransactionPayment clamps to what was actually still owed
+            // (Math.min(amount, tx.amount)), so a cashier typing more than the
+            // balance (nothing here stops them) must not be told THAT typed
+            // figure was "collected" -- it overstates the recorded payment with
+            // no trace of the difference anywhere.
+            const actuallyCollected = result.newPaidTransaction ? result.newPaidTransaction.amount : tx.amount;
+            showAlert('Payment recorded', result.newPaidTransaction
+                ? `${currency}${actuallyCollected.toLocaleString()} collected — ${currency}${result.updatedOriginal.amount.toLocaleString()} still owed.`
+                : `${currency}${actuallyCollected.toLocaleString()} collected in full.`);
+        } finally {
+            collectingRef.current = false;
         }
-        updateTransaction(tx.id, result.updatedOriginal);
-        if (result.newPaidTransaction) addTransaction(result.newPaidTransaction);
-        setCollectingId(null);
-        // splitTransactionPayment clamps to what was actually still owed
-        // (Math.min(amount, tx.amount)), so a cashier typing more than the
-        // balance (nothing here stops them) must not be told THAT typed
-        // figure was "collected" -- it overstates the recorded payment with
-        // no trace of the difference anywhere.
-        const actuallyCollected = result.newPaidTransaction ? result.newPaidTransaction.amount : tx.amount;
-        showAlert('Payment recorded', result.newPaidTransaction
-            ? `${currency}${actuallyCollected.toLocaleString()} collected — ${currency}${result.updatedOriginal.amount.toLocaleString()} still owed.`
-            : `${currency}${actuallyCollected.toLocaleString()} collected in full.`);
     };
 
     // "overdue" depends on today's date, not just on transactions/invoices --
@@ -236,6 +254,7 @@ export default function CustomerLedgerScreen() {
                         onStartCollect={(item) => setCollectingId(item.id)}
                         onCancelCollect={() => setCollectingId(null)}
                         onConfirmCollect={handleConfirmCollect}
+                        canCollect={canCollect}
                     />
                 ))}
             </ScrollView>
