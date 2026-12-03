@@ -139,7 +139,7 @@ export default function PaymentCompleteScreen() {
     // what PaymentLinkScreen persisted before redirecting here (see
     // pendingPayment.ts), since this is a fresh page load with none of
     // that screen's own component state left to fall back on.
-    const recordManually = () => {
+    const recordManually = async () => {
         if (recordingManuallyRef.current) return;
         if (!pending) return;
         recordingManuallyRef.current = true;
@@ -153,7 +153,7 @@ export default function PaymentCompleteScreen() {
             paidAt: new Date().toISOString(),
         });
         if (pending.invoiceId && markInvoiceStatus) markInvoiceStatus(pending.invoiceId, 'paid');
-        clearPendingPayment();
+        await clearPendingPayment();
         setPhase('recorded');
     };
 

@@ -227,7 +227,7 @@ export async function flushSyncQueue(userId?: string): Promise<void> {
     for (const [entityType, items] of syncQueue) {
         try {
             await saveEntity(entityType, items, userId);
-            console.log(`✓ Synced ${entityType} from queue`);
+            if (__DEV__) console.log(`✓ Synced ${entityType} from queue`);
         } catch (e) {
             console.error(`Failed to sync ${entityType} from queue:`, e);
             // Keep in queue for next retry

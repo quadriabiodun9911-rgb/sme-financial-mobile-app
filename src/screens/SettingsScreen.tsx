@@ -266,6 +266,7 @@ export default function SettingsScreen() {
     const [claimModal, setClaimModal] = useState(false);
     const [claimCode, setClaimCode] = useState('');
     const [claimLoading, setClaimLoading] = useState(false);
+    const [inviting, setInviting] = useState(false);
 
     useEffect(() => {
         if (userRole === 'owner') refreshTeam().catch(() => {});
@@ -446,6 +447,7 @@ export default function SettingsScreen() {
 
     const handleInvite = async () => {
         if (!inviteEmail.trim()) { showAlert('Required', 'Please enter the member\'s email.'); return; }
+        setInviting(true);
         try {
             const code = await inviteMember(inviteEmail.trim(), inviteRole);
             setPendingInviteEmail(inviteEmail.trim());
@@ -453,6 +455,8 @@ export default function SettingsScreen() {
             setPendingCode(code);
         } catch (e: any) {
             showAlert('Invite failed', e?.message ?? 'Could not create invite.');
+        } finally {
+            setInviting(false);
         }
     };
 
@@ -1381,8 +1385,12 @@ export default function SettingsScreen() {
                                     <TouchableOpacity style={styles.cancelBtn} onPress={() => setInviteModal(false)}>
                                         <Text style={styles.cancelBtnText}>Cancel</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity style={[styles.saveBtn, { flex: 1, marginBottom: 0 }]} onPress={handleInvite}>
-                                        <Text style={styles.saveBtnText}>Create Invite</Text>
+                                    <TouchableOpacity
+                                        style={[styles.saveBtn, { flex: 1, marginBottom: 0 }, inviting && { opacity: 0.6 }]}
+                                        onPress={handleInvite}
+                                        disabled={inviting}
+                                    >
+                                        <Text style={styles.saveBtnText}>{inviting ? 'Creating…' : 'Create Invite'}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </>
@@ -1487,7 +1495,7 @@ export default function SettingsScreen() {
                                         message: 'Enter your PIN to permanently delete all transactions, invoices, goals, assets, loans, and inventory.',
                                         confirmLabel: 'Delete All Records',
                                         destructive: true,
-                                        action: () => resetBusinessData(),
+                                        action: () => { auditEvents.businessDataReset(); resetBusinessData(); },
                                     });
                                 }}
                             >
@@ -1531,7 +1539,7 @@ export default function SettingsScreen() {
                                         message: 'Enter your PIN to permanently delete your account and all business data from the cloud.',
                                         confirmLabel: 'Delete My Account',
                                         destructive: true,
-                                        action: () => deleteAccount(),
+                                        action: () => { auditEvents.accountDelete(); deleteAccount(); },
                                     });
                                 }}
                             >

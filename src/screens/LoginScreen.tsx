@@ -465,6 +465,7 @@ export default function LoginScreen() {
     };
 
     const handleSetup = async () => {
+        if (submitting) return;
         if (useUsername) {
             if (!/^[a-zA-Z0-9_]{3,20}$/.test(username.trim())) {
                 showAlert(t(setupLang, 'error'), 'Username must be 3-20 characters: letters, numbers, and underscores only.'); return;
@@ -653,6 +654,7 @@ export default function LoginScreen() {
     };
 
     const handleEmailLogin = async () => {
+        if (submitting) return;
         if (isLockedOut && timeRemaining !== null && timeRemaining > 0) {
             showAlert(
                 'Account Locked',

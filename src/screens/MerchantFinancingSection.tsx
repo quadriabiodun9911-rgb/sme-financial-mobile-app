@@ -19,6 +19,7 @@ import { localDateStr } from '../utils/localDate';
 const PURPOSE_OPTIONS: { id: LoanPurpose; label: string; icon: IconName }[] = [
     { id: 'inventory', label: 'Inventory Purchase', icon: 'package' },
     { id: 'equipment', label: 'Equipment', icon: 'tool' },
+    { id: 'both', label: 'Inventory & Equipment', icon: 'package' },
     { id: 'supplier_payment', label: 'Supplier Payment', icon: 'truck' },
     { id: 'invoice_financing', label: 'Invoice Financing', icon: 'file-text' },
     { id: 'expansion', label: 'Expansion', icon: 'trending-up' },

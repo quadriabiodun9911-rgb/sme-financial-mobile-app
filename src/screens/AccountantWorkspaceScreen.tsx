@@ -179,8 +179,12 @@ export default function AccountantWorkspaceScreen() {
     };
 
     const handleCancelInvite = async (id: string) => {
-        await cancelSentBusinessInvite(id);
-        setSentInvites(prev => prev.filter(i => i.id !== id));
+        try {
+            await cancelSentBusinessInvite(id);
+            setSentInvites(prev => prev.filter(i => i.id !== id));
+        } catch (e: any) {
+            showAlert('Could not cancel invite', e?.message ?? 'Please check your connection and try again.');
+        }
     };
 
     const closeInviteModal = () => {
