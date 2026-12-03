@@ -1,12 +1,9 @@
 /**
- * UPDATED LoansScreen with Merchant Financing Tab
+ * LoansScreen with Merchant Financing Tab
  *
- * This is the new version of LoansScreen that includes both:
+ * Combines:
  * 1. Loan Register (existing loans the SME has)
  * 2. Merchant Financing (new financing available through Quad360)
- *
- * Integration note: Replace src/screens/LoansScreen.tsx with this file,
- * or import MerchantFinancingSection as a separate component.
  */
 
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
@@ -48,6 +45,8 @@ import { computeLoanOffer } from '../utils/loanOfferComparison';
 import { describeDataConfidenceTrend } from '../utils/dataConfidenceHistory';
 import { computeUpcomingLoanPaymentRisk } from '../utils/upcomingLoanPaymentRisk';
 import { showAlert, confirmAction } from '../utils/webAlert';
+import { canDeleteRecords } from '../utils/rolePermissions';
+import { auditEvents } from '../utils/auditLog';
 import Icon from '../components/ui/Icon';
 import RadialGauge from '../components/RadialGauge';
 import PressScale from '../components/ui/PressScale';
@@ -107,7 +106,8 @@ const LEASE_VERDICT_COLOR: Record<LeaseRefinanceCheck['verdict'], string> = {
 // ── MAIN COMPONENT ────────────────────────────────────────────────────────
 
 export default function LoansScreen() {
-    const { loans, addLoan, updateLoan, deleteLoan, addLoanPayment, settings, navigate, finance, navParams, transactions, updateTransaction, readinessHistory, user, language, isDemoMode, inventory, assets, dataConfidenceHistory, invoices } = useApp();
+    const { loans, addLoan, updateLoan, deleteLoan, addLoanPayment, settings, navigate, finance, navParams, transactions, updateTransaction, readinessHistory, user, language, isDemoMode, inventory, assets, dataConfidenceHistory, invoices, userRole } = useApp();
+    const canDelete = canDeleteRecords(userRole);
     // Same trend/reconciliation wiring DataConfidenceBadge already gets on
     // FinancialAssessmentScreen -- LoansAndDebt's Loan Affordability Check
     // had been showing without either. See DataConfidenceBadge.tsx's own
@@ -296,8 +296,13 @@ export default function LoansScreen() {
     };
 
     const confirmDelete = useCallback((id: string) => {
-        confirmAction('Delete Loan', 'Remove this loan and all its payment history?', 'Delete', () => deleteLoan(id));
-    }, [deleteLoan]);
+        if (!canDelete) return;
+        const loan = loans.find(l => l.id === id);
+        confirmAction('Delete Loan', 'Remove this loan and all its payment history?', 'Delete', () => {
+            deleteLoan(id);
+            if (!isDemoMode) auditEvents.loanDelete(id, loan?.lenderName ?? '');
+        });
+    }, [deleteLoan, loans, canDelete, isDemoMode]);
 
     const handleToggleLoan = useCallback((id: string) => {
         setExpandedId(prev => (prev === id ? null : id));
@@ -815,7 +820,7 @@ export default function LoansScreen() {
                                 updateLoan={updateLoan}
                                 onToggle={handleToggleLoan}
                                 onEdit={openEdit}
-                                onDelete={confirmDelete}
+                                onDelete={canDelete ? confirmDelete : undefined}
                                 onAddPayment={handleOpenPayment}
                                 onLinkLender={openLinkLender}
                                 language={language}
@@ -1212,7 +1217,7 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
     transactions: Transaction[]; allLoans: Loan[]; invoices: Invoice[]; inventory: InventoryItem[]; cashBalance: number;
     readinessHistory: ReadinessSnapshot[]; dscr: DSCRResult;
     user: ReturnType<typeof useApp>['user']; updateLoan: ReturnType<typeof useApp>['updateLoan'];
-    onToggle: (id: string) => void; onEdit: (loan: Loan) => void; onDelete: (id: string) => void; onAddPayment: (id: string) => void;
+    onToggle: (id: string) => void; onEdit: (loan: Loan) => void; onDelete?: (id: string) => void; onAddPayment: (id: string) => void;
     onLinkLender: (loanId: string) => void;
     language: import('../utils/i18n').Language;
     isDemoMode: boolean;
@@ -1566,9 +1571,11 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
                         <TouchableOpacity style={s.actionBtn} onPress={() => onEdit(loan)}>
                             <Text style={s.actionBtnText}>{t(language, 'edit')}</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity style={[s.actionBtn, { borderColor: Colors.expense }]} onPress={() => onDelete(loan.id)}>
-                            <Text style={[s.actionBtnText, { color: Colors.expense }]}>{t(language, 'delete')}</Text>
-                        </TouchableOpacity>
+                        {onDelete && (
+                            <TouchableOpacity style={[s.actionBtn, { borderColor: Colors.expense }]} onPress={() => onDelete(loan.id)}>
+                                <Text style={[s.actionBtnText, { color: Colors.expense }]}>{t(language, 'delete')}</Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
                 </View>
             )}

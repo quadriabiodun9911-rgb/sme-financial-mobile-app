@@ -8,20 +8,23 @@ import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import { confirmAction, showAlert } from '../utils/webAlert';
 import { auditDataIntegrity, ENTITY_LABELS, IntegrityIssue, IntegrityEntityType } from '../utils/dataIntegrity';
-import { canWriteBusinessData } from '../utils/rolePermissions';
+import { canDeleteRecords } from '../utils/rolePermissions';
+import { auditEvents } from '../utils/auditLog';
 
 export default function DataIntegrityScreen() {
     const {
         transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries,
         deleteTransaction, deleteInvoice, deleteBill, deleteAsset, deleteInventoryItem, deleteGoal, deleteLoan, deleteBudget,
         deleteLedgerAccount, deleteJournalEntry,
-        userRole,
+        userRole, isDemoMode,
     } = useApp();
     // 'viewer'/'external_accountant' can open Data Integrity
     // (rolePermissions.ts) but are documented as never writing anywhere --
     // removing a broken record is still a real, permanent delete and had no
-    // role check at all before this.
-    const canWrite = canWriteBusinessData(userRole);
+    // role check at all before this. Uses the same narrower canDeleteRecords
+    // tier (excludes 'staff') that Transactions/Inventory/Bills/Invoices use
+    // for their own delete actions, rather than the broader canWriteBusinessData.
+    const canWrite = canDeleteRecords(userRole);
 
     const [version, setVersion] = useState(0); // bump to force re-audit after a delete
 
@@ -54,12 +57,27 @@ export default function DataIntegrityScreen() {
         return map;
     }, [issues]);
 
+    // Only the four entity types that already have an auditEvents.xDelete
+    // convenience function (same ones Transactions/Invoices/Bills/Inventory
+    // call from their own delete actions) get logged here -- goals/loans/
+    // budgets/accounts/journal-entries deleted from this screen stay
+    // unaudited for now, same as they are everywhere else in the app.
+    const logDelete = (issue: IntegrityIssue) => {
+        if (isDemoMode) return;
+        switch (issue.entityType) {
+            case 'transactions': auditEvents.transactionDelete(issue.id); break;
+            case 'invoices': auditEvents.invoiceDelete(issue.id); break;
+            case 'bills': auditEvents.billDelete(issue.id, issue.label); break;
+            case 'inventory': auditEvents.inventoryDelete(issue.id, issue.label); break;
+        }
+    };
+
     const deleteOne = (issue: IntegrityIssue) => {
         confirmAction(
             'Remove This Record?',
             `"${issue.label}" can't be read after a PIN reset broke its encryption key. This can't be repaired — you'll need to re-enter it if you still have the original numbers.`,
             'Remove',
-            () => { deleters[issue.entityType](issue.id); setVersion(v => v + 1); },
+            () => { deleters[issue.entityType](issue.id); logDelete(issue); setVersion(v => v + 1); },
         );
     };
 
@@ -69,7 +87,7 @@ export default function DataIntegrityScreen() {
             'None of these can be repaired — their encryption key was lost in a past PIN reset. This removes them from your account; re-enter any you still have records of.',
             `Remove All ${issues.length}`,
             () => {
-                for (const issue of issues) deleters[issue.entityType](issue.id);
+                for (const issue of issues) { deleters[issue.entityType](issue.id); logDelete(issue); }
                 setVersion(v => v + 1);
                 showAlert('Cleaned Up', 'The unreadable records have been removed.');
             },

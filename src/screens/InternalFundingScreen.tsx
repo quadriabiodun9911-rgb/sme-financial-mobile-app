@@ -33,7 +33,7 @@ import { computeOutcomeMetricsRollup } from '../utils/outcomeMetricsRollup';
 import { computeInsuranceCoverageAssessment } from '../utils/insuranceCoverage';
 import { InsurancePolicy, InsurancePolicyType } from '../types';
 import { generateId } from '../utils/uuid';
-import { showAlert } from '../utils/webAlert';
+import { showAlert, confirmAction } from '../utils/webAlert';
 
 const POLICY_TYPE_LABEL: Record<InsurancePolicyType, string> = {
     property: 'Property',
@@ -131,7 +131,10 @@ export default function InternalFundingScreen() {
     };
 
     const handleRemovePolicy = (id: string) => {
-        updateSettings({ insurancePolicies: policies.filter(p => p.id !== id) });
+        const policy = policies.find(p => p.id === id);
+        confirmAction('Remove Policy', `Remove the ${policy?.insurer ?? 'insurance'} policy? This cannot be undone.`, 'Remove', () => {
+            updateSettings({ insurancePolicies: policies.filter(p => p.id !== id) });
+        });
     };
 
     const pocketsTotal = useMemo(() => (cashPockets ?? []).reduce((sum, p) => sum + p.amount, 0), [cashPockets]);

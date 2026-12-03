@@ -21,8 +21,20 @@ import { getPayrollReminderStatus } from '../utils/payrollReminders';
 import { computePayrollActivitySummary, describePayrollActivity, computeUnlinkedPayrollTransactions } from '../utils/payrollActivity';
 import { localDateStr } from '../utils/localDate';
 import { monthlySalaryCost } from '../utils/structuralSnapshot';
+import { canDeleteRecords } from '../utils/rolePermissions';
 
 type Tab = 'staff' | 'run' | 'history';
+
+// Accepts only a real "YYYY-MM" period -- commitPayrollRun
+// (OptimizedContexts.tsx) splits this on '-' and feeds both halves
+// straight into `new Date(py, pm, 0)` with no validation of its own, so
+// anything that doesn't parse as two numbers (an empty field, stray text,
+// a half-deleted value) silently produces an Invalid Date, which
+// localDateStr then renders as the literal string "NaN-NaN-NaN" -- a
+// payroll expense transaction permanently dated "NaN-NaN-NaN" poisons
+// every downstream date-based calculation that reads it (cash runway,
+// cashflow charts, reconciliation).
+const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 // A deduction rate above 100% (a typo -- 150 meant as 15.0, say) makes
 // netSalary negative; that negative figure becomes the amount of a stored
@@ -40,7 +52,14 @@ const EMPTY_STAFF: Omit<StaffMember, 'id' | 'createdAt'> = {
 };
 
 export default function PayrollScreen() {
-    const { staff, addStaff, updateStaff, deleteStaff, payrollRuns, runPayroll, deletePayrollRun, settings, updateSettings, setCurrentScreen, finance, transactions, locations } = useApp();
+    const { staff, addStaff, updateStaff, deleteStaff, payrollRuns, runPayroll, deletePayrollRun, settings, updateSettings, setCurrentScreen, finance, transactions, locations, userRole } = useApp();
+    // Deleting a staff member or a payroll run is a record-destroying
+    // action, same tier as deleting a transaction/inventory item/bill --
+    // not currently reachable by staff/external_accountant/viewer since
+    // 'payroll' isn't in any of their screen allowlists, but gated here too
+    // for defense in depth and parity with those screens.
+    const canDelete = canDeleteRecords(userRole);
+    const applyingPayrollRef = useRef(false);
 
     // Modal renders via a portal on web, outside App.tsx's width constraint --
     // see FooterNav.tsx for the reference fix. presentationStyle="pageSheet"
@@ -79,16 +98,23 @@ export default function PayrollScreen() {
     // this existing transaction instead of creating a duplicate expense.
     const unlinkedPayroll = useMemo(() => computeUnlinkedPayrollTransactions(transactions, payrollRuns), [transactions, payrollRuns]);
     const applyPayrollTransaction = (transactionId: string, period: string) => {
+        if (applyingPayrollRef.current) return;
         if (activeStaff.length === 0) { showAlert('No active staff', 'Add staff before linking this payment to a payroll run.'); return; }
+        if (!PERIOD_RE.test(period)) { showAlert('Invalid period', 'Enter the payroll period as YYYY-MM.'); return; }
         if (payrollRuns.some(r => r.period === period)) { showAlert('Already run', `Payroll for ${period} already exists.`); return; }
-        const clampedRate = clampDeductionRate(parseFloat(deductRate) || 0);
-        const rate = clampedRate / 100;
-        const items: PayrollItem[] = activeStaff.map(m => {
-            const gross = monthlySalaryCost(m);
-            const deductions = gross * rate;
-            return { staffId: m.id, staffName: m.name, grossSalary: gross, deductions, netSalary: gross - deductions };
-        });
-        runPayroll(period, items, clampedRate, transactionId);
+        applyingPayrollRef.current = true;
+        try {
+            const clampedRate = clampDeductionRate(parseFloat(deductRate) || 0);
+            const rate = clampedRate / 100;
+            const items: PayrollItem[] = activeStaff.map(m => {
+                const gross = monthlySalaryCost(m);
+                const deductions = gross * rate;
+                return { staffId: m.id, staffName: m.name, grossSalary: gross, deductions, netSalary: gross - deductions };
+            });
+            runPayroll(period, items, clampedRate, transactionId);
+        } finally {
+            applyingPayrollRef.current = false;
+        }
     };
     const totalMonthlyPayroll = useMemo(() =>
         activeStaff.reduce((s, m) => s + monthlySalaryCost(m), 0),
@@ -132,11 +158,13 @@ export default function PayrollScreen() {
         setStaffModal(false);
     };
     const confirmDelete = (id: string, name: string) => {
+        if (!canDelete) { showAlert('Not allowed', 'Removing a staff member is not available for this role.'); return; }
         confirmAction('Remove Staff', `Remove ${name}?`, 'Remove', () => deleteStaff(id));
     };
 
     const doRunPayroll = () => {
         if (activeStaff.length === 0) { showAlert('No active staff'); return; }
+        if (!PERIOD_RE.test(runPeriod)) { showAlert('Invalid period', 'Enter the payroll period as YYYY-MM.'); return; }
         const existing = payrollRuns.find(r => r.period === runPeriod);
         if (existing) { showAlert('Already run', `Payroll for ${runPeriod} already exists.`); return; }
         const clampedRate = clampDeductionRate(parseFloat(deductRate) || 0);
@@ -244,9 +272,11 @@ export default function PayrollScreen() {
                                         <TouchableOpacity onPress={() => openEdit(s)} style={styles.iconBtn} activeOpacity={0.7}>
                                             <Icon name="edit-2" size={15} color={Colors.textSecondary} />
                                         </TouchableOpacity>
-                                        <TouchableOpacity onPress={() => confirmDelete(s.id, s.name)} style={styles.iconBtn} activeOpacity={0.7}>
-                                            <Icon name="trash-2" size={15} color={Colors.expense} />
-                                        </TouchableOpacity>
+                                        {canDelete && (
+                                            <TouchableOpacity onPress={() => confirmDelete(s.id, s.name)} style={styles.iconBtn} activeOpacity={0.7}>
+                                                <Icon name="trash-2" size={15} color={Colors.expense} />
+                                            </TouchableOpacity>
+                                        )}
                                     </View>
                                 </View>
                             );
@@ -416,9 +446,11 @@ export default function PayrollScreen() {
                                         <View style={[styles.runStatus, { backgroundColor: run.status === 'paid' ? Colors.income + '22' : Colors.warning + '22' }]}>
                                             <Text style={[styles.runStatusText, { color: run.status === 'paid' ? Colors.income : Colors.warning }]}>{run.status.toUpperCase()}</Text>
                                         </View>
-                                        <TouchableOpacity onPress={() => confirmAction('Delete Run', `Delete payroll run for ${run.period}?`, 'Delete', () => deletePayrollRun(run.id))} activeOpacity={0.7}>
-                                            <Icon name="trash-2" size={15} color={Colors.expense} />
-                                        </TouchableOpacity>
+                                        {canDelete && (
+                                            <TouchableOpacity onPress={() => confirmAction('Delete Run', `Delete payroll run for ${run.period}?`, 'Delete', () => deletePayrollRun(run.id))} activeOpacity={0.7}>
+                                                <Icon name="trash-2" size={15} color={Colors.expense} />
+                                            </TouchableOpacity>
+                                        )}
                                     </View>
                                 </View>
                                 <View style={styles.runStats}>

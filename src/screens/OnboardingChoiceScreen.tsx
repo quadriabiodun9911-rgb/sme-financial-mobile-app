@@ -7,6 +7,7 @@ import { Screen } from '../types';
 import Icon from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { PRIMARY_GOAL_OPTIONS } from '../utils/primaryGoals';
+import { canWriteBusinessData } from '../utils/rolePermissions';
 
 // Shown once, immediately after a brand-new account is created — the two
 // starting paths the app is built around: upload real data for an instant
@@ -15,7 +16,8 @@ import { PRIMARY_GOAL_OPTIONS } from '../utils/primaryGoals';
 // paths being taken, so this is asked explicitly instead of leaving a new
 // user to discover it (or not) on a busy Dashboard.
 export default function OnboardingChoiceScreen() {
-    const { setCurrentScreen, user, settings, updateSettings } = useApp();
+    const { setCurrentScreen, user, settings, updateSettings, userRole } = useApp();
+    const canWrite = canWriteBusinessData(userRole);
 
     // Any choice here — including Skip — already answers "how do I get my
     // first data in," so Dashboard's separate FirstRunWizard (which asks the
@@ -51,7 +53,7 @@ export default function OnboardingChoiceScreen() {
                             <TouchableOpacity
                                 key={opt.label}
                                 style={[s.goalChip, selected && s.goalChipSelected]}
-                                onPress={() => updateSettings({ primaryGoal: opt.value ?? undefined })}
+                                onPress={() => { if (canWrite) updateSettings({ primaryGoal: opt.value ?? undefined }); }}
                                 activeOpacity={0.8}
                             >
                                 <Icon name={opt.icon} size={13} color={selected ? '#fff' : Colors.textSecondary} />

@@ -57,7 +57,7 @@ export default function UpgradeScreen() {
         try {
             const { authorizationUrl } = await startProCheckout(user.email);
             if (Platform.OS === 'web') window.location.href = authorizationUrl;
-            else Linking.openURL(authorizationUrl);
+            else await Linking.openURL(authorizationUrl);
         } catch (e: any) {
             setError(e.message || 'Could not start checkout. Please try again.');
             setCheckingOut(false);

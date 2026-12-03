@@ -12,7 +12,7 @@
  * roles than can write" split DataIntegrityScreen already uses for its own
  * delete action. Posting a manual entry is owner/admin only in this pass.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, StyleSheet, TouchableOpacity, TextInput, Modal, Platform, useWindowDimensions } from 'react-native';
 import { useApp } from '../contexts/AppContext';
 import { Colors } from '../theme/colors';
@@ -103,6 +103,12 @@ export default function GeneralLedgerScreen() {
     const [lines, setLines] = useState<DraftLine[]>([{ accountId: '', side: 'debit', amount: '' }, { accountId: '', side: 'credit', amount: '' }]);
     const [pickerForLine, setPickerForLine] = useState<number | null>(null);
     const [postError, setPostError] = useState<string | null>(null);
+    // Reentrancy guard for handlePost, same pattern as BillsScreen's
+    // savingBillRef -- reset only when the form is (re)opened, never inside
+    // handlePost itself, so a second tap fired before React re-renders the
+    // form closed can't post the same balanced entry twice and duplicate it
+    // in the Trial Balance.
+    const postingEntryRef = useRef(false);
 
     const resetForm = () => {
         setDate(localDateStr());
@@ -123,10 +129,12 @@ export default function GeneralLedgerScreen() {
     const draftBalanced = draftLines.length >= 2 && isBalanced(draftLines);
 
     const handlePost = () => {
+        if (postingEntryRef.current) return;
         if (!memo.trim()) { setPostError('Add a memo describing this entry.'); return; }
         if (!draftBalanced) { setPostError('Debits and credits must be equal before this can be posted.'); return; }
+        postingEntryRef.current = true;
         const result = postManualJournalEntry(date, memo.trim(), draftLines);
-        if (!result.ok) { setPostError(result.error ?? 'Could not post this entry.'); return; }
+        if (!result.ok) { setPostError(result.error ?? 'Could not post this entry.'); postingEntryRef.current = false; return; }
         setShowForm(false);
         resetForm();
     };
@@ -239,7 +247,7 @@ export default function GeneralLedgerScreen() {
                     </SectionCard>
 
                     {canWrite && (
-                        <TouchableOpacity style={s.newEntryBtn} onPress={() => setShowForm(true)}>
+                        <TouchableOpacity style={s.newEntryBtn} onPress={() => { postingEntryRef.current = false; setShowForm(true); }}>
                             <Icon name="plus" size={16} color="#fff" />
                             <Text style={s.newEntryBtnText}>New Journal Entry</Text>
                         </TouchableOpacity>

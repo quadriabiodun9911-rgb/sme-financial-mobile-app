@@ -624,31 +624,31 @@ export default function PaymentLinkScreen() {
 
             {/* Share / WhatsApp / Copy */}
             <View style={styles.actions}>
-                <TouchableOpacity style={styles.primaryBtn} onPress={handleShare}>
+                <TouchableOpacity style={[styles.primaryBtn, loading && { opacity: 0.6 }]} onPress={handleShare} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name="send" size={15} color="#fff" />
                         <Text style={styles.primaryBtnText}>Send Payment Request</Text>
                     </View>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.whatsappBtn} onPress={handleWhatsApp}>
+                <TouchableOpacity style={[styles.whatsappBtn, loading && { opacity: 0.6 }]} onPress={handleWhatsApp} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name="message-circle" size={15} color="#fff" />
                         <Text style={styles.whatsappBtnText}>Share via WhatsApp</Text>
                     </View>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.emailBtn, !customerEmail && { opacity: 0.5 }]} onPress={handleEmailCustomer}>
+                <TouchableOpacity style={[styles.emailBtn, (!customerEmail || loading) && { opacity: 0.5 }]} onPress={handleEmailCustomer} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name="mail" size={15} color="#fff" />
                         <Text style={styles.emailBtnText}>Email Customer</Text>
                     </View>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.smsBtn, !customerPhone && { opacity: 0.5 }]} onPress={handleTextCustomer}>
+                <TouchableOpacity style={[styles.smsBtn, (!customerPhone || loading) && { opacity: 0.5 }]} onPress={handleTextCustomer} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name="message-square" size={15} color="#fff" />
                         <Text style={styles.smsBtnText}>Text Customer</Text>
                     </View>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.copyBtn} onPress={handleCopy}>
+                <TouchableOpacity style={[styles.copyBtn, loading && { opacity: 0.6 }]} onPress={handleCopy} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name={copied ? 'check' : 'clipboard'} size={15} color={Colors.textSecondary} />
                         <Text style={styles.copyBtnText}>{copied ? 'Copied!' : 'Copy to Clipboard'}</Text>

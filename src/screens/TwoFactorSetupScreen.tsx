@@ -239,6 +239,16 @@ export default function TwoFactorSetupScreen() {
                     </TouchableOpacity>
                 </ScrollView>
                 <FooterNav />
+
+                <PinConfirmModal
+                    visible={showDisablePin}
+                    title="Confirm disabling 2FA"
+                    message="Enter your PIN to disable two-factor authentication."
+                    confirmLabel="Disable 2FA"
+                    destructive
+                    onCancel={() => setShowDisablePin(false)}
+                    onConfirm={() => { setShowDisablePin(false); doDisable2FA(); }}
+                />
             </SafeAreaView>
         );
     }
@@ -290,9 +300,8 @@ export default function TwoFactorSetupScreen() {
 
                     <View style={styles.qrCard}>
                         <Text style={styles.qrLabel}>Open your authenticator app and scan:</Text>
-                        <View style={styles.qrPlaceholder}>
-                            <Text style={{ color: Colors.textMuted }}>QR Code</Text>
-                            <Text style={styles.qrUrl}>{qrCodeUrl.substring(0, 50)}...</Text>
+                        <View style={styles.qrWrap}>
+                            <QRCode value={qrCodeUrl} size={176} backgroundColor="#ffffff" color="#000000" />
                         </View>
                     </View>
 
@@ -484,15 +493,7 @@ const styles = StyleSheet.create({
         ...Shadow.sm,
     },
     qrLabel: { fontSize: 13, color: Colors.textSecondary, marginBottom: Spacing.lg, textAlign: 'center' },
-    qrPlaceholder: {
-        backgroundColor: Colors.bg,
-        borderRadius: Radius.sm,
-        padding: 40,
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: 250,
-    },
-    qrUrl: { fontSize: 10, color: Colors.textMuted, marginTop: Spacing.sm },
+    qrWrap: { alignSelf: 'center', backgroundColor: '#ffffff', padding: 14, borderRadius: Radius.md, ...Shadow.sm },
 
     manualCard: {
         backgroundColor: Colors.surface,

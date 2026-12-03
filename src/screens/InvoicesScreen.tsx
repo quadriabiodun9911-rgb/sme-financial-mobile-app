@@ -211,7 +211,20 @@ export default function InvoicesScreen() {
         setQaText('');
     };
 
-    const openNew = () => { resetForm(); setShowForm(true); };
+    // Reentrancy guard for handleSave, same pattern as BillsScreen's
+    // savingBillRef -- reset only when the form is (re)opened for a fresh
+    // entry, never inside handleSave itself, so a second tap fired before
+    // React re-renders the form closed can't slip through and create two
+    // invoices (with the same invoice number, since nextInvoiceNumber()
+    // would read the same stale `invoices` snapshot both times).
+    const savingInvoiceRef = useRef(false);
+    // handleGenerateNext has no equivalent "open" step to reset on -- it's
+    // a direct per-row action, not a form -- so this one resets itself
+    // shortly after the (synchronous) call completes instead, just long
+    // enough to absorb a real double-tap on the same row.
+    const generatingNextRef = useRef(false);
+
+    const openNew = () => { resetForm(); savingInvoiceRef.current = false; setShowForm(true); };
 
     const handleQaTextChange = (text: string) => {
         setQaText(text);
@@ -245,6 +258,7 @@ export default function InvoicesScreen() {
         setCreditLimitInput(existingLimit ? String(existingLimit.limit) : '');
         setEditId(inv.id);
         setEditingStatus(inv.status);
+        savingInvoiceRef.current = false;
         setShowForm(true);
     };
 
@@ -291,6 +305,7 @@ export default function InvoicesScreen() {
     };
 
     const handleSave = (asDraft: boolean) => {
+        if (savingInvoiceRef.current) return;
         if (!clientName.trim()) { showAlert('Required', 'Client name is required.'); return; }
         if (!dueDate.trim())    { showAlert('Required', 'Due date is required.'); return; }
         if (lineItems.some(li => !li.description.trim())) {
@@ -309,6 +324,7 @@ export default function InvoicesScreen() {
             showAlert('Invalid tax rate', 'Tax rate can\'t be negative.');
             return;
         }
+        savingInvoiceRef.current = true;
 
         const today = localDateStr();
         // Editing an already-paid invoice (fixing a typo, an address, a
@@ -398,7 +414,10 @@ export default function InvoicesScreen() {
     // math the "next due" date uses, and by the original issue-to-due gap
     // so payment terms (e.g. "Net 30") carry forward unchanged.
     const handleGenerateNext = (inv: Invoice) => {
+        if (generatingNextRef.current) return;
         if (!hasRecurringInvoiceSchedule(inv)) return;
+        generatingNextRef.current = true;
+        setTimeout(() => { generatingNextRef.current = false; }, 1000);
         const nextIssue = nextRecurringInvoiceDueDate(inv);
         const nextIssueStr = `${nextIssue.getFullYear()}-${String(nextIssue.getMonth() + 1).padStart(2, '0')}-${String(nextIssue.getDate()).padStart(2, '0')}`;
         const [oy, om, od] = inv.issueDate.split('-').map(Number);

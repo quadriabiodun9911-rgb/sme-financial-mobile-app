@@ -66,6 +66,7 @@ export default function CheckoutScreen() {
     // has re-rendered the button as disabled, which state alone can't do.
     const completingRef = useRef(false);
     const payingOnlineRef = useRef(false);
+    const recordingReturnRef = useRef(false);
 
     const currency = settings?.currency || '';
     const currencyCode = settings?.currencyCode || 'NGN';
@@ -159,6 +160,7 @@ export default function CheckoutScreen() {
     );
 
     const openReturn = (tx: Transaction) => {
+        recordingReturnRef.current = false;
         setReturningTxId(tx.id);
         setReturnQty(String(tx.unitsSold ?? 1));
         setReturnRefund(true);
@@ -174,6 +176,7 @@ export default function CheckoutScreen() {
             .reduce((s, a) => s + a.quantity, 0);
 
     const confirmReturn = (tx: Transaction) => {
+        if (recordingReturnRef.current) return;
         const qty = parseFloat(returnQty);
         if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter how many units are being returned.'); return; }
         const maxReturnable = (tx.unitsSold ?? 0) - alreadyReturnedQty(tx.id);
@@ -186,6 +189,7 @@ export default function CheckoutScreen() {
             );
             return;
         }
+        recordingReturnRef.current = true;
         addStockAdjustment(tx.inventoryItemId!, 'return', qty, localDateStr(), {
             refundIssued: returnRefund,
             note: returnNote.trim() || undefined,

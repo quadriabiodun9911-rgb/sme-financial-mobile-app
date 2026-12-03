@@ -760,7 +760,18 @@ export default function ImportTransactionsScreen() {
     };
 
     // ── Final import ─────────────────────────────────────────────────────────
+    // Reentrancy guard -- without it, a fast double-tap on "Import" (or on
+    // "Import Anyway"/"Skip & Import Rest" below) before `step` flips away
+    // from 'preview' can call importRows twice for the same batch, each
+    // reading the same stale `transactions` snapshot through
+    // filterNewTransactions and so neither one seeing the other's rows as
+    // duplicates -- importing every parsed row twice. Reset only when the
+    // user starts a fresh upload, never inside importRows itself.
+    const importingRef = useRef(false);
+
     const importRows = (rowsToImport: ParsedRow[]) => {
+        if (importingRef.current) return;
+        importingRef.current = true;
         // Same guard used by Reconciliation and the other bank-statement
         // import paths — without it, re-uploading the same (or an
         // overlapping) statement would silently double every transaction
@@ -1149,7 +1160,7 @@ export default function ImportTransactionsScreen() {
                 <TouchableOpacity style={styles.ghostBtn} onPress={() => navigate('transactions')}>
                     <Text style={styles.ghostBtnText}>View Transactions</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.ghostBtn} onPress={() => { setStep('upload'); setRows([]); setError(''); setSkippedNote(''); setScanWarning(''); setOpeningBalance(undefined); setClosingBalance(undefined); setDuplicatesSkipped(0); }}>
+                <TouchableOpacity style={styles.ghostBtn} onPress={() => { importingRef.current = false; setStep('upload'); setRows([]); setError(''); setSkippedNote(''); setScanWarning(''); setOpeningBalance(undefined); setClosingBalance(undefined); setDuplicatesSkipped(0); }}>
                     <Text style={styles.ghostBtnText}>{skipToDiagnosis ? 'Upload a bank statement for a fuller picture' : 'Import another file'}</Text>
                 </TouchableOpacity>
             </ScrollView>
@@ -1163,7 +1174,7 @@ export default function ImportTransactionsScreen() {
         <View style={styles.container}>
             {/* Fixed header */}
             <View style={styles.previewHeader}>
-                <TouchableOpacity onPress={() => { setStep('upload'); setRows([]); setScanWarning(''); }}>
+                <TouchableOpacity onPress={() => { importingRef.current = false; setStep('upload'); setRows([]); setScanWarning(''); }}>
                     <Text style={styles.backBtn}>← Back</Text>
                 </TouchableOpacity>
                 <View style={{ flex: 1 }}>

@@ -378,6 +378,16 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     maxQualifiedAmount: undefined, application: undefined,
     pastApplications: [], applicationStatus: null,
   });
+  // Synchronous reentrancy guard for confirmMerchantFinancingFunded --
+  // that function reads financing.application from this closure (not a
+  // functional setFinancing updater) before deciding whether to append a
+  // new Loan, so a fast double-tap on "Confirm Funds Received" would
+  // otherwise see the same "still approved" snapshot twice and append two
+  // loan records. Reset only when a fresh application is approved (the
+  // point this action becomes available again), same "reset on the
+  // re-open action, not inside the guarded function" pattern used by the
+  // screens' own useRef(false) guards.
+  const fundingConfirmedRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   // Re-hydrate when the signed-in user changes: on first mount there is no
   // workspace owner yet (loads local), then after login we re-pull from Supabase.
@@ -1469,6 +1479,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
             termMonths: outcome.termMonths ?? prev.application.termMonths,
             lenderName: outcome.lenderName?.trim() || prev.application.lenderName,
           };
+          fundingConfirmedRef.current = false;
           return { ...prev, application: resolved, applicationStatus: 'approved' };
         });
       },
@@ -1483,8 +1494,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       // nothing ever wrote it into the `loans` array those all read. A
       // no-op if there's no approved application to confirm.
       confirmMerchantFinancingFunded: (fundingDate) => {
+        if (fundingConfirmedRef.current) return;
         const app = financing.application;
         if (!app || app.status !== 'approved') return;
+        fundingConfirmedRef.current = true;
         const loanFields = buildLoanFromMerchantFinancing(app, fundingDate);
         if (!isDemoMode) trackLoanAdded(loanFields.principal, settingsForFinance?.settings?.currency ?? '₦');
         setLoans((prev) => [...prev, {

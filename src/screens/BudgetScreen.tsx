@@ -27,6 +27,7 @@ import { Budget } from '../types';
 import { showAlert, confirmAction } from '../utils/webAlert';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
+import { canWriteBusinessData, canDeleteRecords } from '../utils/rolePermissions';
 
 const BUDGET_HEALTH_FACTOR_LABEL: Record<BudgetHealthFactorKey, string> = {
     forecastAccuracy: 'Forecast Accuracy',
@@ -103,8 +104,11 @@ function EditableTargetField({ value, currency, onCommit }: { value: number; cur
 }
 
 export default function BudgetScreen() {
-    const { transactions, budgets: allBudgets, addBudget, updateBudget, deleteBudget, settings, navigate, navParams, finance, loans, invoices, inventory, goals, assets, forecastHistory } = useApp();
+    const { transactions, budgets: allBudgets, addBudget, updateBudget, deleteBudget, settings, navigate, navParams, finance, loans, invoices, inventory, goals, assets, forecastHistory, userRole } = useApp();
     const { currency } = settings;
+    const canWrite = canWriteBusinessData(userRole);
+    const canDelete = canDeleteRecords(userRole);
+    const savingBudgetRef = useRef(false);
 
     // Financial Overview's Revenue/COGS/Asset targets live in the same
     // Budget[] list (see RESERVED_CATEGORY above), but every pre-existing
@@ -425,6 +429,7 @@ export default function BudgetScreen() {
     }
 
     function openAdd() {
+        savingBudgetRef.current = false;
         setEditingId(null);
         setCategory('');
         setAmount('');
@@ -433,6 +438,7 @@ export default function BudgetScreen() {
     }
 
     function openEdit(b: Budget) {
+        savingBudgetRef.current = false;
         setEditingId(b.id);
         setCategory(b.category);
         setAmount(String(b.monthlyAmount));
@@ -441,25 +447,29 @@ export default function BudgetScreen() {
     }
 
     function handleSave() {
+        if (savingBudgetRef.current) return;
+        if (!canWrite) { showAlert('Read-only access', 'Setting a budget is not available for this role.'); return; }
         const cat = customCat.trim() || category;
         const amt = parseFloat(amount);
         if (!cat) { showAlert('Error', 'Please select or enter a category.'); return; }
         if (!amt || amt <= 0) { showAlert('Error', 'Please enter a valid amount.'); return; }
 
+        if (!editingId && budgets.find(b => b.category.toLowerCase() === cat.toLowerCase())) {
+            showAlert('Duplicate', `A budget for "${cat}" already exists. Edit the existing one.`);
+            return;
+        }
+        savingBudgetRef.current = true;
+
         if (editingId) {
             updateBudget(editingId, { category: cat, monthlyAmount: amt, period: currentMonth });
         } else {
-            // Check duplicate category
-            if (budgets.find(b => b.category.toLowerCase() === cat.toLowerCase())) {
-                showAlert('Duplicate', `A budget for "${cat}" already exists. Edit the existing one.`);
-                return;
-            }
             addBudget({ id: '', category: cat, monthlyAmount: amt, period: currentMonth });
         }
         setShowForm(false);
     }
 
     function handleDelete(id: string, cat: string) {
+        if (!canDelete) { showAlert('Not allowed', 'Deleting a budget is not available for this role.'); return; }
         confirmAction('Delete Budget', `Remove budget for "${cat}"?`, 'Delete', () => deleteBudget(id));
     }
 
@@ -1077,7 +1087,7 @@ export default function BudgetScreen() {
                         <Text style={s.saveBtnText}>{editingId ? 'Save Changes' : 'Add Budget'}</Text>
                     </TouchableOpacity>
 
-                    {editingId && (
+                    {editingId && canDelete && (
                         <TouchableOpacity style={s.deleteBtn} onPress={() => {
                             const b = budgets.find(b => b.id === editingId);
                             if (b) { setShowForm(false); setTimeout(() => handleDelete(b.id, b.category), 300); }

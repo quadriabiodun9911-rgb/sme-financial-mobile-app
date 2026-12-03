@@ -498,7 +498,7 @@ export default function GoalsScreen() {
                                     feasibility={feasibilityByGoalId[goal.id]}
                                     onPlan={handlePlanGoal}
                                     onEdit={openEditModal}
-                                    onDelete={handleDelete}
+                                    onDelete={canDelete ? handleDelete : undefined}
                                     onExecute={handleExecute}
                                     onCollect={handleCollect}
                                     onSeeFullPicture={handleSeeFullPicture}
@@ -518,7 +518,7 @@ export default function GoalsScreen() {
                                             daysRemaining={daysRemaining(goal.deadline)}
                                             onPlan={handlePlanGoal}
                                             onEdit={openEditModal}
-                                            onDelete={handleDelete}
+                                            onDelete={canDelete ? handleDelete : undefined}
                                         />
                                     ))}
                                 </>
@@ -1156,7 +1156,7 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
     feasibility?: { feasibility: string; requiredMonthlyImprovement: number; successProbability: number };
     onPlan: (id: string) => void;
     onEdit: (goal: FinancialGoal) => void;
-    onDelete: (id: string, title: string) => void;
+    onDelete?: (id: string, title: string) => void;
     onExecute?: () => void;
     onCollect?: () => void;
     onSeeFullPicture?: () => void;
@@ -1315,9 +1315,11 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
                 <TouchableOpacity onPress={() => onEdit(goal)} style={{ marginLeft: 12 }}>
                     <Text style={[cardStyles.deleteText, { color: Colors.primary }]}>Edit</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => onDelete(goal.id, goal.title)} style={{ marginLeft: 12 }}>
-                    <Text style={cardStyles.deleteText}>Delete</Text>
-                </TouchableOpacity>
+                {onDelete && (
+                    <TouchableOpacity onPress={() => onDelete(goal.id, goal.title)} style={{ marginLeft: 12 }}>
+                        <Text style={cardStyles.deleteText}>Delete</Text>
+                    </TouchableOpacity>
+                )}
             </View>
         </View>
     );

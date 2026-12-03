@@ -11,6 +11,7 @@ import { loadMyActiveLoanMonitoringShares, revokeLoanMonitoringShare, renewLoanM
 import { LoanMonitoringShareRow } from '../utils/loanMonitoringShare';
 import { loadMyPipelineListings, revokePipelineListing } from '../utils/financingPipeline';
 import { PipelineListing } from '../types';
+import { canManageTeam, canPublishToLenders, canWriteBusinessData } from '../utils/rolePermissions';
 
 const ROLE_LABEL: Record<string, string> = { accountant: 'Accountant', manager: 'Manager', staff: 'Staff' };
 
@@ -41,8 +42,16 @@ function describeExpiry(iso: string): { text: string; soon: boolean } {
 // honest "who has access" list instead of leaving each buried in its own
 // corner.
 export default function DataPermissionCentreScreen() {
-    const { teamMembers, removeMember, loans, updateLoan, settings } = useApp();
+    const { teamMembers, removeMember, loans, updateLoan, settings, userRole } = useApp();
     const currency = settings?.currency ?? '₦';
+    // This screen had no role check at all on any of its three revoke
+    // actions -- each one's own home screen (Settings > Team,
+    // FinancingMarketplaceScreen) already gates the identical action at a
+    // tighter tier than "can reach this screen," so gathering them here
+    // must not loosen that.
+    const canRemoveTeamMember = canManageTeam(userRole);
+    const canManageListing = canPublishToLenders(userRole);
+    const canManageLoanShare = canWriteBusinessData(userRole);
 
     const [loanShares, setLoanShares] = useState<LoanMonitoringShareRow[] | null>(null);
     const [listings, setListings] = useState<PipelineListing[] | null>(null);
@@ -55,6 +64,7 @@ export default function DataPermissionCentreScreen() {
     const loanById = useMemo(() => new Map(loans.map(l => [l.id, l])), [loans]);
 
     const handleRemoveTeamMember = (id: string, email: string) => {
+        if (!canRemoveTeamMember) return;
         confirmAction(
             'Remove Team Member',
             `${email} will immediately lose access to this business's data.`,
@@ -64,6 +74,7 @@ export default function DataPermissionCentreScreen() {
     };
 
     const handleRevokeLoanShare = (share: LoanMonitoringShareRow) => {
+        if (!canManageLoanShare) return;
         const loan = loanById.get(share.loanId);
         confirmAction(
             'Revoke Lender Access',
@@ -86,11 +97,13 @@ export default function DataPermissionCentreScreen() {
     };
 
     const handleRenewLoanShare = async (share: LoanMonitoringShareRow) => {
+        if (!canManageLoanShare) return;
         const { ok } = await renewLoanMonitoringShare(share.loanId);
         if (ok) refreshLoanShares();
     };
 
     const handleRevokeListing = (listing: PipelineListing) => {
+        if (!canManageListing) return;
         confirmAction(
             'Remove Marketplace Listing',
             'Lenders browsing the Financing Marketplace will no longer see this listing.',
@@ -143,9 +156,11 @@ export default function DataPermissionCentreScreen() {
                                             {ROLE_LABEL[m.role] ?? m.role} · {m.status === 'active' ? 'Active' : 'Invite pending'}
                                         </Text>
                                     </View>
-                                    <TouchableOpacity style={styles.revokeBtn} onPress={() => handleRemoveTeamMember(m.id, m.memberEmail)}>
-                                        <Text style={styles.revokeBtnText}>Remove</Text>
-                                    </TouchableOpacity>
+                                    {canRemoveTeamMember && (
+                                        <TouchableOpacity style={styles.revokeBtn} onPress={() => handleRemoveTeamMember(m.id, m.memberEmail)}>
+                                            <Text style={styles.revokeBtnText}>Remove</Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </View>
                             ))}
                         </View>
@@ -171,16 +186,18 @@ export default function DataPermissionCentreScreen() {
                                             <Text style={styles.rowDetail}>{loan?.purpose ?? share.loanPurpose ?? 'Loan'} · shared since {formatDate(share.fundedAt)}</Text>
                                             <Text style={[styles.rowDetail, expiry.soon && { color: Colors.warning, fontWeight: '700' }]}>{expiry.text}</Text>
                                         </View>
-                                        <View style={{ gap: 6, alignItems: 'flex-end' }}>
-                                            {expiry.soon && (
-                                                <TouchableOpacity style={styles.renewBtn} onPress={() => handleRenewLoanShare(share)}>
-                                                    <Text style={styles.renewBtnText}>Renew</Text>
+                                        {canManageLoanShare && (
+                                            <View style={{ gap: 6, alignItems: 'flex-end' }}>
+                                                {expiry.soon && (
+                                                    <TouchableOpacity style={styles.renewBtn} onPress={() => handleRenewLoanShare(share)}>
+                                                        <Text style={styles.renewBtnText}>Renew</Text>
+                                                    </TouchableOpacity>
+                                                )}
+                                                <TouchableOpacity style={styles.revokeBtn} onPress={() => handleRevokeLoanShare(share)}>
+                                                    <Text style={styles.revokeBtnText}>Revoke</Text>
                                                 </TouchableOpacity>
-                                            )}
-                                            <TouchableOpacity style={styles.revokeBtn} onPress={() => handleRevokeLoanShare(share)}>
-                                                <Text style={styles.revokeBtnText}>Revoke</Text>
-                                            </TouchableOpacity>
-                                        </View>
+                                            </View>
+                                        )}
                                     </View>
                                 );
                             })}
@@ -203,9 +220,11 @@ export default function DataPermissionCentreScreen() {
                                         <Text style={styles.rowTitle}>{listing.purpose || listing.financingType.replace(/_/g, ' ')}</Text>
                                         <Text style={styles.rowDetail}>Grade {listing.grade} · listed {formatDate(listing.optedInAt)}</Text>
                                     </View>
-                                    <TouchableOpacity style={styles.revokeBtn} onPress={() => handleRevokeListing(listing)}>
-                                        <Text style={styles.revokeBtnText}>Remove</Text>
-                                    </TouchableOpacity>
+                                    {canManageListing && (
+                                        <TouchableOpacity style={styles.revokeBtn} onPress={() => handleRevokeListing(listing)}>
+                                            <Text style={styles.revokeBtnText}>Remove</Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </View>
                             ))}
                         </View>

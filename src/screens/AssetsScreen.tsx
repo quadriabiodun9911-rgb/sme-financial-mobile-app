@@ -138,6 +138,7 @@ export default function AssetsScreen() {
     );
 
     const openEdit = useCallback((a: Asset) => {
+        savingAssetRef.current = false;
         setName(a.name); setCategory(a.category); setDesc(a.description ?? '');
         setPDate(a.purchaseDate); setPCost(String(a.purchaseCost));
         // The stored purchaseCost is already whatever total was saved --
@@ -150,6 +151,7 @@ export default function AssetsScreen() {
     }, []);
 
     const handleSave = () => {
+        if (savingAssetRef.current) return;
         if (!name.trim()) { showAlert(t(language, 'error'), t(language, 'missingFields')); return; }
         const basePrice = parseFloat(purchaseCost) || 0;
         const readyForUseCosts = parseFloat(additionalCosts) || 0;
@@ -158,6 +160,18 @@ export default function AssetsScreen() {
         const resid = parseFloat(residualValue) || 0;
         if (isNaN(cost) || cost <= 0) { showAlert(t(language, 'error'), t(language, 'missingFields')); return; }
         if (isNaN(life) || life <= 0) { showAlert(t(language, 'error'), t(language, 'missingFields')); return; }
+        // Validated against the RAW parsed term/rate, before either falls
+        // back to a default -- `parseInt(acqTerm) || 24` on its own would
+        // silently turn a typed "0" into 24 (0 is falsy in JS), so the
+        // <= 0 check below could never actually catch it.
+        const parsedTerm = parseInt(acqTerm);
+        const rate = parseFloat(acqRate) || 0;
+        if ((acqMethod === 'credit' || acqMethod === 'lease') && (isNaN(parsedTerm) || parsedTerm <= 0 || rate < 0)) {
+            showAlert(t(language, 'error'), 'Enter a valid term (months) and a non-negative rate.');
+            return;
+        }
+        const term = parsedTerm || 24;
+        savingAssetRef.current = true;
 
         const payload = {
             name: name.trim(), category, description: description.trim(),
@@ -171,12 +185,6 @@ export default function AssetsScreen() {
         } else {
             // Wire the chosen acquisition method into the rest of the app.
             const startDate = payload.purchaseDate;
-            const term = parseInt(acqTerm) || 24;
-            const rate = parseFloat(acqRate) || 0;
-            if ((acqMethod === 'credit' || acqMethod === 'lease') && (term <= 0 || rate < 0)) {
-                showAlert(t(language, 'error'), 'Enter a valid term (months) and a non-negative rate.');
-                return;
-            }
 
             if (acqMethod === 'lease') {
                 // Leased — the business never owns this (see
@@ -238,8 +246,12 @@ export default function AssetsScreen() {
     };
 
     const confirmDelete = useCallback((id: string) => {
-        confirmAction(t(language, 'delete'), t(language, 'confirm'), t(language, 'delete'), () => deleteAsset(id));
-    }, [language, deleteAsset]);
+        confirmAction(t(language, 'delete'), t(language, 'confirm'), t(language, 'delete'), () => {
+            const asset = assets.find(a => a.id === id);
+            deleteAsset(id);
+            if (!isDemoMode) auditEvents.assetDelete(id, asset?.name ?? '');
+        });
+    }, [language, deleteAsset, assets, isDemoMode]);
 
     const handleOpenDispose = useCallback((id: string) => {
         setShowDispose(id);
@@ -508,6 +520,7 @@ export default function AssetsScreen() {
                         <View key={cat}>
                             <Text style={s.groupHeader}>{categoryLabel(cat, language)}</Text>
                             {items.map(a => <AssetCard key={a.id} asset={a} currency={currency} language={language}
+                                canDelete={canDelete}
                                 onEdit={openEdit}
                                 onDispose={handleOpenDispose}
                                 onDelete={confirmDelete}
@@ -733,8 +746,8 @@ export default function AssetsScreen() {
 
 // React.memo + stable (useCallback'd) handlers from the parent -- see the
 // matching note on LoanCard in LoansScreen.tsx for why both halves matter.
-const AssetCard = React.memo(function AssetCard({ asset, currency, language, onEdit, onDispose, onDelete }: {
-    asset: Asset; currency: string; language: Parameters<typeof t>[0];
+const AssetCard = React.memo(function AssetCard({ asset, currency, language, canDelete, onEdit, onDispose, onDelete }: {
+    asset: Asset; currency: string; language: Parameters<typeof t>[0]; canDelete: boolean;
     onEdit: (asset: Asset) => void; onDispose: (id: string) => void; onDelete: (id: string) => void;
 }) {
     const currentVal  = computeAssetCurrentValue(asset);
@@ -796,15 +809,19 @@ const AssetCard = React.memo(function AssetCard({ asset, currency, language, onE
                     <TouchableOpacity style={s.actionBtn} onPress={() => onEdit(asset)}>
                         <Text style={s.actionBtnText}>{t(language, 'edit')}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={[s.actionBtn, { borderColor: Colors.warning }]} onPress={() => onDispose(asset.id)}>
-                        <Text style={[s.actionBtnText, { color: Colors.warning }]}>{t(language, 'disposeAsset')}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={[s.actionBtn, { borderColor: Colors.expense }]} onPress={() => onDelete(asset.id)}>
-                        <Text style={[s.actionBtnText, { color: Colors.expense }]}>{t(language, 'delete')}</Text>
-                    </TouchableOpacity>
+                    {canDelete && (
+                        <TouchableOpacity style={[s.actionBtn, { borderColor: Colors.warning }]} onPress={() => onDispose(asset.id)}>
+                            <Text style={[s.actionBtnText, { color: Colors.warning }]}>{t(language, 'disposeAsset')}</Text>
+                        </TouchableOpacity>
+                    )}
+                    {canDelete && (
+                        <TouchableOpacity style={[s.actionBtn, { borderColor: Colors.expense }]} onPress={() => onDelete(asset.id)}>
+                            <Text style={[s.actionBtnText, { color: Colors.expense }]}>{t(language, 'delete')}</Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
             )}
-            {disposed && (
+            {disposed && canDelete && (
                 <TouchableOpacity style={[s.actionBtn, { borderColor: Colors.expense }]} onPress={() => onDelete(asset.id)}>
                     <Text style={[s.actionBtnText, { color: Colors.expense }]}>{t(language, 'delete')}</Text>
                 </TouchableOpacity>

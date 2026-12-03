@@ -139,16 +139,25 @@ export default function RiskManagementScreen() {
     // made a strict display-name match miss a supplier that genuinely has
     // history. entityKey is the same case-insensitive identity both
     // functions already group by internally, so it always agrees.
+    // Guards against a fast double-tap kicking off two concurrent PDF
+    // generations/share sheets for the same export.
+    const sharingSnapshotRef = useRef(false);
     const shareSupplierPaymentSnapshot = async (supplierName: string) => {
-        const key = entityKey(supplierName);
-        const history = supplierPayments.find(h => h.supplierKey === key);
-        if (!history) { showAlert('Not Available', 'No purchase history found for this supplier yet.'); return; }
+        if (sharingSnapshotRef.current) return;
+        sharingSnapshotRef.current = true;
         try {
-            const exportData = buildSupplierPaymentSnapshotExport(user?.businessName ?? 'My Business', history, currency);
-            const filePath = await generatePDF(exportData);
-            await sharePDF(filePath, exportData.title);
-        } catch (e) {
-            showAlert('Error', 'Failed to generate the payment snapshot. Please try again.');
+            const key = entityKey(supplierName);
+            const history = supplierPayments.find(h => h.supplierKey === key);
+            if (!history) { showAlert('Not Available', 'No purchase history found for this supplier yet.'); return; }
+            try {
+                const exportData = buildSupplierPaymentSnapshotExport(user?.businessName ?? 'My Business', history, currency);
+                const filePath = await generatePDF(exportData);
+                await sharePDF(filePath, exportData.title);
+            } catch (e) {
+                showAlert('Error', 'Failed to generate the payment snapshot. Please try again.');
+            }
+        } finally {
+            sharingSnapshotRef.current = false;
         }
     };
     const lenderConc    = useMemo(() => computeLenderConcentration(loans), [loans]);

@@ -37,9 +37,14 @@ function todayIso(): string {
 interface Props {
     visible: boolean;
     onClose: () => void;
+    // Defense in depth -- the parent screen already hides the "Add"/"Manage"
+    // entry points for a role without write access, but this modal can also
+    // be reached via the openEventsManager nav param, so it must refuse to
+    // actually mutate settings on its own too, not just trust the caller.
+    canWrite: boolean;
 }
 
-export default function FutureEventsManagerModal({ visible, onClose }: Props) {
+export default function FutureEventsManagerModal({ visible, onClose, canWrite }: Props) {
     const { settings, updateSettings } = useApp();
     const events = settings.futureEvents ?? [];
     const currency = settings.currency || '₦';
@@ -82,6 +87,7 @@ export default function FutureEventsManagerModal({ visible, onClose }: Props) {
     }
 
     function handleSave() {
+        if (!canWrite) return;
         const trimmedLabel = label.trim();
         const amt = parseFloat(amount);
 
@@ -109,6 +115,7 @@ export default function FutureEventsManagerModal({ visible, onClose }: Props) {
     }
 
     function handleDelete(id: string, lbl: string) {
+        if (!canWrite) return;
         confirmAction('Delete Event', `Remove "${lbl}"?`, 'Delete', () => {
             updateSettings({ futureEvents: events.filter(e => e.id !== id) });
         });
@@ -120,9 +127,11 @@ export default function FutureEventsManagerModal({ visible, onClose }: Props) {
             <View style={[s.sheet, constrainSheetWidth && s.sheetWide]}>
                 <View style={s.headerRow}>
                     <Text style={s.screenTitle}>Known Future Events</Text>
-                    <TouchableOpacity style={s.addBtn} onPress={openAdd}>
-                        <Text style={s.addBtnText}>+ Add</Text>
-                    </TouchableOpacity>
+                    {canWrite && (
+                        <TouchableOpacity style={s.addBtn} onPress={openAdd}>
+                            <Text style={s.addBtnText}>+ Add</Text>
+                        </TouchableOpacity>
+                    )}
                     <TouchableOpacity onPress={onClose} style={s.closeBtn}>
                         <Icon name="x" size={18} color={Colors.textMuted} />
                     </TouchableOpacity>
@@ -141,15 +150,17 @@ export default function FutureEventsManagerModal({ visible, onClose }: Props) {
                             <Text style={s.emptySub}>
                                 e.g. "New generator" — a one-time {currency}500,000 outflow next month
                             </Text>
-                            <TouchableOpacity style={s.emptyBtn} onPress={openAdd}>
-                                <Text style={s.emptyBtnText}>+ Add Your First Event</Text>
-                            </TouchableOpacity>
+                            {canWrite && (
+                                <TouchableOpacity style={s.emptyBtn} onPress={openAdd}>
+                                    <Text style={s.emptyBtnText}>+ Add Your First Event</Text>
+                                </TouchableOpacity>
+                            )}
                         </View>
                     ) : (
                         events.map(ev => {
                             const meta = categoryMeta(ev.category);
                             return (
-                                <TouchableOpacity key={ev.id} style={s.card} onPress={() => openEdit(ev)}>
+                                <TouchableOpacity key={ev.id} style={s.card} onPress={() => canWrite && openEdit(ev)} activeOpacity={canWrite ? 0.7 : 1}>
                                     <View style={s.cardHeaderRow}>
                                         <Icon name={meta.icon} size={20} color={Colors.textSecondary} />
                                         <View style={{ flex: 1 }}>

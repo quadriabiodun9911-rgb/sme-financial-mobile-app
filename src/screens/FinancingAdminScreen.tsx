@@ -37,6 +37,10 @@ export default function FinancingAdminScreen() {
     const [showForm, setShowForm] = useState(false);
     const [form, setForm] = useState<FinancingProduct>(emptyFinancingProduct());
     const [saving, setSaving] = useState(false);
+    // Tracks which listing's Deactivate/Delete is currently in flight, so a
+    // fast double-tap on either action can't fire twice -- same reasoning as
+    // handleSave's own `saving` guard, just per-row instead of per-form.
+    const [busyId, setBusyId] = useState<string | null>(null);
 
     // ─── Lender Accounts (Phase 2 of the Lender Auth & Financing-Visibility
     // Flow) — admin-only onboarding, mirroring how listings above are
@@ -152,20 +156,32 @@ export default function FinancingAdminScreen() {
     };
 
     const handleToggleStatus = async (p: FinancingProduct) => {
-        const { error } = await saveFinancingProduct({ ...p, status: p.status === 'active' ? 'inactive' : 'active' }, user?.email || 'unknown');
-        if (error) { showAlert('Update failed', error); return; }
-        await reload();
+        if (busyId) return;
+        setBusyId(p.id);
+        try {
+            const { error } = await saveFinancingProduct({ ...p, status: p.status === 'active' ? 'inactive' : 'active' }, user?.email || 'unknown');
+            if (error) { showAlert('Update failed', error); return; }
+            await reload();
+        } finally {
+            setBusyId(null);
+        }
     };
 
     const handleDelete = (p: FinancingProduct) => {
+        if (busyId) return;
         confirmAction(
             'Delete listing?',
             `This permanently removes "${p.productName}" (${p.lenderName}). This can't be undone.`,
             'Delete',
             async () => {
-                const { error } = await deleteFinancingProduct(p.id);
-                if (error) { showAlert('Delete failed', error); return; }
-                await reload();
+                setBusyId(p.id);
+                try {
+                    const { error } = await deleteFinancingProduct(p.id);
+                    if (error) { showAlert('Delete failed', error); return; }
+                    await reload();
+                } finally {
+                    setBusyId(null);
+                }
             },
         );
     };
@@ -223,10 +239,10 @@ export default function FinancingAdminScreen() {
                                     <TouchableOpacity onPress={() => openEdit(p)} style={s.cardActionBtn}>
                                         <Text style={s.cardActionText}>Edit</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity onPress={() => handleToggleStatus(p)} style={s.cardActionBtn}>
+                                    <TouchableOpacity onPress={() => handleToggleStatus(p)} disabled={busyId === p.id} style={[s.cardActionBtn, busyId === p.id && { opacity: 0.6 }]}>
                                         <Text style={s.cardActionText}>{p.status === 'active' ? 'Deactivate' : 'Activate'}</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity onPress={() => handleDelete(p)} style={s.cardActionBtn}>
+                                    <TouchableOpacity onPress={() => handleDelete(p)} disabled={busyId === p.id} style={[s.cardActionBtn, busyId === p.id && { opacity: 0.6 }]}>
                                         <Text style={[s.cardActionText, { color: Colors.expense }]}>Delete</Text>
                                     </TouchableOpacity>
                                 </View>
