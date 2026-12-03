@@ -10,6 +10,7 @@ export type Screen =
     | 'invoices'
     | 'bills'
     | 'margin-watch'
+    | 'business-resilience'
     | 'internal-funding'
     | 'general-ledger'
     | 'production-cycles'

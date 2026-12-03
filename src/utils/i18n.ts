@@ -227,6 +227,7 @@ const T = {
         navCashFlow: 'Cash Flow', navCashFlowDesc: 'Runway & receivables risk',
         navInventory: 'Inventory', navInventoryDesc: 'Stock levels & margins',
         navMarginWatch: 'Margin Watch', navMarginWatchDesc: 'Supplier cost pressure, FX impact, discretionary cash & product cash efficiency',
+        navBusinessResilience: 'Business Resilience', navBusinessResilienceDesc: 'How inflation and demand are hitting your margins, a pricing/discount simulator, and what to do before borrowing',
         navInternalFunding: 'Internal Funding', navInternalFundingDesc: 'How much you could fund yourself before borrowing, and whether it would weaken the business',
         navAssetsDesc: "What you own & what it's worth",
         navLoans: 'Loans', navLoansDesc: 'What you owe & repayment status',

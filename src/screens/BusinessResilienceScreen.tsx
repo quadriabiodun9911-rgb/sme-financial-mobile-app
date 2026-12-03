@@ -1,0 +1,370 @@
+/**
+ * Business Resilience -- answers the five questions a business owner facing
+ * inflation and declining sales actually has, in order:
+ *
+ * 1. What is happening to my business because of economic conditions?
+ * 2. How are inflation and changing customer demand affecting my profitability?
+ * 3. What can I change in my pricing, purchasing, inventory and sales strategy?
+ * 4. How can I maintain financial stability using resources already available?
+ * 5. If I still need external financing, how much can I reasonably afford?
+ *
+ * Deliberately a SYNTHESIS screen, not a parallel diagnostic engine:
+ * questions 1-2 are answered by businessPressureMonitor.ts (itself a
+ * synthesis of financialDiagnosisEngine.ts, productPriceTrend.ts and
+ * externalFactorsPanel.ts -- nothing recomputed twice), question 3 is the
+ * one genuinely new piece (pricingSimulator.ts's contribution-margin impact
+ * calculator), question 4 stays deliberately thin (two numbers, not a new
+ * releasable-cash estimator), and question 5 is a link to
+ * CreditWorthinessScreen's own existing lending-capacity estimate rather
+ * than a second one built here.
+ *
+ * Pure read/calculator screen -- nothing here writes or persists anything
+ * (same posture as MarginWatchScreen/CashFlowScreen), so no write-role gate
+ * or audit logging is needed; screen-level access already follows the
+ * standard financial-visibility allowlist (rolePermissions.ts).
+ */
+import React, { useMemo, useState } from 'react';
+import { SafeAreaView, ScrollView, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
+import { useApp } from '../contexts/AppContext';
+import { Colors } from '../theme/colors';
+import { Radius, Shadow, Spacing } from '../theme/tokens';
+import Header from '../components/Header';
+import FooterNav from '../components/FooterNav';
+import Icon, { IconName } from '../components/ui/Icon';
+import { getMonthlyExpenseAverage } from '../utils/finance';
+import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
+import { computeProductPriceTrends, ProductPriceTrendPattern } from '../utils/productPriceTrend';
+import { computeExternalFactorsPanel } from '../utils/externalFactorsPanel';
+import { computeBusinessPressureMonitor } from '../utils/businessPressureMonitor';
+import { simulatePricingScenario } from '../utils/pricingSimulator';
+import { computeStockVelocity } from '../utils/stockVelocity';
+
+function fmt(currency: string, value: number): string {
+    if (!Number.isFinite(value)) return '—';
+    const sign = value < 0 ? '-' : '';
+    const abs = Math.abs(value);
+    if (abs >= 1_000_000) return `${sign}${currency}${(abs / 1_000_000).toFixed(1)}M`;
+    if (abs >= 1_000) return `${sign}${currency}${(abs / 1_000).toFixed(1)}K`;
+    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+}
+
+const PATTERN_META: Record<Exclude<ProductPriceTrendPattern, null>, { label: string; icon: IconName; color: string }> = {
+    'cost-inflation-squeeze': { label: 'Cost rising faster than price', icon: 'trending-up', color: Colors.danger },
+    'demand-decline': { label: 'Fewer customers buying', icon: 'trending-down', color: Colors.warning },
+    'price-increase-drove-volume-down': { label: 'Price rise cost you volume', icon: 'alert-triangle', color: Colors.warning },
+    'healthy-growth': { label: 'Real growth', icon: 'trending-up', color: Colors.income },
+};
+
+const STATUS_META: Record<'critical' | 'warning' | 'healthy', { label: string; color: string }> = {
+    critical: { label: 'Needs attention', color: Colors.danger },
+    warning: { label: 'Worth watching', color: Colors.warning },
+    healthy: { label: 'Looking healthy', color: Colors.income },
+};
+
+function SectionCard({ icon, title, subtitle, children }: { icon: IconName; title: string; subtitle: string; children: React.ReactNode }) {
+    return (
+        <View style={s.card}>
+            <View style={s.cardHead}>
+                <View style={s.cardIconWrap}><Icon name={icon} size={16} color={Colors.primary} /></View>
+                <View style={{ flex: 1 }}>
+                    <Text style={s.cardTitle}>{title}</Text>
+                    <Text style={s.cardSubtitle}>{subtitle}</Text>
+                </View>
+            </View>
+            {children}
+        </View>
+    );
+}
+
+export default function BusinessResilienceScreen() {
+    const { finance, settings, transactions, invoices, loans, inventory, assets, navigate } = useApp();
+    const currency = settings?.currency || '₦';
+
+    const diagnosis = useMemo(
+        () => performFinancialDiagnosis(
+            transactions, invoices, finance.cashBalance,
+            getMonthlyExpenseAverage(finance.expense, transactions),
+            currency, loans, inventory, assets, settings?.industry,
+        ),
+        [transactions, invoices, finance.cashBalance, finance.expense, currency, loans, inventory, assets, settings?.industry]
+    );
+
+    const productTrends = useMemo(() => computeProductPriceTrends(inventory, transactions), [inventory, transactions]);
+
+    const externalFactors = useMemo(
+        () => computeExternalFactorsPanel(transactions, settings?.macroAssumptions ?? []),
+        [transactions, settings?.macroAssumptions]
+    );
+
+    const pressure = useMemo(
+        () => computeBusinessPressureMonitor({ diagnosis, productTrends, externalFactors }),
+        [diagnosis, productTrends, externalFactors]
+    );
+
+    const statusMeta = STATUS_META[pressure.headlineStatus];
+
+    // ---- Pricing & discount simulator (question 3) ----
+    const sellableItems = useMemo(() => inventory.filter(i => i.sellingPrice > 0), [inventory]);
+    const [selectedItemId, setSelectedItemId] = useState<string | null>(sellableItems[0]?.id ?? null);
+    const selectedItem = useMemo(() => sellableItems.find(i => i.id === selectedItemId) ?? null, [sellableItems, selectedItemId]);
+
+    const [priceChangeStr, setPriceChangeStr] = useState('-10');
+    const [costChangeStr, setCostChangeStr] = useState('');
+    const [volumeChangeStr, setVolumeChangeStr] = useState('');
+
+    const monthlyUnitsSold = useMemo(() => {
+        if (!selectedItem) return 0;
+        const velocity = computeStockVelocity(selectedItem, transactions, 30);
+        return velocity.tier === 'no-data' ? 0 : Math.round(velocity.avgDailyUnitsSold * 30);
+    }, [selectedItem, transactions]);
+
+    const scenario = useMemo(() => {
+        if (!selectedItem) return null;
+        return simulatePricingScenario({
+            sellingPrice: selectedItem.sellingPrice,
+            costPerUnit: selectedItem.costPrice || 0,
+            monthlyUnitsSold,
+            priceChangePct: parseFloat(priceChangeStr) || 0,
+            costChangePct: parseFloat(costChangeStr) || 0,
+            volumeChangePct: parseFloat(volumeChangeStr) || 0,
+        });
+    }, [selectedItem, monthlyUnitsSold, priceChangeStr, costChangeStr, volumeChangeStr]);
+
+    const verdictColor = scenario
+        ? scenario.verdict === 'improves' ? Colors.income
+        : scenario.verdict === 'unsustainable' ? Colors.danger
+        : scenario.verdict === 'worsens' ? Colors.warning
+        : Colors.textMuted
+        : Colors.textMuted;
+
+    return (
+        <SafeAreaView style={s.safe}>
+            <Header />
+            <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
+                <Text style={s.title}>Business Resilience</Text>
+                <Text style={s.subtitle}>
+                    Understand how inflation and changing demand are really affecting your costs, sales and cash -- and what you can do about it without guessing.
+                </Text>
+
+                {/* Q1/2 -- Pressure Monitor */}
+                <SectionCard icon="activity" title="What's happening right now" subtitle="Pulled from your own recorded numbers, not a guess">
+                    <View style={[s.statusBadge, { backgroundColor: `${statusMeta.color}1A` }]}>
+                        <View style={[s.statusDot, { backgroundColor: statusMeta.color }]} />
+                        <Text style={[s.statusText, { color: statusMeta.color }]}>{statusMeta.label}</Text>
+                    </View>
+                    {pressure.whatIsHappening.map((line, i) => (
+                        <View key={i} style={s.bulletRow}>
+                            <Text style={s.bulletDot}>•</Text>
+                            <Text style={s.bulletText}>{line}</Text>
+                        </View>
+                    ))}
+                    {pressure.externalPressureNote ? (
+                        <Text style={s.externalNote}>{pressure.externalPressureNote}</Text>
+                    ) : (
+                        <TouchableOpacity onPress={() => navigate('macro-assumptions')}>
+                            <Text style={s.linkText}>No inflation or demand assumption logged yet -- add one to factor economic conditions in here →</Text>
+                        </TouchableOpacity>
+                    )}
+                </SectionCard>
+
+                {/* Products to watch */}
+                <SectionCard icon="package" title="Products to watch" subtitle="Items where price, cost or demand have moved enough to matter">
+                    {pressure.productsToWatch.length === 0 ? (
+                        <View style={s.emptyBox}>
+                            <Icon name="check-circle" size={18} color={Colors.income} />
+                            <Text style={s.emptyText}>No products showing a concerning price, cost or demand swing right now.</Text>
+                        </View>
+                    ) : (
+                        pressure.productsToWatch.map(p => {
+                            const meta = p.pattern ? PATTERN_META[p.pattern] : null;
+                            return (
+                                <TouchableOpacity key={p.itemId} style={s.productRow} onPress={() => setSelectedItemId(p.itemId)} activeOpacity={0.7}>
+                                    <View style={[s.productIconWrap, meta && { backgroundColor: `${meta.color}1A` }]}>
+                                        <Icon name={meta?.icon ?? 'package'} size={15} color={meta?.color ?? Colors.textMuted} />
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={s.productName}>{p.itemName}</Text>
+                                        <Text style={s.productDetail}>{p.summary}</Text>
+                                    </View>
+                                    <Icon name="sliders" size={16} color={Colors.textMuted} />
+                                </TouchableOpacity>
+                            );
+                        })
+                    )}
+                </SectionCard>
+
+                {/* Q3 -- Pricing & discount simulator */}
+                <SectionCard icon="sliders" title="Pricing & discount simulator" subtitle="See the real contribution-margin impact before you decide">
+                    {sellableItems.length === 0 ? (
+                        <View style={s.emptyBox}>
+                            <Icon name="inbox" size={18} color={Colors.textMuted} />
+                            <Text style={s.emptyText}>Add products with a selling price in Inventory to test a scenario here.</Text>
+                        </View>
+                    ) : (
+                        <>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipScroll}>
+                                {sellableItems.map(item => (
+                                    <TouchableOpacity
+                                        key={item.id}
+                                        style={[s.chip, selectedItemId === item.id && s.chipActive]}
+                                        onPress={() => setSelectedItemId(item.id)}
+                                    >
+                                        <Text style={[s.chipText, selectedItemId === item.id && s.chipTextActive]}>{item.name}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+
+                            <View style={s.presetRow}>
+                                <TouchableOpacity style={s.presetBtn} onPress={() => { setPriceChangeStr('-10'); setCostChangeStr(''); setVolumeChangeStr(''); }}>
+                                    <Text style={s.presetBtnText}>10% discount</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={s.presetBtn} onPress={() => { setPriceChangeStr('5'); setCostChangeStr(''); setVolumeChangeStr(''); }}>
+                                    <Text style={s.presetBtnText}>5% price rise</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={s.presetBtn} onPress={() => { setPriceChangeStr(''); setCostChangeStr('12'); setVolumeChangeStr(''); }}>
+                                    <Text style={s.presetBtnText}>12% cost inflation</Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            <View style={s.inputRow}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={s.fieldLabel}>Price change %</Text>
+                                    <TextInput style={s.input} value={priceChangeStr} onChangeText={setPriceChangeStr} keyboardType="numeric" placeholder="e.g. -10" placeholderTextColor={Colors.textMuted} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={s.fieldLabel}>Cost change %</Text>
+                                    <TextInput style={s.input} value={costChangeStr} onChangeText={setCostChangeStr} keyboardType="numeric" placeholder="e.g. 12" placeholderTextColor={Colors.textMuted} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={s.fieldLabel}>Expected volume change %</Text>
+                                    <TextInput style={s.input} value={volumeChangeStr} onChangeText={setVolumeChangeStr} keyboardType="numeric" placeholder="optional" placeholderTextColor={Colors.textMuted} />
+                                </View>
+                            </View>
+
+                            {scenario && selectedItem && (
+                                <View style={s.scenarioBox}>
+                                    <View style={s.scenarioRow}>
+                                        <Text style={s.scenarioLabel}>Price</Text>
+                                        <Text style={s.scenarioValue}>{fmt(currency, scenario.originalPrice)} → {fmt(currency, scenario.newPrice)}</Text>
+                                    </View>
+                                    <View style={s.scenarioRow}>
+                                        <Text style={s.scenarioLabel}>Contribution per unit</Text>
+                                        <Text style={s.scenarioValue}>{fmt(currency, scenario.originalContributionPerUnit)} → {fmt(currency, scenario.newContributionPerUnit)}</Text>
+                                    </View>
+                                    <View style={s.scenarioRow}>
+                                        <Text style={s.scenarioLabel}>Margin</Text>
+                                        <Text style={s.scenarioValue}>{scenario.originalMarginPct.toFixed(0)}% → {scenario.newMarginPct.toFixed(0)}%</Text>
+                                    </View>
+                                    <View style={[s.verdictBadge, { backgroundColor: `${verdictColor}1A` }]}>
+                                        <Text style={[s.verdictText, { color: verdictColor }]}>
+                                            {scenario.verdict === 'improves' ? 'Improves total contribution'
+                                                : scenario.verdict === 'worsens' ? 'Worsens total contribution'
+                                                : scenario.verdict === 'unsustainable' ? 'Unsustainable'
+                                                : 'Roughly neutral'}
+                                        </Text>
+                                    </View>
+                                    <Text style={s.scenarioSummary}>{scenario.summary}</Text>
+                                    {monthlyUnitsSold === 0 && (
+                                        <Text style={s.scenarioNote}>No recent sales pace recorded for this item through "Sell" -- break-even and projection figures need that to be meaningful.</Text>
+                                    )}
+                                </View>
+                            )}
+                        </>
+                    )}
+                </SectionCard>
+
+                {/* Q4 -- Resources you already have */}
+                <SectionCard icon="archive" title="Resources you already have" subtitle="Before borrowing, what's already tied up that could be released">
+                    <View style={s.resourceRow}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={s.resourceLabel}>Slow-moving stock</Text>
+                            <Text style={s.resourceNote}>{pressure.slowMovingStockNote}</Text>
+                        </View>
+                        <Text style={s.resourceValue}>{fmt(currency, pressure.slowMovingStockValue)}</Text>
+                    </View>
+                    <View style={s.divider} />
+                    <View style={s.resourceRow}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={s.resourceLabel}>Receivables tied up</Text>
+                            <Text style={s.resourceNote}>{pressure.receivablesNote}</Text>
+                        </View>
+                        <Text style={s.resourceValue}>{fmt(currency, pressure.receivablesTiedUp)}</Text>
+                    </View>
+                </SectionCard>
+
+                {/* Q5 -- External financing */}
+                <SectionCard icon="credit-card" title="If you still need financing" subtitle="How much you could reasonably afford, based on your own numbers">
+                    <TouchableOpacity style={s.financingBtn} onPress={() => navigate('credit-worthiness')} activeOpacity={0.85}>
+                        <Text style={s.financingBtnText}>Check my lending capacity</Text>
+                        <Icon name="arrow-right" size={16} color="#fff" />
+                    </TouchableOpacity>
+                </SectionCard>
+            </ScrollView>
+            <FooterNav />
+        </SafeAreaView>
+    );
+}
+
+const s = StyleSheet.create({
+    safe: { flex: 1, backgroundColor: Colors.bg },
+    scroll: { flex: 1 },
+    pad: { padding: Spacing.md, paddingBottom: 100 },
+    title: { fontSize: 22, fontWeight: 'bold', color: Colors.textPrimary, marginBottom: 6 },
+    subtitle: { fontSize: 13, color: Colors.textMuted, lineHeight: 19, marginBottom: Spacing.lg },
+
+    card: { backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: Spacing.md, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+    cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 },
+    cardIconWrap: { width: 30, height: 30, borderRadius: 8, backgroundColor: 'rgba(37,99,235,0.12)', alignItems: 'center', justifyContent: 'center' },
+    cardTitle: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
+    cardSubtitle: { fontSize: 12, color: Colors.textMuted, marginTop: 2 },
+
+    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, marginBottom: 10 },
+    statusDot: { width: 7, height: 7, borderRadius: 4 },
+    statusText: { fontSize: 12, fontWeight: '700' },
+
+    bulletRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+    bulletDot: { color: Colors.textMuted, fontSize: 13, lineHeight: 19 },
+    bulletText: { flex: 1, fontSize: 13, color: Colors.textSecondary, lineHeight: 19 },
+    externalNote: { fontSize: 12.5, color: Colors.textMuted, marginTop: 6, fontStyle: 'italic', lineHeight: 18 },
+    linkText: { fontSize: 12.5, color: Colors.primary, fontWeight: '600', marginTop: 6, lineHeight: 18 },
+
+    emptyBox: { alignItems: 'center', gap: 6, paddingVertical: 18 },
+    emptyText: { fontSize: 13, color: Colors.textMuted, textAlign: 'center', paddingHorizontal: 20 },
+
+    productRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.border },
+    productIconWrap: { width: 30, height: 30, borderRadius: 8, backgroundColor: Colors.surfaceVariant, alignItems: 'center', justifyContent: 'center' },
+    productName: { fontSize: 13.5, fontWeight: '700', color: Colors.textPrimary },
+    productDetail: { fontSize: 12, color: Colors.textMuted, marginTop: 2, lineHeight: 16 },
+
+    chipScroll: { marginBottom: 12 },
+    chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: Colors.surfaceVariant, borderWidth: 1, borderColor: Colors.border, marginRight: 8 },
+    chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    chipText: { fontSize: 12.5, fontWeight: '700', color: Colors.textSecondary },
+    chipTextActive: { color: '#fff' },
+
+    presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+    presetBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: Colors.primary },
+    presetBtnText: { fontSize: 11.5, fontWeight: '700', color: Colors.primary },
+
+    inputRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+    fieldLabel: { fontSize: 11, fontWeight: '600', color: Colors.textMuted, marginBottom: 4 },
+    input: { borderWidth: 1, borderColor: Colors.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 9, fontSize: 13, color: Colors.textPrimary, backgroundColor: Colors.bg },
+
+    scenarioBox: { backgroundColor: Colors.surfaceVariant, borderRadius: Radius.md, padding: 14, gap: 8 },
+    scenarioRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    scenarioLabel: { fontSize: 12.5, color: Colors.textMuted },
+    scenarioValue: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
+    verdictBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, marginTop: 2 },
+    verdictText: { fontSize: 12, fontWeight: '700' },
+    scenarioSummary: { fontSize: 12.5, color: Colors.textSecondary, lineHeight: 18, marginTop: 2 },
+    scenarioNote: { fontSize: 11.5, color: Colors.textMuted, fontStyle: 'italic', lineHeight: 16 },
+
+    resourceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+    resourceLabel: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
+    resourceNote: { fontSize: 12, color: Colors.textMuted, marginTop: 2, lineHeight: 16 },
+    resourceValue: { fontSize: 16, fontWeight: '800', color: Colors.textPrimary },
+    divider: { height: 1, backgroundColor: Colors.border },
+
+    financingBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: 14 },
+    financingBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+});

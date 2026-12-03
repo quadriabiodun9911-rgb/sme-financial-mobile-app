@@ -102,6 +102,7 @@ export const UNDERSTAND_ITEMS: { label: TranslationKey; icon: IconName; screen: 
     { label: 'navCashFlow',       icon: 'droplet',       screen: 'cashflow',       color: '#3b82f6', desc: 'navCashFlowDesc' },
     { label: 'navInventory',      icon: 'package',       screen: 'inventory',      color: '#f59e0b', desc: 'navInventoryDesc' },
     { label: 'navMarginWatch',    icon: 'shield',        screen: 'margin-watch',   color: '#fb7185', desc: 'navMarginWatchDesc' },
+    { label: 'navBusinessResilience', icon: 'activity',  screen: 'business-resilience', color: '#14b8a6', desc: 'navBusinessResilienceDesc' },
     { label: 'assets',            icon: 'briefcase',     screen: 'assets',         color: '#0ea5e9', desc: 'navAssetsDesc' },
     { label: 'navLoans',          icon: 'percent',       screen: 'loans',          color: '#f97316', desc: 'navLoansDesc' },
     { label: 'navVendorBills',    icon: 'inbox',         screen: 'bills',          color: '#c026d3', desc: 'navVendorBillsDesc' },
