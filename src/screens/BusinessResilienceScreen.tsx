@@ -13,10 +13,14 @@
  * synthesis of financialDiagnosisEngine.ts, productPriceTrend.ts and
  * externalFactorsPanel.ts -- nothing recomputed twice), question 3 is the
  * one genuinely new piece (pricingSimulator.ts's contribution-margin impact
- * calculator), question 4 stays deliberately thin (two numbers, not a new
- * releasable-cash estimator), and question 5 is a link to
- * CreditWorthinessScreen's own existing lending-capacity estimate rather
- * than a second one built here.
+ * calculator), question 4 is internalFinancingEstimator.ts's full
+ * releasable-cash-and-savings estimate -- deliberately framed as "check
+ * this before applying for external financing," since SME loan
+ * requirements are often strict (collateral, credit history, processing
+ * time) in a way an SME may not clear, making internal options the
+ * realistic first move rather than a consolation prize -- and question 5
+ * is a link to CreditWorthinessScreen's own existing lending-capacity
+ * estimate rather than a second one built here.
  *
  * Pure read/calculator screen -- nothing here writes or persists anything
  * (same posture as MarginWatchScreen/CashFlowScreen), so no write-role gate
@@ -38,6 +42,8 @@ import { computeExternalFactorsPanel } from '../utils/externalFactorsPanel';
 import { computeBusinessPressureMonitor } from '../utils/businessPressureMonitor';
 import { simulatePricingScenario } from '../utils/pricingSimulator';
 import { computeStockVelocity } from '../utils/stockVelocity';
+import { computeDiscretionaryCash } from '../utils/discretionaryCash';
+import { computeInternalFinancingEstimate, InternalFinancingOpportunity } from '../utils/internalFinancingEstimator';
 
 function fmt(currency: string, value: number): string {
     if (!Number.isFinite(value)) return '—';
@@ -61,6 +67,19 @@ const STATUS_META: Record<'critical' | 'warning' | 'healthy', { label: string; c
     healthy: { label: 'Looking healthy', color: Colors.income },
 };
 
+function OpportunityRow({ opp, currency }: { opp: InternalFinancingOpportunity; currency: string }) {
+    return (
+        <View style={s.oppRow}>
+            <View style={s.oppHead}>
+                <Text style={s.oppTitle}>{opp.title}</Text>
+                <Text style={s.oppAmount}>{fmt(currency, opp.realisticAmount)}</Text>
+            </View>
+            <Text style={s.oppHaircut}>{opp.haircutNote}</Text>
+            <Text style={s.oppAction}>→ {opp.actionNeeded}</Text>
+        </View>
+    );
+}
+
 function SectionCard({ icon, title, subtitle, children }: { icon: IconName; title: string; subtitle: string; children: React.ReactNode }) {
     return (
         <View style={s.card}>
@@ -77,7 +96,7 @@ function SectionCard({ icon, title, subtitle, children }: { icon: IconName; titl
 }
 
 export default function BusinessResilienceScreen() {
-    const { finance, settings, transactions, invoices, loans, inventory, assets, navigate } = useApp();
+    const { finance, settings, transactions, invoices, loans, bills, inventory, assets, navigate } = useApp();
     const currency = settings?.currency || '₦';
 
     const diagnosis = useMemo(
@@ -102,6 +121,19 @@ export default function BusinessResilienceScreen() {
     );
 
     const statusMeta = STATUS_META[pressure.headlineStatus];
+
+    // ---- Internal financing capacity (question 4) ----
+    const discretionaryCash = useMemo(
+        () => computeDiscretionaryCash(transactions, finance.cashBalance, loans, bills, invoices),
+        [transactions, finance.cashBalance, loans, bills, invoices]
+    );
+    const internalFinancing = useMemo(
+        () => computeInternalFinancingEstimate({
+            discretionaryCashToday: discretionaryCash.discretionaryCash,
+            diagnosis, transactions, invoices, inventory,
+        }),
+        [discretionaryCash.discretionaryCash, diagnosis, transactions, invoices, inventory]
+    );
 
     // ---- Pricing & discount simulator (question 3) ----
     const sellableItems = useMemo(() => inventory.filter(i => i.sellingPrice > 0), [inventory]);
@@ -273,23 +305,46 @@ export default function BusinessResilienceScreen() {
                     )}
                 </SectionCard>
 
-                {/* Q4 -- Resources you already have */}
-                <SectionCard icon="archive" title="Resources you already have" subtitle="Before borrowing, what's already tied up that could be released">
-                    <View style={s.resourceRow}>
-                        <View style={{ flex: 1 }}>
-                            <Text style={s.resourceLabel}>Slow-moving stock</Text>
-                            <Text style={s.resourceNote}>{pressure.slowMovingStockNote}</Text>
-                        </View>
-                        <Text style={s.resourceValue}>{fmt(currency, pressure.slowMovingStockValue)}</Text>
+                {/* Q4 -- Internal financing capacity */}
+                <SectionCard
+                    icon="archive"
+                    title="Stay stable before you borrow"
+                    subtitle="SME loan requirements are often strict -- collateral, credit history, processing time. Check what's already yours to unlock first."
+                >
+                    <View style={s.capacityHeadline}>
+                        <Text style={s.capacityLabel}>Free to spend today</Text>
+                        <Text style={s.capacityValue}>{fmt(currency, internalFinancing.discretionaryCashToday)}</Text>
+                        <Text style={s.capacityNote}>Cash on hand plus what's due soon, minus near-term commitments (burn, loan repayments, pending bills).</Text>
                     </View>
-                    <View style={s.divider} />
-                    <View style={s.resourceRow}>
-                        <View style={{ flex: 1 }}>
-                            <Text style={s.resourceLabel}>Receivables tied up</Text>
-                            <Text style={s.resourceNote}>{pressure.receivablesNote}</Text>
-                        </View>
-                        <Text style={s.resourceValue}>{fmt(currency, pressure.receivablesTiedUp)}</Text>
-                    </View>
+
+                    {internalFinancing.oneTimeCashOpportunities.length > 0 && (
+                        <>
+                            <Text style={s.groupLabel}>ADDITIONAL ONE-TIME CASH, IF ACTED ON</Text>
+                            {internalFinancing.oneTimeCashOpportunities.map(opp => (
+                                <OpportunityRow key={opp.category} opp={opp} currency={currency} />
+                            ))}
+                            <View style={s.divider} />
+                            <View style={s.totalRow}>
+                                <Text style={s.totalLabel}>Total internal capacity</Text>
+                                <Text style={s.totalValue}>{fmt(currency, internalFinancing.totalInternalCapacity)}</Text>
+                            </View>
+                            <Text style={s.resourceNote}>Free-to-spend cash plus the realistic (not best-case) one-time amounts above -- compare this to how much financing you actually need before applying anywhere.</Text>
+                        </>
+                    )}
+
+                    {internalFinancing.recurringMonthlySavingsOpportunities.length > 0 && (
+                        <>
+                            <Text style={[s.groupLabel, { marginTop: 14 }]}>ONGOING MONTHLY SAVINGS, IF ADDRESSED</Text>
+                            {internalFinancing.recurringMonthlySavingsOpportunities.map(opp => (
+                                <OpportunityRow key={opp.category} opp={opp} currency={currency} />
+                            ))}
+                            <Text style={s.resourceNote}>These improve monthly cash flow and loan serviceability going forward -- not a lump sum, so kept separate from the total above.</Text>
+                        </>
+                    )}
+
+                    {internalFinancing.oneTimeCashOpportunities.length === 0 && internalFinancing.recurringMonthlySavingsOpportunities.length === 0 && (
+                        <Text style={s.resourceNote}>{internalFinancing.summary}</Text>
+                    )}
                 </SectionCard>
 
                 {/* Q5 -- External financing */}
@@ -361,9 +416,26 @@ const s = StyleSheet.create({
 
     resourceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
     resourceLabel: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
-    resourceNote: { fontSize: 12, color: Colors.textMuted, marginTop: 2, lineHeight: 16 },
+    resourceNote: { fontSize: 12, color: Colors.textMuted, marginTop: 6, lineHeight: 16 },
     resourceValue: { fontSize: 16, fontWeight: '800', color: Colors.textPrimary },
-    divider: { height: 1, backgroundColor: Colors.border },
+    divider: { height: 1, backgroundColor: Colors.border, marginVertical: 10 },
+
+    capacityHeadline: { backgroundColor: Colors.surfaceVariant, borderRadius: Radius.md, padding: 14, marginBottom: 14 },
+    capacityLabel: { fontSize: 12, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },
+    capacityValue: { fontSize: 24, fontWeight: '800', color: Colors.textPrimary, marginTop: 4 },
+    capacityNote: { fontSize: 12, color: Colors.textMuted, marginTop: 6, lineHeight: 16 },
+    groupLabel: { fontSize: 11, fontWeight: '700', color: Colors.textMuted, letterSpacing: 0.5, marginBottom: 8 },
+
+    oppRow: { marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: Colors.border },
+    oppHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+    oppTitle: { flex: 1, fontSize: 13.5, fontWeight: '700', color: Colors.textPrimary },
+    oppAmount: { fontSize: 15, fontWeight: '800', color: Colors.income },
+    oppHaircut: { fontSize: 12, color: Colors.textMuted, marginTop: 4, lineHeight: 16 },
+    oppAction: { fontSize: 12, color: Colors.primary, fontWeight: '600', marginTop: 4, lineHeight: 16 },
+
+    totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+    totalLabel: { fontSize: 14, fontWeight: '800', color: Colors.textPrimary },
+    totalValue: { fontSize: 18, fontWeight: '800', color: Colors.income },
 
     financingBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: 14 },
     financingBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
