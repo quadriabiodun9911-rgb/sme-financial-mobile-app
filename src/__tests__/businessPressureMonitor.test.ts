@@ -63,23 +63,23 @@ describe('computeBusinessPressureMonitor', () => {
         expect(result.headlineStatus).toBe('healthy');
         expect(result.whatIsHappening).toHaveLength(1);
         expect(result.whatIsHappening[0]).toMatch(/no major sales or cost pressure/i);
-        expect(result.slowMovingStockValue).toBe(0);
-        expect(result.slowMovingStockNote).toMatch(/healthy pace/i);
-        expect(result.receivablesTiedUp).toBe(0);
     });
 
-    it('pulls slow-moving-inventory and slow-paying-customers financialImpact directly, without recomputing', () => {
+    it('orders whatIsHappening by severity (critical first), not by a fixed push order', () => {
+        // Pushed in the "wrong" order on purpose: the minor, low-severity
+        // issue is a diagnosis type that would otherwise be pushed FIRST
+        // (declining-revenue), while the severe one would otherwise be
+        // pushed LAST (slow-paying-customers) -- the sort must still put
+        // the critical one first.
         const result = computeBusinessPressureMonitor({
             diagnosis: makeDiagnosisResult([
-                diag({ id: 'slow-moving-inventory', impact: '₦450,000 trapped in slow stock', financialImpact: 450000, dimension: 'inventory' }),
-                diag({ id: 'slow-paying-customers', impact: '₦200,000 tied up in receivables', financialImpact: 200000, dimension: 'liquidity' }),
+                diag({ id: 'declining-revenue', impact: 'Revenue dipped slightly', severity: 'info', financialImpact: 500 }),
+                diag({ id: 'slow-paying-customers', impact: 'Severe receivables crisis', severity: 'critical', financialImpact: 900000 }),
             ]),
             productTrends: [],
         });
-        expect(result.slowMovingStockValue).toBe(450000);
-        expect(result.slowMovingStockNote).toBe('₦450,000 trapped in slow stock');
-        expect(result.receivablesTiedUp).toBe(200000);
-        expect(result.receivablesNote).toBe('₦200,000 tied up in receivables');
+        expect(result.whatIsHappening[0]).toBe('Severe receivables crisis');
+        expect(result.whatIsHappening[1]).toBe('Revenue dipped slightly');
     });
 
     it('surfaces declining-revenue and expenses-outgrowing-revenue impact lines when flagged', () => {

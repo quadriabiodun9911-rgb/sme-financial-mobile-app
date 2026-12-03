@@ -134,6 +134,31 @@ describe('computeProductPriceTrends', () => {
         expect(result).toHaveLength(0);
     });
 
+    it('anchors windows to the latest recorded transaction, not the real device clock, so stale data is still read correctly', () => {
+        const item = makeItem();
+        // Every transaction is already 45+ days stale relative to the real
+        // device clock -- the account hasn't been touched recently. Two
+        // sales cluster around "45 days ago" (the account's own most
+        // recent activity) and two more around "80 days ago" (its prior
+        // activity). Anchored to the real device clock, both of today's
+        // actually-current sales would get miscategorized as "prior" (they're
+        // more than 30 days before real-today) and the true prior-window
+        // sales would be dropped entirely (more than 60 days before
+        // real-today) -- producing a false "demand collapsed to zero"
+        // reading. Anchored correctly to the latest transaction date, both
+        // windows are populated and roughly stable.
+        const transactions: Transaction[] = [
+            makeSale({ date: todayMinusDays(45), amount: 1200, unitsSold: 1 }),
+            makeSale({ date: todayMinusDays(50), amount: 1200, unitsSold: 1 }),
+            makeSale({ date: todayMinusDays(80), amount: 1200, unitsSold: 1 }),
+            makeSale({ date: todayMinusDays(85), amount: 1200, unitsSold: 1 }),
+        ];
+        const [signal] = computeProductPriceTrends([item], transactions);
+        expect(signal.currentWindowUnitsSold).toBe(2);
+        expect(signal.priorWindowUnitsSold).toBe(2);
+        expect(signal.pattern).not.toBe('demand-decline');
+    });
+
     it('sorts concerning patterns before healthy-growth and no-pattern items', () => {
         const squeezeItem = makeItem({ id: 'squeeze', name: 'Squeeze Item' });
         const growthItem = makeItem({ id: 'growth', name: 'Growth Item' });

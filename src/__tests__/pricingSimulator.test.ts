@@ -75,4 +75,27 @@ describe('simulatePricingScenario', () => {
         expect(result.summary).toMatch(/discount/i);
         expect(result.summary).toMatch(/67%/);
     });
+
+    it('does not flip sign for a price increase that fixes an already loss-making item', () => {
+        // sellingPrice=100, costPerUnit=120 -- already selling at a loss
+        // (contribution=-20). A +25% price rise makes it profitable
+        // (newContribution=+5): a real improvement, not a "cut."
+        const result = simulatePricingScenario({ sellingPrice: 100, costPerUnit: 120, monthlyUnitsSold: 10, priceChangePct: 25 });
+        expect(result.originalContributionPerUnit).toBe(-20);
+        expect(result.newContributionPerUnit).toBe(5);
+        expect(result.contributionDelta).toBe(25); // unambiguously positive -- the real direction of the move
+        expect(result.verdict).toBe('improves');
+        // The summary must not describe this as "cutting" contribution --
+        // the old bug divided by the negative original base and flipped
+        // the wording to contradict the (correct) 'improves' verdict.
+        expect(result.summary).not.toMatch(/cuts/i);
+        expect(result.summary).toMatch(/positive contribution/i);
+    });
+
+    it('still reports unsustainable, not a misleading percentage, when a loss-making item stays loss-making', () => {
+        const result = simulatePricingScenario({ sellingPrice: 100, costPerUnit: 120, monthlyUnitsSold: 10, priceChangePct: 10 });
+        expect(result.newContributionPerUnit).toBeLessThan(0);
+        expect(result.verdict).toBe('unsustainable');
+        expect(result.summary).toMatch(/lose money/i);
+    });
 });

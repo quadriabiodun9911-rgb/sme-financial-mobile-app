@@ -1554,6 +1554,15 @@ export function filterDismissedDiagnoses(diagnoses: RootCauseAnalysis[], dismiss
   return diagnoses.filter(d => !dismissed.has(d.id));
 }
 
+// Looks up one diagnosis by its stable rule id (e.g. 'declining-revenue') --
+// shared here, rather than redeclared in every file that needs to pull one
+// specific diagnosis out of a DiagnosisResult for its own synthesis (e.g.
+// businessPressureMonitor.ts, internalFinancingEstimator.ts), since this
+// module already owns both DiagnosisResult and the id strings themselves.
+export function findDiagnosisById(diagnosis: DiagnosisResult, id: string): RootCauseAnalysis | null {
+  return diagnosis.diagnoses.find(d => d.id === id) ?? null;
+}
+
 export function performFinancialDiagnosis(
   transactions: Transaction[],
   invoices: Invoice[],

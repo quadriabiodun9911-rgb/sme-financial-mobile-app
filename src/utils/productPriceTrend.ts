@@ -31,6 +31,8 @@
  */
 import { InventoryItem, Transaction } from '../types';
 import { localDateStr } from './localDate';
+import { latestTransactionDate } from './finance';
+import { pctChange } from './cashFlowHealth';
 
 export type ProductPriceTrendPattern =
     | 'cost-inflation-squeeze' // cost rising faster than price -- margin being eaten
@@ -71,17 +73,17 @@ const DEFAULT_WINDOW_DAYS = 30;
 const MIN_MOVE_PCT = 5;
 const MIN_VOLUME_DECLINE_PCT = 15;
 
-function pctChange(current: number | null, prior: number | null): number | null {
-    if (current == null || prior == null || prior === 0) return null;
-    return ((current - prior) / prior) * 100;
-}
-
 export function computeProductPriceTrends(
     items: InventoryItem[],
     transactions: Transaction[],
     windowDays: number = DEFAULT_WINDOW_DAYS,
 ): ProductPriceTrendSignal[] {
-    const today = new Date();
+    // Anchored to the latest recorded transaction, not the device clock --
+    // an account whose data lags real-world today would otherwise find
+    // zero sales in both windows for every item and go silently inert
+    // (same fix forecastSummary.ts already applies before calling
+    // computeDiscountTrend with the identical two-window comparison).
+    const today = latestTransactionDate(transactions) ?? new Date();
     const currentStart = new Date(today);
     currentStart.setDate(currentStart.getDate() - windowDays);
     const priorStart = new Date(today);
@@ -90,14 +92,29 @@ export function computeProductPriceTrends(
     const currentStartStr = localDateStr(currentStart);
     const priorStartStr = localDateStr(priorStart);
 
+    // Group qualifying sales ONCE (O(transactions)) instead of re-filtering
+    // the full transactions array once per inventory item (O(items x
+    // transactions), noticeable once both lists are a few hundred/thousand
+    // long). Mirrors the exact same matching rule as before: a sale with
+    // inventoryItemId is keyed by that id; an older sale without one falls
+    // back to its exact `Sale: {name}` description.
+    const byItemId = new Map<string, Transaction[]>();
+    const byDescription = new Map<string, Transaction[]>();
+    for (const t of transactions) {
+        if (t.type !== 'income' || t.transactionCategory !== 'sale' || t.date < priorStartStr) continue;
+        const key = t.inventoryItemId ?? t.description;
+        const map = t.inventoryItemId ? byItemId : byDescription;
+        const bucket = map.get(key);
+        if (bucket) bucket.push(t); else map.set(key, [t]);
+    }
+
     const signals: ProductPriceTrendSignal[] = [];
 
     for (const item of items) {
-        const saleDescription = `Sale: ${item.name}`;
-        const sales = transactions.filter(t => {
-            if (t.type !== 'income' || t.transactionCategory !== 'sale' || t.date < priorStartStr) return false;
-            return t.inventoryItemId ? t.inventoryItemId === item.id : t.description === saleDescription;
-        });
+        const sales = [
+            ...(byItemId.get(item.id) ?? []),
+            ...(byDescription.get(`Sale: ${item.name}`) ?? []),
+        ];
 
         const currentWindow = sales.filter(t => t.date >= currentStartStr);
         const priorWindow = sales.filter(t => t.date < currentStartStr);
@@ -125,8 +142,10 @@ export function computeProductPriceTrends(
         const prior = summarizeWindow(priorWindow);
 
         const volumeChangePct = prior.units > 0 ? ((cur.units - prior.units) / prior.units) * 100 : null;
-        const priceChangePct = pctChange(cur.avgSellingPrice, prior.avgSellingPrice);
-        const costChangePct = pctChange(cur.avgCostPerUnit, prior.avgCostPerUnit);
+        const priceChangePct = cur.avgSellingPrice != null && prior.avgSellingPrice != null
+            ? pctChange(cur.avgSellingPrice, prior.avgSellingPrice) : null;
+        const costChangePct = cur.avgCostPerUnit != null && prior.avgCostPerUnit != null
+            ? pctChange(cur.avgCostPerUnit, prior.avgCostPerUnit) : null;
         const marginChangePct = cur.marginPct != null && prior.marginPct != null ? cur.marginPct - prior.marginPct : null;
 
         let pattern: ProductPriceTrendPattern = null;

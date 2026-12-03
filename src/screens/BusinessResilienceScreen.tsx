@@ -42,8 +42,9 @@ import { computeExternalFactorsPanel } from '../utils/externalFactorsPanel';
 import { computeBusinessPressureMonitor } from '../utils/businessPressureMonitor';
 import { simulatePricingScenario } from '../utils/pricingSimulator';
 import { computeStockVelocity } from '../utils/stockVelocity';
-import { computeDiscretionaryCash } from '../utils/discretionaryCash';
+import { computeInternalFundingAssessment, InternalFundingSource } from '../utils/internalFundingAssessment';
 import { computeInternalFinancingEstimate, InternalFinancingOpportunity } from '../utils/internalFinancingEstimator';
+import { showAlert } from '../utils/webAlert';
 
 function fmt(currency: string, value: number): string {
     if (!Number.isFinite(value)) return '—';
@@ -67,15 +68,44 @@ const STATUS_META: Record<'critical' | 'warning' | 'healthy', { label: string; c
     healthy: { label: 'Looking healthy', color: Colors.income },
 };
 
+const CONFIDENCE_LABEL: Record<InternalFundingSource['confidence'], string> = {
+    available: 'Available now',
+    identified: 'Needs collecting',
+    estimate: 'Needs selling',
+};
+const CONFIDENCE_COLOR: Record<InternalFundingSource['confidence'], string> = {
+    available: Colors.income,
+    identified: Colors.primary,
+    estimate: Colors.warning,
+};
+
 function OpportunityRow({ opp, currency }: { opp: InternalFinancingOpportunity; currency: string }) {
     return (
         <View style={s.oppRow}>
             <View style={s.oppHead}>
                 <Text style={s.oppTitle}>{opp.title}</Text>
-                <Text style={s.oppAmount}>{fmt(currency, opp.realisticAmount)}</Text>
+                <Text style={s.oppAmount}>{fmt(currency, opp.amount)}</Text>
             </View>
-            <Text style={s.oppHaircut}>{opp.haircutNote}</Text>
+            <Text style={s.oppHaircut}>{opp.note}</Text>
             <Text style={s.oppAction}>→ {opp.actionNeeded}</Text>
+        </View>
+    );
+}
+
+// A row straight from the existing, real computeInternalFundingAssessment --
+// same confidence vocabulary and amounts the dedicated Internal Funding
+// screen already shows, never a second, independently-derived figure.
+function FundingSourceRow({ source, currency }: { source: InternalFundingSource; currency: string }) {
+    return (
+        <View style={s.oppRow}>
+            <View style={s.oppHead}>
+                <Text style={s.oppTitle}>{source.label}</Text>
+                <Text style={s.oppAmount}>{fmt(currency, source.amount)}</Text>
+            </View>
+            <View style={[s.confidenceBadge, { backgroundColor: `${CONFIDENCE_COLOR[source.confidence]}1A` }]}>
+                <Text style={[s.confidenceText, { color: CONFIDENCE_COLOR[source.confidence] }]}>{CONFIDENCE_LABEL[source.confidence]}</Text>
+            </View>
+            <Text style={s.oppHaircut}>{source.note}</Text>
         </View>
     );
 }
@@ -96,7 +126,7 @@ function SectionCard({ icon, title, subtitle, children }: { icon: IconName; titl
 }
 
 export default function BusinessResilienceScreen() {
-    const { finance, settings, transactions, invoices, loans, bills, inventory, assets, navigate } = useApp();
+    const { finance, settings, transactions, invoices, loans, bills, inventory, assets, cashPockets, navigate } = useApp();
     const currency = settings?.currency || '₦';
 
     const diagnosis = useMemo(
@@ -122,17 +152,24 @@ export default function BusinessResilienceScreen() {
 
     const statusMeta = STATUS_META[pressure.headlineStatus];
 
-    // ---- Internal financing capacity (question 4) ----
-    const discretionaryCash = useMemo(
-        () => computeDiscretionaryCash(transactions, finance.cashBalance, loans, bills, invoices),
-        [transactions, finance.cashBalance, loans, bills, invoices]
+    // ---- Internal financing capacity (question 4) -- same inputs, same
+    // engine (computeInternalFundingAssessment) the dedicated Internal
+    // Funding screen itself uses, so the two never disagree. ----
+    const pocketsTotal = useMemo(() => (cashPockets ?? []).reduce((sum, p) => sum + p.amount, 0), [cashPockets]);
+    const effectiveCash = finance.cashBalance + pocketsTotal;
+    const emergencyBufferTarget = parseFloat(settings?.minReserve || '') || 0;
+
+    const fundingAssessment = useMemo(
+        () => computeInternalFundingAssessment(transactions, inventory, invoices, loans, bills, effectiveCash, emergencyBufferTarget),
+        [transactions, inventory, invoices, loans, bills, effectiveCash, emergencyBufferTarget]
     );
     const internalFinancing = useMemo(
-        () => computeInternalFinancingEstimate({
-            discretionaryCashToday: discretionaryCash.discretionaryCash,
-            diagnosis, transactions, invoices, inventory,
-        }),
-        [discretionaryCash.discretionaryCash, diagnosis, transactions, invoices, inventory]
+        () => computeInternalFinancingEstimate({ fundingAssessment, diagnosis, transactions }),
+        [fundingAssessment, diagnosis, transactions]
+    );
+    const additionalFundingSources = useMemo(
+        () => fundingAssessment.sources.filter(src => src.key !== 'availableCash' && src.amount > 0),
+        [fundingAssessment.sources]
     );
 
     // ---- Pricing & discount simulator (question 3) ----
@@ -209,8 +246,15 @@ export default function BusinessResilienceScreen() {
                     ) : (
                         pressure.productsToWatch.map(p => {
                             const meta = p.pattern ? PATTERN_META[p.pattern] : null;
+                            const handlePress = () => {
+                                if (sellableItems.some(i => i.id === p.itemId)) {
+                                    setSelectedItemId(p.itemId);
+                                } else {
+                                    showAlert('No current price set', "This item doesn't have a current selling price, so it can't be tested in the pricing simulator below. Set a price for it in Inventory first.");
+                                }
+                            };
                             return (
-                                <TouchableOpacity key={p.itemId} style={s.productRow} onPress={() => setSelectedItemId(p.itemId)} activeOpacity={0.7}>
+                                <TouchableOpacity key={p.itemId} style={s.productRow} onPress={handlePress} activeOpacity={0.7}>
                                     <View style={[s.productIconWrap, meta && { backgroundColor: `${meta.color}1A` }]}>
                                         <Icon name={meta?.icon ?? 'package'} size={15} color={meta?.color ?? Colors.textMuted} />
                                     </View>
@@ -313,22 +357,29 @@ export default function BusinessResilienceScreen() {
                 >
                     <View style={s.capacityHeadline}>
                         <Text style={s.capacityLabel}>Free to spend today</Text>
-                        <Text style={s.capacityValue}>{fmt(currency, internalFinancing.discretionaryCashToday)}</Text>
+                        <Text style={s.capacityValue}>{fmt(currency, fundingAssessment.discretionary.discretionaryCash)}</Text>
                         <Text style={s.capacityNote}>Cash on hand plus what's due soon, minus near-term commitments (burn, loan repayments, pending bills).</Text>
                     </View>
 
-                    {internalFinancing.oneTimeCashOpportunities.length > 0 && (
+                    {fundingAssessment.stabilityWarning && (
+                        <View style={s.warningBox}>
+                            <Icon name="alert-triangle" size={16} color={Colors.warning} />
+                            <Text style={s.warningText}>{fundingAssessment.stabilityWarning}</Text>
+                        </View>
+                    )}
+
+                    {additionalFundingSources.length > 0 && (
                         <>
                             <Text style={s.groupLabel}>ADDITIONAL ONE-TIME CASH, IF ACTED ON</Text>
-                            {internalFinancing.oneTimeCashOpportunities.map(opp => (
-                                <OpportunityRow key={opp.category} opp={opp} currency={currency} />
+                            {additionalFundingSources.map(source => (
+                                <FundingSourceRow key={source.key} source={source} currency={currency} />
                             ))}
                             <View style={s.divider} />
                             <View style={s.totalRow}>
                                 <Text style={s.totalLabel}>Total internal capacity</Text>
-                                <Text style={s.totalValue}>{fmt(currency, internalFinancing.totalInternalCapacity)}</Text>
+                                <Text style={s.totalValue}>{fmt(currency, fundingAssessment.totalPotentialInternalFunding)}</Text>
                             </View>
-                            <Text style={s.resourceNote}>Free-to-spend cash plus the realistic (not best-case) one-time amounts above -- compare this to how much financing you actually need before applying anywhere.</Text>
+                            <Text style={s.resourceNote}>Free-to-spend cash plus the sources above -- compare this to how much financing you actually need before applying anywhere.</Text>
                         </>
                     )}
 
@@ -342,9 +393,13 @@ export default function BusinessResilienceScreen() {
                         </>
                     )}
 
-                    {internalFinancing.oneTimeCashOpportunities.length === 0 && internalFinancing.recurringMonthlySavingsOpportunities.length === 0 && (
-                        <Text style={s.resourceNote}>{internalFinancing.summary}</Text>
+                    {additionalFundingSources.length === 0 && internalFinancing.recurringMonthlySavingsOpportunities.length === 0 && (
+                        <Text style={s.resourceNote}>No additional internal cash or savings opportunities flagged right now beyond what you already have free to spend.</Text>
                     )}
+
+                    <TouchableOpacity onPress={() => navigate('internal-funding')} style={{ marginTop: 14 }}>
+                        <Text style={s.linkText}>See the full Internal Funding breakdown (including stability checks and insurance coverage) →</Text>
+                    </TouchableOpacity>
                 </SectionCard>
 
                 {/* Q5 -- External financing */}
@@ -425,6 +480,12 @@ const s = StyleSheet.create({
     capacityValue: { fontSize: 24, fontWeight: '800', color: Colors.textPrimary, marginTop: 4 },
     capacityNote: { fontSize: 12, color: Colors.textMuted, marginTop: 6, lineHeight: 16 },
     groupLabel: { fontSize: 11, fontWeight: '700', color: Colors.textMuted, letterSpacing: 0.5, marginBottom: 8 },
+
+    warningBox: { flexDirection: 'row', gap: 8, backgroundColor: 'rgba(245,158,11,0.1)', borderRadius: Radius.md, padding: 12, marginBottom: 14 },
+    warningText: { flex: 1, fontSize: 12.5, color: Colors.textSecondary, lineHeight: 18 },
+
+    confidenceBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginTop: 4, marginBottom: 2 },
+    confidenceText: { fontSize: 10.5, fontWeight: '700' },
 
     oppRow: { marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: Colors.border },
     oppHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },

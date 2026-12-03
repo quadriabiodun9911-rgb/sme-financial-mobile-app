@@ -22,6 +22,7 @@
  * increase, a supplier cost-inflation pass-through, or any combination --
  * never five separate near-duplicate functions for what is one calculation.
  */
+import { computeMarginPct } from './priceHistory';
 
 export interface PricingBaseline {
     sellingPrice: number;
@@ -56,8 +57,15 @@ export interface PricingScenarioResult {
     newContributionPerUnit: number;
     originalMarginPct: number;
     newMarginPct: number;
-    // How much contribution PER UNIT moved, signed -- the "sticker discount
-    // vs. real margin hit" gap the summary leads with.
+    // How much contribution PER UNIT moved, in absolute ₦ terms, signed
+    // (positive = improved) -- unlike contributionChangePct below, this
+    // sign is always correct regardless of whether the original
+    // contribution was positive or negative.
+    contributionDelta: number;
+    // The same move expressed as a %, meaningful ONLY when the ORIGINAL
+    // contribution per unit was positive -- 0 otherwise (see buildSummary,
+    // which switches to describing contributionDelta directly in that case
+    // rather than a % change against a non-positive base, which flips sign).
     contributionChangePct: number;
     // Units needed per month, at the NEW contribution per unit, to generate
     // the SAME total contribution the business generates today -- not more
@@ -101,11 +109,23 @@ export function simulatePricingScenario(input: PricingScenarioInput): PricingSce
     const originalContributionPerUnit = sellingPrice - costPerUnit;
     const newContributionPerUnit = newPrice - newCostPerUnit;
 
-    const originalMarginPct = sellingPrice > 0 ? (originalContributionPerUnit / sellingPrice) * 100 : 0;
-    const newMarginPct = newPrice > 0 ? (newContributionPerUnit / newPrice) * 100 : 0;
+    const originalMarginPct = computeMarginPct(sellingPrice, costPerUnit);
+    const newMarginPct = computeMarginPct(newPrice, newCostPerUnit);
 
-    const contributionChangePct = originalContributionPerUnit !== 0
-        ? ((newContributionPerUnit - originalContributionPerUnit) / originalContributionPerUnit) * 100
+    // The raw change in contribution per unit -- its SIGN is always
+    // unambiguous (positive = improved, negative = declined), unlike a %
+    // change computed against a possibly-negative original base below.
+    const contributionDelta = newContributionPerUnit - originalContributionPerUnit;
+
+    // A "% off your contribution" claim only means what it says when the
+    // ORIGINAL contribution was itself positive -- dividing by a negative
+    // or zero base flips the sign (e.g. a loss-making item's contribution
+    // moving from -20 to -10 is a real improvement, but (−10−(−20))/−20×100
+    // = −50%, which would read as "cuts 50% off," backwards). Kept 0 in
+    // that case; buildSummary below switches to describing contributionDelta
+    // directly instead of this percentage whenever the base isn't positive.
+    const contributionChangePct = originalContributionPerUnit > 0
+        ? (contributionDelta / originalContributionPerUnit) * 100
         : 0;
 
     const originalMonthlyContribution = originalContributionPerUnit * monthlyUnitsSold;
@@ -138,6 +158,8 @@ export function simulatePricingScenario(input: PricingScenarioInput): PricingSce
     const summary = buildSummary({
         priceChangePct,
         contributionChangePct,
+        contributionDelta,
+        originalContributionPerUnit,
         newContributionPerUnit,
         breakEvenVolumeChangePct,
         verdict,
@@ -152,6 +174,7 @@ export function simulatePricingScenario(input: PricingScenarioInput): PricingSce
         newContributionPerUnit,
         originalMarginPct,
         newMarginPct,
+        contributionDelta,
         contributionChangePct,
         breakEvenUnitsToMatchContribution,
         breakEvenVolumeChangePct,
@@ -167,11 +190,13 @@ export function simulatePricingScenario(input: PricingScenarioInput): PricingSce
 function buildSummary(args: {
     priceChangePct: number;
     contributionChangePct: number;
+    contributionDelta: number;
+    originalContributionPerUnit: number;
     newContributionPerUnit: number;
     breakEvenVolumeChangePct: number | null;
     verdict: PricingVerdict;
 }): string {
-    const { priceChangePct, contributionChangePct, newContributionPerUnit, breakEvenVolumeChangePct, verdict } = args;
+    const { priceChangePct, contributionChangePct, contributionDelta, originalContributionPerUnit, newContributionPerUnit, breakEvenVolumeChangePct, verdict } = args;
 
     if (verdict === 'unsustainable') {
         return newContributionPerUnit < 0
@@ -180,7 +205,22 @@ function buildSummary(args: {
     }
 
     const direction = priceChangePct < 0 ? 'discount' : priceChangePct > 0 ? 'price increase' : 'change';
-    const contributionWord = contributionChangePct < 0 ? 'cuts' : contributionChangePct > 0 ? 'adds' : 'leaves';
+    // contributionDelta's sign is always correct (positive = improved);
+    // contributionChangePct's sign only is too when the ORIGINAL
+    // contribution was positive -- dividing by a non-positive base flips
+    // it. The only way to reach here (verdict isn't 'unsustainable') with
+    // a non-positive original base is a price rise that crossed the item
+    // from loss-making into profitable, which gets its own direct wording
+    // instead of a misleading/huge percentage.
+    if (originalContributionPerUnit <= 0) {
+        const contributionLine = `This ${direction} moves this item from losing money (or breaking even) on every unit to a positive contribution per unit`;
+        if (breakEvenVolumeChangePct == null) {
+            return `${contributionLine} -- there's no recent sales pace recorded for this item to compare against.`;
+        }
+        return `${contributionLine}, worth testing against your actual sales pace before relying on it.`;
+    }
+
+    const contributionWord = contributionDelta < 0 ? 'cuts' : contributionDelta > 0 ? 'adds' : 'leaves';
     const contributionLine = `This ${direction} ${contributionWord} ${Math.abs(contributionChangePct).toFixed(0)}% off your contribution per unit`;
 
     if (breakEvenVolumeChangePct == null) {

@@ -336,6 +336,12 @@ export const FEATURE_INDEX: FeatureEntry[] = [
         screen: 'margin-watch',
     },
     {
+        id: 'business-resilience', label: 'Business Resilience', icon: '🧭',
+        description: 'What rising costs and falling demand are doing to your sales and margins, a pricing/discount impact simulator, and what to check before applying for a loan',
+        keywords: ['inflation', 'low sales', 'declining revenue', 'pricing simulator', 'discount impact', 'contribution margin', 'break-even', 'price increase', 'demand decline', 'before borrowing', 'economic conditions'],
+        screen: 'business-resilience',
+    },
+    {
         id: 'internal-funding', label: 'Internal Funding & Financial Stability', icon: '🔓',
         description: 'How much the business could realistically fund itself before borrowing, plus the stability indicators that say whether using it would weaken the business',
         keywords: ['internal financing', 'financial stability', 'funding gap', 'should I borrow', 'reserve', 'working capital', 'cash runway', 'debt service coverage', 'inventory turnover', 'before borrowing'],
