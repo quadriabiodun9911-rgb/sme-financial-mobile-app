@@ -1,4 +1,4 @@
-import { Transaction, InventoryItem, InventoryBatch } from '../types';
+import { Transaction, InventoryItem, InventoryBatch, SavedRecipe } from '../types';
 import { computeDiscountAmount, DiscountType } from './saleDiscount';
 import { consumeFifo, getEffectiveBatches, recomputeCostPrice } from './inventoryCosting';
 import { ReceiptLine } from './receiptBuilder';
@@ -44,6 +44,12 @@ export interface CheckoutInput {
     // own comment for why this is never auto-derived from the logged-in session.
     staffId?: string;
     staffNameLabel?: string;
+    // Inventory's saved menu-item costings (RecipeCostCalculator) -- when a
+    // sold product line's id matches a recipe's linkedInventoryItemId, that
+    // recipe's ingredients are depleted below too, scaled by how many were
+    // sold. Optional and additive: a product with no matching recipe behaves
+    // exactly as before (only its own stock moves).
+    savedRecipes?: SavedRecipe[];
 }
 
 export interface CheckoutInventoryUpdate {
@@ -120,6 +126,59 @@ export function buildCheckoutResult(input: CheckoutInput): CheckoutResult {
             lineCosts.push({ totalCost, inventoryItemId: item.id });
         } else {
             lineCosts.push({ totalCost: 0, serviceId: line.id });
+        }
+    }
+
+    // Ingredient-level stock depletion -- a sold dish's OWN stock (handled
+    // above, same as any other product) is tracked separately from the raw
+    // ingredients that actually went into it; until now, selling "Jollof
+    // Rice & Chicken" never touched the rice, chicken, or oil stock behind
+    // it at all. For every sold line that matches a saved recipe's
+    // linkedInventoryItemId, deplete each ingredient by recipe quantity ×
+    // units sold. Aggregated by ingredient ACROSS THE WHOLE CART first
+    // (not dish-by-dish) so two different dishes sharing an ingredient, or
+    // the same ingredient also being sold directly as its own retail line,
+    // are each consumed via exactly one FIFO pass -- not independently
+    // computed passes that would each start from the same stale pre-sale
+    // batches and silently overwrite one another's `inventoryUpdates` entry.
+    if (input.savedRecipes && input.savedRecipes.length > 0) {
+        const neededByIngredient = new Map<string, number>();
+        for (const line of cart) {
+            if (line.kind !== 'product') continue;
+            const recipe = input.savedRecipes.find(r => r.linkedInventoryItemId === line.id);
+            if (!recipe) continue;
+            for (const ing of recipe.ingredients) {
+                if (!ing.inventoryItemId || ing.quantity <= 0) continue;
+                const needed = ing.quantity * line.quantity;
+                neededByIngredient.set(ing.inventoryItemId, (neededByIngredient.get(ing.inventoryItemId) ?? 0) + needed);
+            }
+        }
+
+        for (const [ingredientId, neededQty] of neededByIngredient) {
+            const baseItem = input.inventory.find(i => i.id === ingredientId);
+            if (!baseItem) {
+                throw new CheckoutValidationError('A recipe ingredient is no longer in Inventory -- fix the recipe in Inventory before completing this sale.');
+            }
+            // Start from this ingredient's state AFTER any direct-sale
+            // deduction already queued above -- not the original `input.
+            // inventory` snapshot, which would ignore that deduction and
+            // double-allow stock that's already spoken for.
+            const existingUpdateIdx = inventoryUpdates.findIndex(u => u.id === ingredientId);
+            const effectiveItem = existingUpdateIdx >= 0
+                ? { ...baseItem, quantity: inventoryUpdates[existingUpdateIdx].quantity, batches: inventoryUpdates[existingUpdateIdx].batches, costPrice: inventoryUpdates[existingUpdateIdx].costPrice }
+                : baseItem;
+            if (neededQty > effectiveItem.quantity) {
+                throw new CheckoutValidationError(`Only ${effectiveItem.quantity} ${effectiveItem.unit} of ${effectiveItem.name} in stock -- not enough to prepare this order.`);
+            }
+            const { batches: newBatches } = consumeFifo(getEffectiveBatches(effectiveItem), neededQty);
+            const updated: CheckoutInventoryUpdate = {
+                id: ingredientId,
+                quantity: effectiveItem.quantity - neededQty,
+                batches: newBatches,
+                costPrice: recomputeCostPrice(newBatches, effectiveItem.costPrice),
+            };
+            if (existingUpdateIdx >= 0) inventoryUpdates[existingUpdateIdx] = updated;
+            else inventoryUpdates.push(updated);
         }
     }
 

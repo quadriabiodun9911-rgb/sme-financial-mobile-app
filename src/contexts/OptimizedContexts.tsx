@@ -10,7 +10,7 @@
 
 import React, { createContext, useContext, useState, useMemo, useEffect, useRef, useCallback, ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { User, Invoice, InvoiceStatus, Bill, Transaction, Loan, Asset, Budget, InventoryItem, FinanceData, BusinessSettings, FinancialGoal, FinancingContextData, MerchantFinancingApplication, FinancingOutcomeInput, LoanPurpose, StaffMember, PayrollRun, PayrollItem, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, UserRole, Screen, Account, JournalEntry, JournalLine, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location, ServiceItem } from '../types';
+import { User, Invoice, InvoiceStatus, Bill, Transaction, Loan, Asset, Budget, InventoryItem, FinanceData, BusinessSettings, FinancialGoal, FinancingContextData, MerchantFinancingApplication, FinancingOutcomeInput, LoanPurpose, StaffMember, PayrollRun, PayrollItem, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, UserRole, Screen, Account, JournalEntry, JournalLine, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location, ServiceItem, OpenTab, OpenTabLine } from '../types';
 import { computeFinance, computeAssetCurrentValue, countActiveMonths, getMonthlyExpenseAverage, computeRiskScore, computeLoanPaymentSplit } from '../utils/finance';
 import { buildDefaultChartOfAccounts } from '../utils/chartOfAccounts';
 import {
@@ -50,6 +50,7 @@ import {
   loadLocations, saveLocations, deleteLocationRemote,
   loadSelectedLocationId, saveSelectedLocationId,
   loadServices, saveServices, deleteServiceRemote,
+  loadOpenTabs, saveOpenTabs, deleteOpenTabRemote,
   loadCapitalCommitments, saveCapitalCommitments,
   loadReadinessHistory, saveReadinessHistory,
   loadForecastHistory, saveForecastHistory,
@@ -198,6 +199,10 @@ interface FinanceContextValue {
   addService: (s: Omit<ServiceItem, 'id' | 'createdAt' | 'updatedAt'>) => void;
   updateService: (id: string, patch: Partial<Pick<ServiceItem, 'name' | 'description' | 'price' | 'category'>>) => void;
   deleteService: (id: string) => void;
+  openTabs: OpenTab[];
+  addOpenTab: (label: string, locationId?: string) => string;
+  updateOpenTabLines: (id: string, lines: OpenTabLine[]) => void;
+  closeOpenTab: (id: string) => void;
   addStaff: (s: Omit<StaffMember, 'id' | 'createdAt'>) => void;
   updateStaff: (id: string, patch: Partial<StaffMember>) => void;
   deleteStaff: (id: string) => void;
@@ -351,6 +356,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [currencyAccounts, setCurrencyAccounts] = useState<CurrencyAccount[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
+  const [openTabs, setOpenTabs] = useState<OpenTab[]>([]);
   // Which location's data the UI is currently scoped to -- null means "All
   // Locations" (today's unfiltered behavior, and the only state that ever
   // existed before this feature). A per-device view preference, never
@@ -527,7 +533,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         if (l) setLoans(l.map((x) => ({ ...x, payments: x.payments ?? [] })));
         if (b) setBudgets(b);
         if (inv) setInventory(inv);
-        const [st, pr, cp, ca, cc, rh, fh, dch, hsh, bdp, rwo, iwd, pc, sa, loc, svc] = await Promise.all([
+        const [st, pr, cp, ca, cc, rh, fh, dch, hsh, bdp, rwo, iwd, pc, sa, loc, svc, ot] = await Promise.all([
           isStaffRole ? Promise.resolve(null) : loadStaff(),
           isStaffRole ? Promise.resolve(null) : loadPayrollRuns(),
           isStaffRole ? Promise.resolve(null) : loadCashPockets(),
@@ -546,6 +552,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           // Same reasoning as locations -- a service catalog is what staff
           // sell FROM at checkout, not a financial record to withhold.
           loadServices(),
+          // Same reasoning again -- an open tab is operational state staff
+          // rings sales against, not a financial record to withhold.
+          loadOpenTabs(),
         ]);
         if (st) setStaff(st);
         if (pr) setPayrollRuns(pr);
@@ -554,6 +563,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         if (cc) setCapitalCommitments(cc);
         if (loc) setLocations(loc);
         if (svc) setServices(svc);
+        if (ot) setOpenTabs(ot);
         if (rh) setReadinessHistory(rh);
         if (fh) setForecastHistory(fh);
         if (dch) setDataConfidenceHistory(dch);
@@ -643,6 +653,11 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   // (loaded above with no such gate) but adding/editing/removing a service
   // is an owner/manager decision, same reasoning as opening a new location.
   useEffect(() => { if (hydrated && !isDemoMode && !isStaffRole) saveServices(services).catch(() => {}); }, [services, hydrated, isDemoMode, isStaffRole]);
+  // NOT staff-gated, unlike locations/services above -- adding to, or
+  // closing, a tab IS the routine staff work of ringing up a sale (same
+  // reasoning as transactions/inventory above), not an owner/manager
+  // decision like opening a location or editing the service catalog.
+  useEffect(() => { if (hydrated && !isDemoMode) saveOpenTabs(openTabs).catch(() => {}); }, [openTabs, hydrated, isDemoMode]);
 
   // selectedLocationId is a per-device view preference (see its own comment
   // above), loaded once on mount independent of the account-identity
@@ -1317,6 +1332,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       currencyAccounts,
       locations,
       services,
+      openTabs,
       addStaff: (s) => setStaff((prev) => [...prev, { ...s, id: genId(), createdAt: new Date().toISOString() } as StaffMember]),
       updateStaff: (id, patch) => setStaff((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x))),
       deleteStaff: (id) => {
@@ -1388,6 +1404,21 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       deleteService: (id) => {
         setServices((prev) => prev.filter((s) => s.id !== id));
         if (!isDemoMode) deleteServiceRemote(id).catch(() => {});
+      },
+      // Returns the new tab's id synchronously (genId() runs here, not
+      // inside the setOpenTabs updater) so the caller -- Checkout opening a
+      // brand-new tab -- can switch straight to editing it in the same tap,
+      // without waiting on a render to read the id back out of state.
+      addOpenTab: (label, locationId) => {
+        const id = genId();
+        const now = new Date().toISOString();
+        setOpenTabs((prev) => [...prev, { id, label, lines: [], locationId, openedAt: now, updatedAt: now }]);
+        return id;
+      },
+      updateOpenTabLines: (id, lines) => setOpenTabs((prev) => prev.map((t) => (t.id === id ? { ...t, lines, updatedAt: new Date().toISOString() } : t))),
+      closeOpenTab: (id) => {
+        setOpenTabs((prev) => prev.filter((t) => t.id !== id));
+        if (!isDemoMode) deleteOpenTabRemote(id).catch(() => {});
       },
       addCurrencyAccount: (label, currencyCode, balance, exchangeRateToBase) => setCurrencyAccounts((prev) => [...prev, { id: genId(), label, currencyCode, balance, exchangeRateToBase, updatedAt: new Date().toISOString() }]),
       updateCurrencyAccount: (id, patch) => setCurrencyAccounts((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: new Date().toISOString() } : a))),
@@ -1518,7 +1549,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         });
       },
     }),
-    [transactions, assets, loans, budgets, inventory, staff, payrollRuns, cashPockets, currencyAccounts, locations, services, selectedLocationId, capitalCommitments, readinessHistory, forecastHistory, dataConfidenceHistory, healthScoreHistory, recordHealthScoreSnapshot, financing, syncUserId, finance, isDemoMode, settingsForFinance?.settings?.currency, hydrated, accounts, journalEntries, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, productionCycles, stockAdjustments]
+    [transactions, assets, loans, budgets, inventory, staff, payrollRuns, cashPockets, currencyAccounts, locations, services, openTabs, selectedLocationId, capitalCommitments, readinessHistory, forecastHistory, dataConfidenceHistory, healthScoreHistory, recordHealthScoreSnapshot, financing, syncUserId, finance, isDemoMode, settingsForFinance?.settings?.currency, hydrated, accounts, journalEntries, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, productionCycles, stockAdjustments]
   );
 
   return (
@@ -2045,6 +2076,10 @@ function getInitialScreenFromUrl(): Screen {
   // once the boot effect saw an existing session), with no confirmation
   // that anything had happened at all.
   if (path === '/payment-complete') return 'payment-complete';
+  // A business's public storefront link (see StorefrontSettingsScreen) --
+  // reached by an anonymous customer with no login at all, same as
+  // payment-complete above.
+  if (path.startsWith('/store/')) return 'storefront';
   return 'landing';
 }
 
@@ -2058,6 +2093,10 @@ function getInitialNavParamsFromUrl(): any {
   if (path === '/payment-complete') {
     const q = new URLSearchParams(window.location.search);
     return { status: q.get('status'), txRef: q.get('tx_ref') || q.get('reference') };
+  }
+  if (path.startsWith('/store/')) {
+    const ownerId = path.slice('/store/'.length).replace(/\/$/, '');
+    if (ownerId) return { ownerId };
   }
   return null;
 }
@@ -3544,6 +3583,10 @@ export function useApp() {
     addService: finance?.addService || (() => {}),
     updateService: finance?.updateService || (() => {}),
     deleteService: finance?.deleteService || (() => {}),
+    openTabs: finance?.openTabs ?? [],
+    addOpenTab: finance?.addOpenTab || (() => ''),
+    updateOpenTabLines: finance?.updateOpenTabLines || (() => {}),
+    closeOpenTab: finance?.closeOpenTab || (() => {}),
     financing: finance?.financing ?? {
       isQualified: false, qualification: undefined, minQualifiedAmount: undefined,
       maxQualifiedAmount: undefined, application: undefined,

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CryptoJS from 'crypto-js';
-import { Transaction, BusinessSettings, FinancialGoal, Invoice, Bill, TeamMember, Language, Asset, InventoryItem, Loan, Budget, StaffMember, PayrollRun, FinancingContextData, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, FxRateSnapshot, Account, JournalEntry, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location, ServiceItem } from '../types';
+import { Transaction, BusinessSettings, FinancialGoal, Invoice, Bill, TeamMember, Language, Asset, InventoryItem, Loan, Budget, StaffMember, PayrollRun, FinancingContextData, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, FxRateSnapshot, Account, JournalEntry, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location, ServiceItem, OpenTab } from '../types';
 import { supabase } from './supabase';
 import {
     savePinSecurely, loadPinSecurely, clearPinSecurely, clearAllSecureData, saveAuthSecretSecurely, loadAuthSecretSecurely, clearAuthSecretSecurely,
@@ -1485,6 +1485,74 @@ export async function loadServices(): Promise<ServiceItem[] | null> {
     return safeParse<ServiceItem[]>(raw);
 }
 
+// ─── Open Tabs ──────────────────────────────────────────────────────────────
+// Checkout's running tabs/table management (see OpenTab in types/index.ts).
+// Same JSONB-blob-per-row shape and sync pattern as Locations/Services
+// above -- not gated by isStaffRole in OptimizedContexts' hydration (same
+// reasoning as locations/services: a tab is an operational record staff
+// rings sales against, not a financial record to withhold).
+
+const OPEN_TABS_KEY = '@quad360/openTabs';
+
+export async function saveOpenTabs(tabs: OpenTab[]): Promise<void> {
+    await AsyncStorage.setItem(OPEN_TABS_KEY, JSON.stringify(tabs));
+    const ownerId = await getWorkspaceOwnerId();
+    if (!ownerId) return;
+    const ids = tabs.map(t => t.id);
+    await markPendingSync('open_tabs', ids);
+    try {
+        if (tabs.length > 0) {
+            const rows = tabs.map(t => ({
+                id: t.id,
+                user_id: ownerId,
+                data: t,
+                updated_at: new Date().toISOString(),
+            }));
+            const { error } = await supabase.from('open_tabs').upsert(rows, { onConflict: 'id' });
+            if (error) {
+                logSyncError('open_tabs', 'upsert', error);
+                await enqueue({ table: 'open_tabs', op: 'upsert', rows, userId: ownerId });
+                return;
+            }
+        }
+        await clearPendingSync('open_tabs', ids);
+    } catch (e) {
+        logSyncError('open_tabs', 'sync', e);
+        const rows = tabs.map(t => ({ id: t.id, user_id: ownerId, data: t, updated_at: new Date().toISOString() }));
+        await enqueue({ table: 'open_tabs', op: 'upsert', rows, userId: ownerId });
+    }
+}
+
+export async function deleteOpenTabRemote(id: string): Promise<void> {
+    const ownerId = await getWorkspaceOwnerId();
+    if (!ownerId) return;
+    try {
+        const { error } = await supabase.from('open_tabs').delete().eq('id', id);
+        if (error) throw error;
+    } catch (e) {
+        logSyncError('open_tabs', 'delete', e);
+        await enqueue({ table: 'open_tabs', op: 'delete', rows: [id], userId: ownerId });
+    }
+}
+
+export async function loadOpenTabs(): Promise<OpenTab[] | null> {
+    const ownerId = await getWorkspaceOwnerId();
+    if (ownerId) {
+        try {
+            const { data, error } = await supabase.from('open_tabs').select('data').eq('user_id', ownerId);
+            if (!error && data) {
+                const tabs = data.map(r => r.data as OpenTab);
+                const merged = await mergePendingRows('open_tabs', tabs, OPEN_TABS_KEY);
+                await AsyncStorage.setItem(OPEN_TABS_KEY, JSON.stringify(merged));
+                return merged;
+            }
+            if (error) logSyncError('open_tabs', 'load', error);
+        } catch (e) { logSyncError('open_tabs', 'load', e); }
+    }
+    const raw = await AsyncStorage.getItem(OPEN_TABS_KEY);
+    return safeParse<OpenTab[]>(raw);
+}
+
 // ─── Team Members ─────────────────────────────────────────────────────────────
 export async function loadTeamMembers(): Promise<TeamMember[]> {
     // getWorkspaceOwnerId() -- same fix as inviteTeamMember: an admin
@@ -2785,7 +2853,7 @@ export async function importAllData(json: string): Promise<AppBackup> {
 const FINANCIAL_CACHE_KEYS = [
     KEYS.transactions, KEYS.settings, KEYS.goals, KEYS.invoices,
     KEYS.assets, KEYS.loans, KEYS.staff, KEYS.payrollRuns,
-    '@quad360/inventory', '@quad360/budgets', CASH_POCKETS_KEY, CURRENCY_ACCOUNTS_KEY, CAPITAL_COMMITMENTS_KEY, LOCATIONS_KEY, SERVICES_KEY,
+    '@quad360/inventory', '@quad360/budgets', CASH_POCKETS_KEY, CURRENCY_ACCOUNTS_KEY, CAPITAL_COMMITMENTS_KEY, LOCATIONS_KEY, SERVICES_KEY, OPEN_TABS_KEY,
     'quad360_tactic_executions_v1', 'quad360_tactic_outcomes_v1', '@quad360/financing',
     ...SNAPSHOT_HISTORY_KEYS,
     // transactionCategorization.ts's learned category-correction rules --

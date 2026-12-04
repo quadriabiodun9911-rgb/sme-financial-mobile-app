@@ -36,6 +36,9 @@ export type Screen =
     | 'locations'
     | 'checkout'
     | 'services'
+    | 'storefront'
+    | 'storefront-settings'
+    | 'online-orders'
     | 'onboarding-choice'
     | 'action-tracker'
     | 'financial-assessment'
@@ -493,10 +496,23 @@ export interface SavedRecipe {
     id: string;
     name: string;
     sellingPrice: number;
-    ingredients: { name: string; quantity: number; costPerUnit: number }[];
+    // inventoryItemId is optional only for a recipe saved before this field
+    // existed -- a legacy row still displays fine (it just can't be linked
+    // for stock depletion below). Every recipe saved from now on always has
+    // it, since RecipeCostCalculator only ever builds ingredients FROM a
+    // picked InventoryItem in the first place.
+    ingredients: { name: string; quantity: number; costPerUnit: number; inventoryItemId?: string }[];
     foodCostPct: number;
     verdict: 'excellent' | 'healthy' | 'caution' | 'high';
     createdAt: string;
+    // The sellable InventoryItem (the finished dish/menu item, e.g. "Jollof
+    // Rice & Chicken") this costing is FOR -- what makes ingredient-level
+    // stock depletion possible at all: Checkout only ever sees the dish's
+    // own InventoryItem.id on a sale transaction, so without this link
+    // there'd be no way to know which ingredients a given sale should draw
+    // down. Optional: a recipe can still be saved purely for its own food
+    // cost % without being tied to anything sold through Checkout.
+    linkedInventoryItemId?: string;
 }
 
 // Same "deliberately saved, point-in-time" reasoning as SavedRecipe above,
@@ -1446,6 +1462,84 @@ export interface ServiceItem {
     category: string;
     createdAt: string;
     updatedAt: string;
+}
+
+// One line inside an OpenTab below -- deliberately the exact same shape as
+// checkoutCart.ts's own CartLine, so a tab's lines can be loaded straight
+// into Checkout's cart state (and saved back) with no conversion step.
+// Kept as its own type rather than importing CartLine: types/index.ts takes
+// no dependencies on src/utils (same reason SavedRecipe/SavedProductionBatch
+// above are self-contained).
+export interface OpenTabLine {
+    kind: 'product' | 'service';
+    id: string; // InventoryItem.id or ServiceItem.id
+    name: string;
+    quantity: number;
+    unitPrice: number;
+    category: string;
+}
+
+// A running tab/table -- for a restaurant, bar, salon, or any business
+// where a sale isn't rung up and paid in one motion: items get added over
+// the course of a visit, and the cashier comes back later to add more or
+// finally close it out. A tab is just a cart that persists and is shared
+// across devices/team members until it's closed -- not a separate kind of
+// sale. Closing one runs it through the exact same checkout engine
+// (buildCheckoutResult) an ordinary sale uses and removes it from this
+// list entirely; the resulting Transaction rows ARE the permanent record
+// from that point on, so an OpenTab is never itself a financial record and
+// is deliberately left out of data export/import and backup bundles.
+export interface OpenTab {
+    id: string;
+    label: string; // e.g. "Table 4" or "Chidi (walk-in)"
+    lines: OpenTabLine[];
+    locationId?: string;
+    customerName?: string;
+    staffId?: string;
+    staffNameLabel?: string;
+    openedAt: string; // ISO
+    updatedAt: string; // ISO -- bumped on every line change
+}
+
+// One item on a business's public storefront page -- deliberately a
+// curated, public-safe SNAPSHOT of an InventoryItem/ServiceItem (name,
+// price, category only), never the real record. An anonymous customer
+// reads this; the real InventoryItem carries costPrice, batches and
+// supplier data that must never be exposed to a public, unauthenticated
+// read. See storefront.ts for how this is built and published.
+export interface StorefrontCatalogItem {
+    id: string; // the real InventoryItem.id or ServiceItem.id, for order fulfillment to re-link against
+    kind: 'product' | 'service';
+    name: string;
+    price: number;
+    category: string;
+}
+
+export interface StorefrontOrderItem {
+    id: string;
+    kind: 'product' | 'service';
+    name: string;
+    price: number;
+    quantity: number;
+}
+
+export type StorefrontOrderStatus = 'new' | 'accepted' | 'fulfilled' | 'cancelled';
+
+// A customer-submitted order from a business's public storefront page --
+// see storefront.ts's own header comment for why this is a genuinely
+// separate, narrowly-scoped table (anonymous INSERT, owner-only read)
+// rather than an extension of Transaction/Invoice.
+export interface StorefrontOrder {
+    id: string;
+    ownerUserId: string;
+    customerName: string;
+    customerPhone?: string;
+    customerAddress?: string;
+    items: StorefrontOrderItem[];
+    total: number;
+    notes?: string;
+    status: StorefrontOrderStatus;
+    createdAt: string;
 }
 
 // Currency Accounts -- "what do I actually hold, across currencies," as an

@@ -282,6 +282,18 @@ export const FEATURE_INDEX: FeatureEntry[] = [
         screen: 'services',
     },
     {
+        id: 'storefront-settings', label: 'Online Storefront', icon: '🛍️',
+        description: 'Publish a public, no-login page where customers browse your catalog and place an order -- shareable link and QR code included',
+        keywords: ['storefront', 'online store', 'ecommerce', 'online selling', 'public catalog', 'shop online', 'sell online', 'shareable link'],
+        screen: 'storefront-settings',
+    },
+    {
+        id: 'online-orders', label: 'Online Orders', icon: '📦',
+        description: 'Incoming orders from your Online Storefront -- accept, decline, or mark fulfilled and record the sale',
+        keywords: ['online orders', 'storefront orders', 'online sales', 'order inbox', 'fulfil order'],
+        screen: 'online-orders',
+    },
+    {
         id: 'financing-marketplace', label: 'Financing Marketplace', icon: '🤝',
         description: 'Sample financing products matched against your business — fit score, why, and what to improve for each',
         keywords: ['financing', 'lenders', 'loan marketplace', 'asset financing', 'working capital', 'invoice financing', 'trade finance', 'fit score'],

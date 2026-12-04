@@ -635,6 +635,15 @@ export default function SettingsScreen() {
                             </TouchableOpacity>
                         </Section>
 
+                        <Section title="Online Storefront">
+                            <Text style={styles.hint}>
+                                Publish a public, no-login page where customers browse a catalog you pick and place an order -- a shareable link and QR code, ready for social media or a walk-in customer to scan.
+                            </Text>
+                            <TouchableOpacity style={styles.locationsLinkBtn} onPress={() => navigate('storefront-settings')}>
+                                <Text style={styles.locationsLinkBtnText}>Manage Storefront →</Text>
+                            </TouchableOpacity>
+                        </Section>
+
                         <Text style={styles.saveScopeHint}>Saves every section on this screen, not just this one.</Text>
                         <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
                             <Text style={styles.saveBtnText}>Save Settings</Text>

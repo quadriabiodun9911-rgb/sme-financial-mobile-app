@@ -57,6 +57,9 @@ import CustomerLedgerScreen from './src/screens/CustomerLedgerScreen';
 import LocationsScreen from './src/screens/LocationsScreen';
 import ServicesScreen from './src/screens/ServicesScreen';
 import CheckoutScreen from './src/screens/CheckoutScreen';
+import StorefrontScreen from './src/screens/StorefrontScreen';
+import StorefrontSettingsScreen from './src/screens/StorefrontSettingsScreen';
+import OnlineOrdersScreen from './src/screens/OnlineOrdersScreen';
 import FinancialHealthScreen from './src/screens/FinancialHealthScreen';
 import BusinessPassportScreen from './src/screens/BusinessPassportScreen';
 import ScoreboardScreen from './src/screens/ScoreboardScreen';
@@ -295,6 +298,9 @@ function NavigatorContent() {
             {currentScreen === 'locations' && <LocationsScreen />}
             {currentScreen === 'services' && <ServicesScreen />}
             {currentScreen === 'checkout' && <CheckoutScreen />}
+            {currentScreen === 'storefront' && <StorefrontScreen />}
+            {currentScreen === 'storefront-settings' && <StorefrontSettingsScreen />}
+            {currentScreen === 'online-orders' && <OnlineOrdersScreen />}
             {currentScreen === 'business-passport' && (
                 <ProGate feature="Business Passport" description="A continuously-updating, lender-ready summary of your identity, health, risk, and credit readiness — exportable in one tap.">
                     <BusinessPassportScreen />

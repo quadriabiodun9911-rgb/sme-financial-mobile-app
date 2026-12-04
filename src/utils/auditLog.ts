@@ -45,7 +45,15 @@ export type AuditAction =
     // mechanism.
     | 'PIPELINE_LISTING_PUBLISHED'
     | 'PIPELINE_LISTING_REVOKED'
-    | 'PIPELINE_LISTING_MATCHED';
+    | 'PIPELINE_LISTING_MATCHED'
+    // A completed POS sale (CheckoutScreen's completeSale/payOnline) had no
+    // audit trail at all before this -- every individual line item it
+    // writes is just a plain Transaction row like a manual entry, with
+    // nothing tying them together as one till event or naming who rang it
+    // up. One entry per sale (not per cart line), since the sale -- not
+    // the line -- is the real auditable event a security review cares
+    // about (an unusually large till ring-up, an after-hours sale).
+    | 'SALE_COMPLETED';
 
 interface AuditLogEntry {
     action: AuditAction;
@@ -173,6 +181,7 @@ const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
     PIPELINE_LISTING_PUBLISHED: 'Published a listing to the Financing Marketplace',
     PIPELINE_LISTING_REVOKED: 'Removed a Financing Marketplace listing',
     PIPELINE_LISTING_MATCHED: 'Linked a Financing Marketplace listing to a funded loan',
+    SALE_COMPLETED: 'Completed a POS sale',
 };
 
 /**
@@ -198,6 +207,9 @@ export function describeAuditLog(entry: AuditLogRecord): string {
     if (entry.action === 'ASSET_DELETE' && d.name) return `${base} (${d.name})`;
     if ((entry.action === 'GOAL_CREATE' || entry.action === 'GOAL_DELETE') && d.title) return `${base} (${d.title})`;
     if (entry.action === 'LOAN_DELETE' && d.lenderName) return `${base} (${d.lenderName})`;
+    if (entry.action === 'SALE_COMPLETED' && typeof d.total === 'number') {
+        return `${base} (${d.itemCount ?? '?'} item${d.itemCount === 1 ? '' : 's'}, ${d.total.toLocaleString()}${d.staffNameLabel ? `, ${d.staffNameLabel}` : ''})`;
+    }
     return base;
 }
 
@@ -251,4 +263,6 @@ export const auditEvents = {
     pipelineListingPublished: (financingType: string) => logAudit({ action: 'PIPELINE_LISTING_PUBLISHED', details: { financingType }, severity: 'high' }),
     pipelineListingRevoked: (listingId: string) => logAudit({ action: 'PIPELINE_LISTING_REVOKED', details: { listingId }, severity: 'medium' }),
     pipelineListingMatched: (listingId: string, loanId: string) => logAudit({ action: 'PIPELINE_LISTING_MATCHED', details: { listingId, loanId }, severity: 'medium' }),
+    saleCompleted: (total: number, itemCount: number, paymentMethod: string, saleType: string, staffNameLabel?: string) =>
+        logAudit({ action: 'SALE_COMPLETED', details: { total, itemCount, paymentMethod, saleType, staffNameLabel }, severity: 'low' }),
 };

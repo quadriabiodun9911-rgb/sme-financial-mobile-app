@@ -10,7 +10,7 @@ import Icon from '../components/ui/Icon';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import { matchInventoryBySku } from '../utils/barcodeMatch';
 import { localDateStr } from '../utils/localDate';
-import { showAlert } from '../utils/webAlert';
+import { showAlert, confirmAction } from '../utils/webAlert';
 import { DiscountType } from '../utils/saleDiscount';
 import { buildCheckoutResult, CartLine, CheckoutPaymentMethod, CheckoutSaleType, CheckoutValidationError, PAYMENT_METHOD_OPTIONS, genTransactionReference } from '../utils/checkoutCart';
 import { buildReceiptExportData } from '../utils/receiptBuilder';
@@ -19,6 +19,7 @@ import { getConnectedProviders } from '../utils/paymentSecrets';
 import { invokePaymentInit } from '../utils/paymentGateway';
 import { claimIncomingPayments } from '../utils/incomingPayments';
 import { getWorkspaceOwnerId } from '../utils/storage';
+import { auditEvents } from '../utils/auditLog';
 import { Transaction } from '../types';
 
 const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
@@ -33,7 +34,7 @@ const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
 const RECENT_SALES_LOOKBACK = 60;
 
 export default function CheckoutScreen() {
-    const { inventory, services, transactions, staff, stockAdjustments, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId } = useApp();
+    const { inventory, services, transactions, staff, stockAdjustments, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId, openTabs, addOpenTab, updateOpenTabLines, closeOpenTab } = useApp();
     const hydrated = useAppReady();
     // A service-only business starts on Services, a product-only one on
     // Products -- 'both' (the common case: a salon that also sells retail
@@ -44,6 +45,15 @@ export default function CheckoutScreen() {
     const [returnRefund, setReturnRefund] = useState(true);
     const [returnNote, setReturnNote] = useState('');
     const [cart, setCart] = useState<CartLine[]>([]);
+    // Running tabs/table management -- which open tab (if any) `cart` is
+    // currently editing. null means an ordinary one-shot sale, exactly the
+    // behavior this screen already had. See OpenTab's own comment in
+    // types/index.ts for why a tab is just a cart that persists across
+    // visits/devices rather than a separate kind of sale.
+    const [activeTabId, setActiveTabId] = useState<string | null>(null);
+    const [showNewTabInput, setShowNewTabInput] = useState(false);
+    const [newTabLabel, setNewTabLabel] = useState('');
+    const activeTab = openTabs.find(t => t.id === activeTabId) ?? null;
     const [discountType, setDiscountType] = useState<DiscountType>('fixed');
     const [discountValue, setDiscountValue] = useState('');
     const [scannerOpen, setScannerOpen] = useState(false);
@@ -115,6 +125,20 @@ export default function CheckoutScreen() {
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [hydrated]);
+
+    // Keeps the active tab's own stored lines in lockstep with every cart
+    // edit (adding an item, changing a quantity, removing a line) -- a tab
+    // is meant to be addable-to across visits/devices, so it has to persist
+    // as it's built, not only once at the end the way an ordinary one-shot
+    // sale's cart does. updateOpenTabLines isn't a stable reference (a new
+    // closure every render, like every other context mutator here), so it's
+    // deliberately left out of the deps below rather than refiring this on
+    // every render.
+    useEffect(() => {
+        if (!activeTabId) return;
+        updateOpenTabLines(activeTabId, cart);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cart, activeTabId]);
 
     const addToCart = (kind: CartLine['kind'], id: string, name: string, unitPrice: number, category: string) => {
         setCart(prev => {
@@ -210,6 +234,67 @@ export default function CheckoutScreen() {
         // them re-selecting themselves every single time.
     };
 
+    // Guards every tab switch/creation that would silently throw away an
+    // in-progress AD-HOC sale (one not yet tied to any tab, so it has
+    // nowhere else it's saved) -- a tab's own lines are never at risk here,
+    // since the sync effect above already persists them on every edit.
+    const withUnsavedCartGuard = (action: () => void) => {
+        if (!activeTabId && cart.length > 0) {
+            confirmAction(
+                'Discard current sale?',
+                'This will discard the items already added to the current sale -- they were never saved to a tab. Continue?',
+                'Discard & Continue',
+                action,
+            );
+        } else {
+            action();
+        }
+    };
+
+    const openNewTab = () => {
+        const label = newTabLabel.trim();
+        if (!label) return;
+        withUnsavedCartGuard(() => {
+            const id = addOpenTab(label, selectedLocationId || undefined);
+            setActiveTabId(id);
+            setCart([]);
+            setNewTabLabel('');
+            setShowNewTabInput(false);
+        });
+    };
+
+    const switchToTab = (tabId: string) => {
+        if (tabId === activeTabId) return;
+        const target = openTabs.find(t => t.id === tabId);
+        if (!target) return;
+        withUnsavedCartGuard(() => {
+            setActiveTabId(tabId);
+            setCart(target.lines as CartLine[]);
+        });
+    };
+
+    // Stops editing the active tab and returns to an ordinary one-shot
+    // sale -- the tab itself is untouched (its lines are already saved via
+    // the sync effect), so coming back to it later picks up right where
+    // this left off.
+    const exitTabEditing = () => {
+        setActiveTabId(null);
+        setCart([]);
+    };
+
+    // Called right alongside resetCart() on every successful checkout --
+    // closing a tab here means it's now a real, finalized sale (the
+    // Transaction rows just written ARE the permanent record), so there's
+    // nothing left for the tab itself to track. Clearing activeTabId in the
+    // same handler (same React batch) as resetCart's setCart([]) is what
+    // stops the sync effect above from writing an empty line list back
+    // into a tab this is about to delete anyway.
+    const closeActiveTabIfAny = () => {
+        if (!activeTabId) return;
+        closeOpenTab(activeTabId);
+        setActiveTabId(null);
+    };
+
     const completeSale = async () => {
         if (completingRef.current) return;
         completingRef.current = true;
@@ -242,6 +327,7 @@ export default function CheckoutScreen() {
                     inventory,
                     staffId: pickedStaff?.id,
                     staffNameLabel: pickedStaff?.name,
+                    savedRecipes: settings?.savedRecipes,
                 });
             } catch (e) {
                 showAlert('Cannot complete sale', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
@@ -257,6 +343,7 @@ export default function CheckoutScreen() {
             try {
                 result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
                 result.transactions.forEach(tx => addTransaction(tx));
+                auditEvents.saleCompleted(result.total, cart.length, paymentMethod, saleType, pickedStaff?.name);
 
                 // The sale is already recorded above regardless of what
                 // happens next -- a receipt failure (storage full, a flaky
@@ -289,6 +376,7 @@ export default function CheckoutScreen() {
                     'Sale recorded',
                     `${currency}${result.total.toLocaleString()} total.${receiptFailed ? ' (The receipt could not be generated.)' : ''}`
                 );
+                closeActiveTabIfAny();
                 resetCart();
             } finally {
                 setSubmitting(false);
@@ -346,6 +434,7 @@ export default function CheckoutScreen() {
                     inventory,
                     staffId: pickedStaff?.id,
                     staffNameLabel: pickedStaff?.name,
+                    savedRecipes: settings?.savedRecipes,
                 });
             } catch (e) {
                 showAlert('Cannot start payment', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
@@ -372,8 +461,10 @@ export default function CheckoutScreen() {
 
                 result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
                 result.transactions.forEach(tx => addTransaction({ ...tx, reference: finalReference }));
+                auditEvents.saleCompleted(result.total, cart.length, 'other', saleType, pickedStaff?.name);
 
                 setOnlinePayment({ link, reference: finalReference });
+                closeActiveTabIfAny();
                 resetCart();
             } catch (e: any) {
                 showAlert('Cannot start payment', e?.message || 'Could not reach the payment server. Please try again.');
@@ -441,6 +532,64 @@ export default function CheckoutScreen() {
                         </TouchableOpacity>
                     )}
                 </View>
+
+                {tab !== 'returns' && (
+                    <View style={s.tabsBar}>
+                        <View style={s.tabsBarHeader}>
+                            <Text style={s.sectionLabel}>OPEN TABS</Text>
+                            <TouchableOpacity onPress={() => setShowNewTabInput(v => !v)}>
+                                <Text style={s.tabsNewLink}>{showNewTabInput ? 'Cancel' : '+ New Tab'}</Text>
+                            </TouchableOpacity>
+                        </View>
+                        {showNewTabInput && (
+                            <View style={s.newTabRow}>
+                                <TextInput
+                                    style={[s.input, { flex: 1, marginBottom: 0 }]}
+                                    placeholder="e.g. Table 4, Chidi (walk-in)"
+                                    placeholderTextColor={Colors.textMuted}
+                                    value={newTabLabel}
+                                    onChangeText={setNewTabLabel}
+                                    autoFocus
+                                />
+                                <TouchableOpacity style={s.tabsCreateBtn} onPress={openNewTab}>
+                                    <Text style={s.tabsCreateBtnText}>Create</Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+                        {openTabs.length === 0 ? (
+                            <Text style={s.emptyHintSmall}>No open tabs right now -- use "+ New Tab" for a table or customer you'll come back to add more items for.</Text>
+                        ) : (
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                                <View style={s.tabsChipRow}>
+                                    {openTabs.map(t => {
+                                        const tabTotal = t.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
+                                        const isActive = t.id === activeTabId;
+                                        return (
+                                            <TouchableOpacity
+                                                key={t.id}
+                                                style={[s.tabChip, isActive && s.tabChipActive]}
+                                                onPress={() => switchToTab(t.id)}
+                                            >
+                                                <Text style={[s.tabChipLabel, isActive && s.tabChipLabelActive]} numberOfLines={1}>{t.label}</Text>
+                                                <Text style={[s.tabChipMeta, isActive && s.tabChipLabelActive]}>
+                                                    {t.lines.length} item{t.lines.length === 1 ? '' : 's'} · {currency}{tabTotal.toLocaleString()}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            </ScrollView>
+                        )}
+                        {activeTab && (
+                            <View style={s.activeTabBanner}>
+                                <Text style={s.activeTabBannerText}>📋 Editing: {activeTab.label}</Text>
+                                <TouchableOpacity onPress={exitTabEditing}>
+                                    <Text style={s.activeTabBannerLink}>New sale instead →</Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+                    </View>
+                )}
 
                 {tab === 'returns' ? (
                     <>
@@ -527,7 +676,7 @@ export default function CheckoutScreen() {
                     )}
                 </View>
 
-                <Text style={s.sectionLabel}>CART</Text>
+                <Text style={s.sectionLabel}>{activeTab ? `TAB: ${activeTab.label.toUpperCase()}` : 'CART'}</Text>
                 {cart.length === 0 ? (
                     <View style={s.emptyCard}><Text style={s.emptyText}>Tap a product or service to add it.</Text></View>
                 ) : (
@@ -652,7 +801,7 @@ export default function CheckoutScreen() {
                             onPress={completeSale}
                             disabled={submitting}
                         >
-                            <Text style={s.submitBtnText}>{submitting ? 'Recording…' : 'Complete Sale'}</Text>
+                            <Text style={s.submitBtnText}>{submitting ? 'Recording…' : activeTab ? 'Close Tab & Charge' : 'Complete Sale'}</Text>
                         </TouchableOpacity>
 
                         {(connectedGateways.paystack || connectedGateways.flutterwave) && (
@@ -734,6 +883,23 @@ const s = StyleSheet.create({
     emptyText: { fontSize: 13, color: Colors.textMuted },
     emptyCard: { backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 16, borderWidth: 1, borderColor: Colors.border, marginBottom: 16 },
     sectionLabel: { fontSize: 11, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
+
+    tabsBar: { backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14, marginBottom: 18, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+    tabsBarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+    tabsNewLink: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
+    newTabRow: { flexDirection: 'row', gap: 8, marginBottom: 10, alignItems: 'center' },
+    tabsCreateBtn: { backgroundColor: Colors.primary, borderRadius: Radius.sm, paddingHorizontal: 14, paddingVertical: 10 },
+    tabsCreateBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+    emptyHintSmall: { fontSize: 12, color: Colors.textMuted, fontStyle: 'italic' },
+    tabsChipRow: { flexDirection: 'row', gap: 8 },
+    tabChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.sm, backgroundColor: Colors.bg, borderWidth: 1, borderColor: Colors.border, minWidth: 110 },
+    tabChipActive: { backgroundColor: Colors.primary + '18', borderColor: Colors.primary },
+    tabChipLabel: { fontSize: 12.5, fontWeight: '700', color: Colors.textPrimary },
+    tabChipLabelActive: { color: Colors.primary },
+    tabChipMeta: { fontSize: 11, color: Colors.textMuted, marginTop: 2 },
+    activeTabBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border },
+    activeTabBannerText: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
+    activeTabBannerLink: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
     cartCard: { backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14, marginBottom: 18, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
     cartRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border },
     cartLineName: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },

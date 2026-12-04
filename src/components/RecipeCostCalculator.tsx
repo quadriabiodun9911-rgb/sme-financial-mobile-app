@@ -41,6 +41,12 @@ export default function RecipeCostCalculator({ inventory, currency }: Props) {
     const [recipeName, setRecipeName] = useState('');
     const [sellingPrice, setSellingPrice] = useState('');
     const [selected, setSelected] = useState<SelectedIngredient[]>([]);
+    // Which InventoryItem this costing is actually FOR -- the dish/menu item
+    // a cashier rings up at Checkout. Without this link, a saved recipe is
+    // just a standalone cost calculation with no way to know which sale
+    // should draw down these exact ingredients. See SavedRecipe.
+    // linkedInventoryItemId's own comment in types/index.ts.
+    const [linkedItemId, setLinkedItemId] = useState<string | null>(null);
     // Persisted on settings (see BusinessSettings.savedRecipes) rather than
     // local state -- this used to live only in component state, so it was
     // silently wiped by switching Inventory's own Stock/Pricing tab and
@@ -67,9 +73,18 @@ export default function RecipeCostCalculator({ inventory, currency }: Props) {
                 name: item?.name ?? 'Unknown item',
                 quantity: parseFloat(s.quantity) || 0,
                 costPerUnit: item?.costPrice ?? 0,
+                inventoryItemId: s.inventoryItemId,
             };
         });
     }, [selected, inventory]);
+
+    // Candidate dishes to link this costing to -- any item not already
+    // picked as one of ITS OWN ingredients, so a dish can't be set to
+    // deplete itself.
+    const linkableItems = useMemo(
+        () => inventory.filter(i => !selected.some(s => s.inventoryItemId === i.id)),
+        [inventory, selected],
+    );
 
     const result = useMemo(
         () => computeRecipeCost(parseFloat(sellingPrice) || 0, ingredientCosts),
@@ -89,9 +104,11 @@ export default function RecipeCostCalculator({ inventory, currency }: Props) {
                 foodCostPct: result.foodCostPct,
                 verdict: result.verdict,
                 createdAt: new Date().toISOString(),
+                linkedInventoryItemId: linkedItemId ?? undefined,
             }],
         });
         setRecipeName('');
+        setLinkedItemId(null);
     };
 
     const removeRecipe = (id: string) => {
@@ -179,6 +196,30 @@ export default function RecipeCostCalculator({ inventory, currency }: Props) {
 
             {hasRecipe && (
                 <>
+                    <Text style={s.fieldLabel}>Link to Menu Item (for stock depletion)</Text>
+                    <Text style={s.subtitle}>
+                        Pick the sellable Inventory item this costing is FOR -- every time it's sold at Checkout, these exact ingredient quantities will be deducted from stock.
+                    </Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipScroll}>
+                        <View style={s.chipRow}>
+                            {linkableItems.map(item => {
+                                const isLinked = linkedItemId === item.id;
+                                return (
+                                    <TouchableOpacity
+                                        key={item.id}
+                                        style={[s.chip, isLinked && s.chipSelected]}
+                                        onPress={() => setLinkedItemId(isLinked ? null : item.id)}
+                                    >
+                                        <Text style={[s.chipText, isLinked && s.chipTextSelected]}>{item.name}</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </ScrollView>
+                    {!linkedItemId && (
+                        <Text style={s.emptyHint}>Not linked -- this costing won't deplete any stock when sold.</Text>
+                    )}
+
                     <View style={s.statRow}>
                         <View style={s.stat}>
                             <Text style={s.statLabel}>Ingredient Cost</Text>
@@ -218,6 +259,11 @@ export default function RecipeCostCalculator({ inventory, currency }: Props) {
                             <View style={s.flex}>
                                 <Text style={s.savedName}>{r.name}</Text>
                                 <Text style={s.savedMeta}>{currency}{r.sellingPrice.toLocaleString()} · {r.foodCostPct.toFixed(1)}% food cost</Text>
+                                <Text style={s.savedMeta}>
+                                    {r.linkedInventoryItemId
+                                        ? `🔗 Linked to ${inventory.find(i => i.id === r.linkedInventoryItemId)?.name ?? 'a deleted item'} -- depletes stock on sale`
+                                        : 'Not linked -- no stock depletion'}
+                                </Text>
                             </View>
                             <View style={[s.savedBadge, { backgroundColor: VERDICT_COLOR[r.verdict] + '22' }]}>
                                 <Text style={[s.savedBadgeText, { color: VERDICT_COLOR[r.verdict] }]}>{VERDICT_LABEL[r.verdict]}</Text>
