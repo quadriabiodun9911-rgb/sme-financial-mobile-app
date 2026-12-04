@@ -1602,7 +1602,9 @@ export default function InventoryScreen() {
                     <Text style={styles.modalTitle}>{editingId ? 'Edit Item' : 'Add Inventory Item'}</Text>
 
                     <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-                        {editingId ? (
+                        {isDemoMode ? (
+                            <Text style={styles.photoHintNew}>📷 Item photos aren't available in Guest/Demo Mode -- sign up for a real account to use this.</Text>
+                        ) : editingId ? (
                             <View style={styles.photoSection}>
                                 {photoPreviewUrl ? (
                                     <Image source={{ uri: photoPreviewUrl }} style={styles.photoPreview} />

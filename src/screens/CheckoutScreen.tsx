@@ -37,7 +37,7 @@ const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
 const RECENT_SALES_LOOKBACK = 60;
 
 export default function CheckoutScreen() {
-    const { inventory, services, transactions, staff, stockAdjustments, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId, openTabs, addOpenTab, updateOpenTabLines, closeOpenTab } = useApp();
+    const { inventory, services, transactions, staff, stockAdjustments, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId, openTabs, addOpenTab, updateOpenTabLines, closeOpenTab, isDemoMode } = useApp();
     const hydrated = useAppReady();
     // A service-only business starts on Services, a product-only one on
     // Products -- 'both' (the common case: a salon that also sells retail
@@ -117,6 +117,11 @@ export default function CheckoutScreen() {
     );
     useEffect(() => {
         let cancelled = false;
+        // No real Supabase session in Guest/Demo Mode (see completeSale's
+        // own comment on the post-sale photo prompt) -- a signed-url
+        // request would just fail quietly, so skip it outright rather than
+        // firing one for every demo item on every mount.
+        if (isDemoMode) { setItemPhotoUrls({}); return; }
         const withPhotos = inventory.filter(i => i.photoUrl);
         if (withPhotos.length === 0) { setItemPhotoUrls({}); return; }
         (async () => {
@@ -128,7 +133,7 @@ export default function CheckoutScreen() {
         })();
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [itemPhotoKey]);
+    }, [itemPhotoKey, isDemoMode]);
 
     // Only references of transactions already PAID -- never pending ones.
     // Checkout's own "Pay Online" tags a PENDING sale with the gateway
@@ -492,7 +497,15 @@ export default function CheckoutScreen() {
                 // Offered only for a sale that actually included a product
                 // line -- there's nothing physical to photograph after a
                 // pure-service sale (a haircut, a repair job already done).
-                if (cart.some(l => l.kind === 'product')) setPhotoPromptTxIds(createdTxIds);
+                // Never offered in Guest/Demo Mode: both run with no real
+                // Supabase session at all (see enterGuest/enterDemo's own
+                // comments), so getWorkspaceOwnerId() always resolves to
+                // null there -- showing the prompt just to have every tap
+                // fail with "Could not verify your account" would be worse
+                // than not offering it, exactly the same reasoning every
+                // other cloud-synced feature in this app already applies
+                // via its own `!isDemoMode` save-effect gate.
+                if (cart.some(l => l.kind === 'product') && !isDemoMode) setPhotoPromptTxIds(createdTxIds);
                 closeActiveTabIfAny();
                 resetCart();
             } finally {
