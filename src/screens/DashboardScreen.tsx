@@ -13,7 +13,7 @@ import Header from '../components/Header';
 import { trackDemoConvertTapped, trackScreenViewed } from '../utils/analytics';
 import { getWorkspaceOwnerId } from '../utils/storage';
 import { claimIncomingPayments } from '../utils/incomingPayments';
-import { canWriteBusinessData } from '../utils/rolePermissions';
+import { canWriteBusinessData, isScreenAllowedForRole } from '../utils/rolePermissions';
 import { claimIncomingWhatsAppTransactions } from '../utils/whatsappTransactions';
 import FooterNav from '../components/FooterNav';
 import { t } from '../utils/i18n';
@@ -1687,6 +1687,33 @@ export default function DashboardScreen() {
                 </TouchableOpacity>
                 <Text style={styles.title}>{t(language, 'dashboard')}</Text>
 
+                {/* ── POS quick action ─────────────────────────────────────────
+                    Checkout/POS had no entry point anywhere in the app's nav
+                    at all -- not a bottom tab, not a card in the "More" menu,
+                    nowhere on this Dashboard -- the ONLY way in was
+                    TransactionsScreen's own "New Sale" button, which a user
+                    has no reason to expect holds the POS screen. Also added
+                    to FooterNav's "More" menu (its own top banner); this is
+                    the second, even-more-visible entry point, right where a
+                    user already looks first every time the app opens. */}
+                {isScreenAllowedForRole('checkout', userRole) && (
+                    <TouchableOpacity
+                        style={styles.posQuickAction}
+                        onPress={() => navigate('checkout')}
+                        accessibilityRole="button"
+                        accessibilityLabel="New Sale. Ring up a sale at the till."
+                    >
+                        <View style={styles.posQuickActionIconBox}>
+                            <Icon name="shopping-cart" size={20} color="#fff" />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.posQuickActionLabel}>New Sale (POS)</Text>
+                            <Text style={styles.posQuickActionDesc}>Ring up a sale -- products, services, tabs, receipts</Text>
+                        </View>
+                        <Icon name="chevron-right" size={20} color="#ffffffcc" />
+                    </TouchableOpacity>
+                )}
+
                 {/* ── Guest/Demo Mode banner ───────────────────────────────────
                     "Guest Mode" only applies to the blank entry (real numbers
                     the visitor typed/imported themselves, demoBusinessId ===
@@ -2809,6 +2836,15 @@ const styles = StyleSheet.create({
     scroll: { flex: 1, backgroundColor: Colors.bg },
     pad:    { padding: 16, paddingBottom: 100 },
     title:  { fontSize: 22, fontWeight: 'bold', color: Colors.textPrimary, marginBottom: 14 },
+
+    posQuickAction: {
+        flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
+        backgroundColor: Colors.primary, borderRadius: Radius.lg, padding: Spacing.lg,
+        marginBottom: Spacing.lg, ...Shadow.sm,
+    },
+    posQuickActionIconBox: { width: 42, height: 42, borderRadius: Radius.sm, backgroundColor: '#ffffff30', justifyContent: 'center', alignItems: 'center' },
+    posQuickActionLabel: { fontSize: 15, fontWeight: '800', color: '#fff' },
+    posQuickActionDesc: { fontSize: 11.5, color: '#ffffffd0', marginTop: 2 },
 
     demoBanner: {
         backgroundColor: Colors.warning, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.lg,

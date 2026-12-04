@@ -62,6 +62,15 @@ type FormState = {
     photoUrl?: string;
 };
 
+// Assigned the moment the Add form opens (see openAdd) so a photo can be
+// uploaded against a real id before the item itself has ever been saved --
+// addInventoryItem accepts this same id, so the row it creates lines up
+// with whatever was already uploaded under it. Only ever read as a photo-
+// upload target, never persisted as anything itself.
+function genDraftItemId(): string {
+    return `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 const EMPTY_FORM: FormState = {
     name: '',
     sku: '',
@@ -237,6 +246,7 @@ export default function InventoryScreen() {
     const [form, setForm] = useState<FormState>(EMPTY_FORM);
     const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
     const [uploadingItemPhoto, setUploadingItemPhoto] = useState(false);
+    const [draftItemId, setDraftItemId] = useState<string | null>(null);
     const [sellModal, setSellModal] = useState<{ item: InventoryItem } | null>(null);
     const [sellQty, setSellQty] = useState('');
     const [discountType, setDiscountType] = useState<DiscountType>('percentage');
@@ -438,6 +448,10 @@ export default function InventoryScreen() {
     const openAdd = () => {
         savingItemRef.current = false;
         setEditingId(null);
+        // Generated up front so a photo can be attached in the SAME Add
+        // flow, before this item has ever been saved -- see genDraftItemId's
+        // own comment.
+        setDraftItemId(genDraftItemId());
         // Defaults to whatever Location the Header is currently switched to
         // -- stock just added is almost always sitting at the location
         // you're looking at, not "Unassigned."
@@ -469,6 +483,7 @@ export default function InventoryScreen() {
     const closeModal = () => {
         setModalOpen(false);
         setEditingId(null);
+        setDraftItemId(null);
         setForm(EMPTY_FORM);
     };
 
@@ -484,7 +499,12 @@ export default function InventoryScreen() {
     }, [form.photoUrl]);
 
     const uploadItemPhotoFromBase64 = async (base64: string, contentType: string) => {
-        if (!editingId) return;
+        // editingId for an existing item; draftItemId (set by openAdd, see
+        // its own comment) for a brand-new one still being filled in --
+        // either way there's a real id to upload against before Save is
+        // ever tapped.
+        const targetId = editingId ?? draftItemId;
+        if (!targetId) return;
         setUploadingItemPhoto(true);
         try {
             const ownerUserId = await getWorkspaceOwnerId();
@@ -492,12 +512,17 @@ export default function InventoryScreen() {
                 showAlert('Could not save photo', 'Could not verify your account. Please try again.');
                 return;
             }
-            const result = await uploadInventoryItemPhoto(ownerUserId, editingId, base64, contentType);
+            const result = await uploadInventoryItemPhoto(ownerUserId, targetId, base64, contentType);
             if (!result.ok || !result.path) {
                 showAlert('Could not save photo', result.error || 'Please try again.');
                 return;
             }
-            updateInventoryItem(editingId, { photoUrl: result.path });
+            // Only an EXISTING item can be patched directly -- a draft
+            // (editingId null) has no row in `inventory` yet for
+            // updateInventoryItem to find; its photoUrl instead rides along
+            // in `form` until submitForm's own payload saves it with the
+            // rest of the new item.
+            if (editingId) updateInventoryItem(editingId, { photoUrl: result.path });
             setForm(f => ({ ...f, photoUrl: result.path }));
         } finally {
             setUploadingItemPhoto(false);
@@ -637,7 +662,10 @@ export default function InventoryScreen() {
                 } : {}),
             });
         } else {
-            addInventoryItem(payload);
+            // id: draftItemId -- so this row lines up with whatever photo
+            // was already uploaded against it before Save was tapped (see
+            // openAdd/uploadItemPhotoFromBase64's own comments).
+            addInventoryItem({ ...payload, id: draftItemId ?? undefined, photoUrl: form.photoUrl });
         }
         closeModal();
     };
@@ -1604,7 +1632,7 @@ export default function InventoryScreen() {
                     <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                         {isDemoMode ? (
                             <Text style={styles.photoHintNew}>📷 Item photos aren't available in Guest/Demo Mode -- sign up for a real account to use this.</Text>
-                        ) : editingId ? (
+                        ) : (
                             <View style={styles.photoSection}>
                                 {photoPreviewUrl ? (
                                     <Image source={{ uri: photoPreviewUrl }} style={styles.photoPreview} />
@@ -1629,8 +1657,6 @@ export default function InventoryScreen() {
                                     )}
                                 </View>
                             </View>
-                        ) : (
-                            <Text style={styles.photoHintNew}>📷 Save this item first, then edit it to add a photo.</Text>
                         )}
                         <TextInput
                             style={styles.input}

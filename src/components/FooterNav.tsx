@@ -255,6 +255,15 @@ export default function FooterNav() {
     // Workspace -- hidden rather than shown empty for everyone else, same
     // reasoning as ownsMultipleBusinesses/Portfolio above.
     const hasAdvisoryClients = teamMemberships.some(m => ADVISORY_ROLES.includes(m.role));
+    // Checkout/POS has no other entry point anywhere in the app's nav --
+    // not a bottom tab, not a feature card, nowhere in this very menu --
+    // the ONLY way in was TransactionsScreen's own "New Sale" button, which
+    // a user has no reason to expect holds the POS screen at all. Shown
+    // with Diagnosis-level prominence (right at the top, before even
+    // Diagnosis) because for a retail/service business this is the single
+    // highest-frequency action in the whole app, not a once-in-a-while
+    // destination like everything below it.
+    const showCheckoutQuickAction = isScreenAllowedForRole('checkout', userRole);
     const visibleDiagnosis = useMemo(() => DIAGNOSIS_ITEMS.filter(i => isScreenAllowedForRole(i.screen, userRole)), [userRole]);
     const visibleUnderstand = useMemo(
         () => UNDERSTAND_ITEMS.filter(i =>
@@ -512,6 +521,26 @@ export default function FooterNav() {
                             </>
                             )}
                         </View>
+
+                        {/* ── POS quick action ──────────────────────────── */}
+                        {showCheckoutQuickAction && (
+                            <TouchableOpacity
+                                style={styles.posQuickAction}
+                                onPress={() => goTo('checkout')}
+                                activeOpacity={0.85}
+                                accessibilityRole="button"
+                                accessibilityLabel="New Sale. Ring up a sale at the till."
+                            >
+                                <View style={styles.posQuickActionIconBox}>
+                                    <Icon name="shopping-cart" size={20} color="#fff" />
+                                </View>
+                                <View style={styles.listTextCol}>
+                                    <Text style={styles.posQuickActionLabel}>New Sale (POS)</Text>
+                                    <Text style={styles.posQuickActionDesc}>Ring up a sale -- products, services, tabs, receipts</Text>
+                                </View>
+                                <Icon name="chevron-right" size={20} color="#ffffffcc" />
+                            </TouchableOpacity>
+                        )}
 
                         {/* ── Diagnosis ─────────────────────────────────── */}
                         {visibleDiagnosis.length > 0 && (
@@ -781,6 +810,18 @@ const styles = StyleSheet.create({
     statValue:   { fontSize: 17, fontWeight: '800', color: Colors.textPrimary },
     statLabel:   { fontSize: 10, color: Colors.textMuted, marginTop: 3, fontWeight: '500' },
     statDivider: { width: 1, backgroundColor: Colors.border, marginVertical: Spacing.sm },
+
+    // POS quick action -- deliberately its own filled, high-contrast style
+    // (not another bordered feature card) so it reads as THE one-tap
+    // primary action of this whole menu, not one of many equal destinations.
+    posQuickAction: {
+        flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
+        backgroundColor: Colors.primary, marginHorizontal: Spacing.lg, marginTop: Spacing.lg,
+        borderRadius: Radius.lg, padding: Spacing.lg, ...Shadow.sm,
+    },
+    posQuickActionIconBox: { width: 42, height: 42, borderRadius: Radius.sm, backgroundColor: '#ffffff30', justifyContent: 'center', alignItems: 'center' },
+    posQuickActionLabel: { fontSize: 15, fontWeight: '800', color: '#fff' },
+    posQuickActionDesc: { fontSize: 11.5, color: '#ffffffd0', marginTop: 2 },
 
     sectionHeader: {
         fontSize: 11,
