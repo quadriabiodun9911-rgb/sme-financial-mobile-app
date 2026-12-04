@@ -132,3 +132,51 @@ describe('canWriteBusinessData -- the general write gate', () => {
         }
     });
 });
+
+describe('POS/Checkout and its new screens, across every role', () => {
+    it('lets staff ring up sales, run tabs, and see the storefront/online-orders screens', () => {
+        expect(isScreenAllowedForRole('checkout', 'staff')).toBe(true);
+        expect(isScreenAllowedForRole('storefront', 'staff')).toBe(true);
+        expect(isScreenAllowedForRole('online-orders', 'staff')).toBe(true);
+        expect(isScreenAllowedForRole('business-resilience', 'staff')).toBe(true);
+    });
+
+    it('keeps storefront curation (publishing a public catalog) owner/admin-only, not staff', () => {
+        expect(isScreenAllowedForRole('storefront-settings', 'staff')).toBe(false);
+        expect(isScreenAllowedForRole('storefront-settings', 'owner')).toBe(true);
+        expect(isScreenAllowedForRole('storefront-settings', 'admin')).toBe(true);
+    });
+
+    it('blocks external_accountant and viewer from every operational POS screen -- reporting/read-only roles never ring up a sale', () => {
+        for (const role of ['external_accountant', 'viewer'] as const) {
+            expect(isScreenAllowedForRole('checkout', role)).toBe(false);
+            expect(isScreenAllowedForRole('online-orders', role)).toBe(false);
+            expect(isScreenAllowedForRole('storefront-settings', role)).toBe(false);
+        }
+    });
+
+    it('still lets external_accountant and viewer see Business Resilience -- a diagnostic/reporting screen, not an operational one', () => {
+        expect(isScreenAllowedForRole('business-resilience', 'external_accountant')).toBe(true);
+        expect(isScreenAllowedForRole('business-resilience', 'viewer')).toBe(true);
+    });
+
+    it('blocks staff from internal-funding/credit-worthiness -- the two screens Business Resilience links deeper into, so it must hide those specific links for staff rather than let them bounce to RestrictedAccessScreen', () => {
+        expect(isScreenAllowedForRole('internal-funding', 'staff')).toBe(false);
+        expect(isScreenAllowedForRole('credit-worthiness', 'staff')).toBe(false);
+    });
+});
+
+describe('PUBLIC_SCREENS -- reachable regardless of role, including a restricted one', () => {
+    it('allows storefront and payment-complete for every role, even viewer/external_accountant', () => {
+        for (const role of ['owner', 'admin', 'accountant', 'manager', 'staff', 'external_accountant', 'viewer'] as const) {
+            expect(isScreenAllowedForRole('storefront', role)).toBe(true);
+            expect(isScreenAllowedForRole('payment-complete', role)).toBe(true);
+        }
+    });
+
+    it('does NOT extend the same public treatment to payment-link -- that is the merchant-facing request-a-payment screen', () => {
+        expect(isScreenAllowedForRole('payment-link', 'viewer')).toBe(false);
+        expect(isScreenAllowedForRole('payment-link', 'external_accountant')).toBe(false);
+        expect(isScreenAllowedForRole('payment-link', 'staff')).toBe(true); // staff's own allowlist still grants it
+    });
+});

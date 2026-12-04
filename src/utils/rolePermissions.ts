@@ -173,7 +173,22 @@ const VIEWER_ALLOWED_SCREENS: Screen[] = EXTERNAL_ACCOUNTANT_ALLOWED_SCREENS.fil
     s => s !== 'reconciliation' && s !== 'import-transactions' && s !== 'accountant-workspace',
 );
 
+// Genuinely public pages -- reachable with no login at all (an anonymous
+// customer paying via a gateway redirect, or browsing a business's public
+// storefront link), so they resolve their own data from the URL rather
+// than from "this business's" workspace. Checked before every role's own
+// allowlist below: a logged-in session that merely holds a restricted role
+// (viewer/external_accountant) in ITS OWN current business must still be
+// able to open one of these -- e.g. a payment-complete redirect landing on
+// a device that happens to still be signed in as a viewer elsewhere, or a
+// storefront link for a different business entirely. 'payment-link' is
+// deliberately NOT here -- that's the merchant's own request-a-payment
+// screen (shows business name, gateway settings), not something a random
+// visitor opens.
+const PUBLIC_SCREENS: Screen[] = ['payment-complete', 'storefront'];
+
 export function isScreenAllowedForRole(screen: Screen, role: UserRole): boolean {
+    if (PUBLIC_SCREENS.includes(screen)) return true;
     if (role === 'staff') return STAFF_ALLOWED_SCREENS.includes(screen);
     if (role === 'external_accountant') return EXTERNAL_ACCOUNTANT_ALLOWED_SCREENS.includes(screen);
     if (role === 'viewer') return VIEWER_ALLOWED_SCREENS.includes(screen);

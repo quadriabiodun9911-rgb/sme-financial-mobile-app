@@ -45,6 +45,7 @@ import { computeStockVelocity } from '../utils/stockVelocity';
 import { computeInternalFundingAssessment, InternalFundingSource } from '../utils/internalFundingAssessment';
 import { computeInternalFinancingEstimate, InternalFinancingOpportunity } from '../utils/internalFinancingEstimator';
 import { showAlert } from '../utils/webAlert';
+import { isScreenAllowedForRole } from '../utils/rolePermissions';
 
 function fmt(currency: string, value: number): string {
     if (!Number.isFinite(value)) return '—';
@@ -126,7 +127,18 @@ function SectionCard({ icon, title, subtitle, children }: { icon: IconName; titl
 }
 
 export default function BusinessResilienceScreen() {
-    const { finance, settings, transactions, invoices, loans, bills, inventory, assets, cashPockets, navigate } = useApp();
+    const { finance, settings, transactions, invoices, loans, bills, inventory, assets, cashPockets, navigate, userRole } = useApp();
+    // This screen's own summaries (discretionary cash, funding sources,
+    // lending capacity) are deliberately shown to every role that can open
+    // this screen at all -- same posture as MarginWatchScreen, see this
+    // file's own header comment. But the two links below jump to
+    // internal-funding/credit-worthiness specifically, and staff (unlike
+    // owner/admin/accountant/manager) can't open either -- without this
+    // check, tapping either one bounced staff straight to
+    // RestrictedAccessScreen, a dead end for a link this screen itself put
+    // in front of them.
+    const canOpenInternalFunding = isScreenAllowedForRole('internal-funding', userRole);
+    const canOpenCreditWorthiness = isScreenAllowedForRole('credit-worthiness', userRole);
     const currency = settings?.currency || '₦';
 
     const diagnosis = useMemo(
@@ -397,18 +409,24 @@ export default function BusinessResilienceScreen() {
                         <Text style={s.resourceNote}>No additional internal cash or savings opportunities flagged right now beyond what you already have free to spend.</Text>
                     )}
 
-                    <TouchableOpacity onPress={() => navigate('internal-funding')} style={{ marginTop: 14 }}>
-                        <Text style={s.linkText}>See the full Internal Funding breakdown (including stability checks and insurance coverage) →</Text>
-                    </TouchableOpacity>
+                    {canOpenInternalFunding && (
+                        <TouchableOpacity onPress={() => navigate('internal-funding')} style={{ marginTop: 14 }}>
+                            <Text style={s.linkText}>See the full Internal Funding breakdown (including stability checks and insurance coverage) →</Text>
+                        </TouchableOpacity>
+                    )}
                 </SectionCard>
 
-                {/* Q5 -- External financing */}
-                <SectionCard icon="credit-card" title="If you still need financing" subtitle="How much you could reasonably afford, based on your own numbers">
-                    <TouchableOpacity style={s.financingBtn} onPress={() => navigate('credit-worthiness')} activeOpacity={0.85}>
-                        <Text style={s.financingBtnText}>Check my lending capacity</Text>
-                        <Icon name="arrow-right" size={16} color="#fff" />
-                    </TouchableOpacity>
-                </SectionCard>
+                {/* Q5 -- External financing -- the role's own allowlist, not
+                    just hiding the button, since this section has nothing
+                    else worth showing without it. */}
+                {canOpenCreditWorthiness && (
+                    <SectionCard icon="credit-card" title="If you still need financing" subtitle="How much you could reasonably afford, based on your own numbers">
+                        <TouchableOpacity style={s.financingBtn} onPress={() => navigate('credit-worthiness')} activeOpacity={0.85}>
+                            <Text style={s.financingBtnText}>Check my lending capacity</Text>
+                            <Icon name="arrow-right" size={16} color="#fff" />
+                        </TouchableOpacity>
+                    </SectionCard>
+                )}
             </ScrollView>
             <FooterNav />
         </SafeAreaView>
