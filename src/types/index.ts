@@ -350,6 +350,16 @@ export interface Transaction {
     // happened, which matters most right when reconciling a batch of same-
     // day online payments against what a customer says they paid.
     paidAt?: string;
+    // Set only when the cashier chose to photograph the goods right after
+    // completing a Checkout product sale (CheckoutScreen's post-sale photo
+    // prompt) -- proof of what was actually handed over, for disputes
+    // ("the item was damaged/wrong"). This is a STORAGE PATH into the
+    // private `sale-photos` Supabase Storage bucket (see salePhotos.ts),
+    // never a public/signed URL -- those expire, so the path is what's
+    // actually persisted, and a fresh signed URL is requested each time the
+    // photo is viewed. Every line from the same sale gets the same path
+    // (one photo of the whole bagged-up order, not one per line item).
+    photoUrl?: string;
     // Set only when the owner explicitly recorded this transaction as having
     // been paid/received in a currency other than the business's own
     // `settings.currencyCode` (e.g. a Dubai-based agency paid in USD, a
@@ -712,6 +722,13 @@ export interface InventoryItem {
     id: string;
     name: string;
     sku?: string;
+    // A picture of the item itself, set from InventoryScreen's edit form --
+    // purely a visual aid so a cashier can spot the right product by sight
+    // in Checkout's product grid instead of reading through similar-sounding
+    // names (see itemPhotos.ts). A STORAGE PATH into the private
+    // `item-photos` Supabase Storage bucket, never a public/signed URL --
+    // see salePhotos.ts's photoUrl comment on Transaction for why.
+    photoUrl?: string;
     category: string;
     quantity: number;
     unit: string; // 'pcs', 'kg', 'litres', etc.

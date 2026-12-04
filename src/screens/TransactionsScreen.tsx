@@ -15,6 +15,7 @@ import { transactionsToCSV } from '../utils/finance';
 import RecurringTransactionManager from '../components/RecurringTransactionManager';
 import NextStepLink from '../components/NextStepLink';
 import { showAlert, confirmAction } from '../utils/webAlert';
+import { getSalePhotoSignedUrl } from '../utils/salePhotos';
 import Icon from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { t } from '../utils/i18n';
@@ -492,6 +493,18 @@ export default function TransactionsScreen() {
         setAiError(null);
         savingTxRef.current = false;
         setModalOpen(true);
+    };
+
+    // Opens a fresh, short-lived signed URL rather than building a
+    // bespoke in-app image viewer -- the device/browser's own image
+    // viewer already handles zoom/pan/share, which a custom Modal here
+    // would just reimplement worse. See salePhotos.ts's own comment on
+    // why the stored value is a path, not a URL, in the first place.
+    const viewSalePhoto = async (path: string) => {
+        const url = await getSalePhotoSignedUrl(path);
+        if (!url) { showAlert('Could not load photo', 'Please try again.'); return; }
+        if (Platform.OS === 'web') window.open(url, '_blank');
+        else Linking.openURL(url).catch(() => showAlert('Could not open photo', 'Please try again.'));
     };
 
     // Deep-link from FirstRunWizard's "Add My Next Transaction" -- opens
@@ -1161,6 +1174,16 @@ export default function TransactionsScreen() {
                         <Text style={styles.modalTitle}>
                             {editingId ? t(language, 'editTransaction') : t(language, 'newTransaction')}
                         </Text>
+
+                        {(() => {
+                            const editingTx = editingId ? transactions.find(t => t.id === editingId) : null;
+                            if (!editingTx?.photoUrl) return null;
+                            return (
+                                <TouchableOpacity style={styles.photoViewBtn} onPress={() => viewSalePhoto(editingTx.photoUrl!)}>
+                                    <Text style={styles.photoViewBtnText}>📷 View Photo of Goods</Text>
+                                </TouchableOpacity>
+                            );
+                        })()}
 
                         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                             {/* ── Core fields ───────────────────────────── */}
@@ -1938,6 +1961,8 @@ const styles = StyleSheet.create({
     modalSheetWide: { maxWidth: 560, width: '100%', alignSelf: 'center' },
     handle:     { width: 40, height: 4, backgroundColor: Colors.border, borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 14 },
     modalTitle: { fontSize: 18, fontWeight: 'bold', color: Colors.textPrimary, textAlign: 'center', marginBottom: Spacing.xs },
+    photoViewBtn: { alignSelf: 'center', backgroundColor: Colors.primary + '15', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginBottom: Spacing.sm },
+    photoViewBtnText: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
 
     input:      { backgroundColor: Colors.bg, borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.sm, paddingHorizontal: Spacing.md, paddingVertical: 10, color: Colors.textPrimary, fontSize: 14 },
     taxPreview: { fontSize: 11, color: Colors.warning, marginTop: Spacing.xs },

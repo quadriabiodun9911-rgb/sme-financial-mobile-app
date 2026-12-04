@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, TextInput, StyleSheet } from 'react-native';
+import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, TextInput, StyleSheet, Platform, Image } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
 import { useApp, useAppReady } from '../contexts/OptimizedContexts';
 import { Colors } from '../theme/colors';
@@ -20,6 +21,8 @@ import { invokePaymentInit } from '../utils/paymentGateway';
 import { claimIncomingPayments } from '../utils/incomingPayments';
 import { getWorkspaceOwnerId } from '../utils/storage';
 import { auditEvents } from '../utils/auditLog';
+import { uploadSalePhoto } from '../utils/salePhotos';
+import { getInventoryItemPhotoSignedUrl } from '../utils/itemPhotos';
 import { Transaction } from '../types';
 
 const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
@@ -70,6 +73,15 @@ export default function CheckoutScreen() {
     const [onlinePayment, setOnlinePayment] = useState<{ link: string; reference: string } | null>(null);
     const [payingOnline, setPayingOnline] = useState(false);
     const [checkingPayment, setCheckingPayment] = useState(false);
+    // Which just-completed sale's transactions are still waiting on an
+    // optional "photograph the goods" step -- null means no prompt is
+    // showing (the normal state). Set right after a product sale completes
+    // (see completeSale), cleared once the cashier either uploads a photo
+    // or skips. Independent of `cart` (already reset by then) and keyed by
+    // the ids completeSale itself assigned, since addTransaction's own
+    // auto-generated id is never handed back to the caller.
+    const [photoPromptTxIds, setPhotoPromptTxIds] = useState<string[] | null>(null);
+    const [uploadingPhoto, setUploadingPhoto] = useState(false);
     // Reentrancy guards for completeSale/payOnline, separate from the
     // `submitting`/`payingOnline` STATE above -- a ref is read/written
     // synchronously, so it actually blocks a second tap fired before React
@@ -92,6 +104,31 @@ export default function CheckoutScreen() {
         });
         return () => { cancelled = true; };
     }, []);
+
+    // Thumbnails for the product grid below -- fetched once per distinct
+    // set of (item id, photoUrl) pairs, not on every inventory change (a
+    // quantity/price edit shouldn't re-fetch every signed URL on this
+    // screen). itemPhotoKey is the real dependency; `inventory` itself
+    // stays out of the deps array on purpose.
+    const [itemPhotoUrls, setItemPhotoUrls] = useState<Record<string, string>>({});
+    const itemPhotoKey = useMemo(
+        () => inventory.filter(i => i.photoUrl).map(i => `${i.id}:${i.photoUrl}`).join('|'),
+        [inventory],
+    );
+    useEffect(() => {
+        let cancelled = false;
+        const withPhotos = inventory.filter(i => i.photoUrl);
+        if (withPhotos.length === 0) { setItemPhotoUrls({}); return; }
+        (async () => {
+            const entries = await Promise.all(withPhotos.map(async i => [i.id, await getInventoryItemPhotoSignedUrl(i.photoUrl!)] as const));
+            if (cancelled) return;
+            const map: Record<string, string> = {};
+            for (const [id, url] of entries) if (url) map[id] = url;
+            setItemPhotoUrls(map);
+        })();
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [itemPhotoKey]);
 
     // Only references of transactions already PAID -- never pending ones.
     // Checkout's own "Pay Online" tags a PENDING sale with the gateway
@@ -295,6 +332,76 @@ export default function CheckoutScreen() {
         setActiveTabId(null);
     };
 
+    // Shared by the camera and gallery buttons below -- uploads once,
+    // then stamps photoUrl onto every transaction this sale produced (see
+    // completeSale's createdTxIds) so the one photo of the bagged-up order
+    // shows up against each line, not just one of them.
+    const uploadAndAttachPhoto = async (base64: string, contentType: string) => {
+        if (!photoPromptTxIds) return;
+        setUploadingPhoto(true);
+        try {
+            const ownerUserId = await getWorkspaceOwnerId();
+            if (!ownerUserId) {
+                showAlert('Could not save photo', 'Could not verify your account. Please try again.');
+                return;
+            }
+            const result = await uploadSalePhoto(ownerUserId, base64, contentType);
+            if (!result.ok || !result.path) {
+                showAlert('Could not save photo', result.error || 'Please try again.');
+                return;
+            }
+            photoPromptTxIds.forEach(id => updateTransaction(id, { photoUrl: result.path }));
+            setPhotoPromptTxIds(null);
+        } finally {
+            setUploadingPhoto(false);
+        }
+    };
+
+    const capturePhotoNative = async (source: 'camera' | 'library') => {
+        try {
+            const perm = source === 'camera'
+                ? await ImagePicker.requestCameraPermissionsAsync()
+                : await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!perm.granted) {
+                showAlert('Permission needed', source === 'camera' ? 'Camera permission is needed to photograph the goods.' : 'Photo library permission is needed to pick a photo.');
+                return;
+            }
+            const pick = source === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
+            const result = await pick({ mediaTypes: ImagePicker.MediaTypeOptions.Images, base64: true, quality: 0.7 });
+            if (result.canceled || !result.assets?.[0]?.base64) return;
+            await uploadAndAttachPhoto(result.assets[0].base64, 'image/jpeg');
+        } catch (e: any) {
+            showAlert('Could not open camera/gallery', e?.message || 'Please try again.');
+        }
+    };
+
+    // Web -- hidden file input, same pattern as BillsScreen/DashboardScreen's
+    // own receipt-photo capture.
+    const capturePhotoWeb = (useCamera: boolean) => {
+        if (typeof document === 'undefined') return;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        if (useCamera) input.setAttribute('capture', 'environment');
+        input.onchange = async (e: any) => {
+            const file: File = e.target?.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async () => {
+                const result = String(reader.result || '');
+                const idx = result.indexOf(',');
+                const base64 = idx >= 0 ? result.slice(idx + 1) : result;
+                await uploadAndAttachPhoto(base64, file.type || 'image/jpeg');
+            };
+            reader.onerror = () => showAlert('Could not read that photo', 'Please try again.');
+            reader.readAsDataURL(file);
+        };
+        input.click();
+    };
+
+    const capturePhoto = (source: 'camera' | 'library') =>
+        Platform.OS === 'web' ? capturePhotoWeb(source === 'camera') : capturePhotoNative(source);
+
     const completeSale = async () => {
         if (completingRef.current) return;
         completingRef.current = true;
@@ -342,7 +449,13 @@ export default function CheckoutScreen() {
             setSubmitting(true);
             try {
                 result.inventoryUpdates.forEach(u => updateInventoryItem(u.id, { quantity: u.quantity, batches: u.batches, costPrice: u.costPrice }));
-                result.transactions.forEach(tx => addTransaction(tx));
+                // Assigned here (not left to addTransaction's own auto-id)
+                // purely so the post-sale photo prompt below has something
+                // to call updateTransaction(id, {photoUrl}) against later --
+                // addTransaction never hands its auto-generated id back to
+                // the caller.
+                const createdTxIds = result.transactions.map(() => genTransactionReference('tx'));
+                result.transactions.forEach((tx, i) => addTransaction({ ...tx, id: createdTxIds[i] }));
                 auditEvents.saleCompleted(result.total, cart.length, paymentMethod, saleType, pickedStaff?.name);
 
                 // The sale is already recorded above regardless of what
@@ -376,6 +489,10 @@ export default function CheckoutScreen() {
                     'Sale recorded',
                     `${currency}${result.total.toLocaleString()} total.${receiptFailed ? ' (The receipt could not be generated.)' : ''}`
                 );
+                // Offered only for a sale that actually included a product
+                // line -- there's nothing physical to photograph after a
+                // pure-service sale (a haircut, a repair job already done).
+                if (cart.some(l => l.kind === 'product')) setPhotoPromptTxIds(createdTxIds);
                 closeActiveTabIfAny();
                 resetCart();
             } finally {
@@ -506,6 +623,30 @@ export default function CheckoutScreen() {
         <SafeAreaView style={s.safe}>
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
+                {photoPromptTxIds && (
+                    <View style={s.photoPromptCard}>
+                        <Text style={s.photoPromptTitle}>📷 Photograph the goods? (optional)</Text>
+                        <Text style={s.photoPromptHint}>A quick photo of what's being handed over -- useful if there's ever a dispute about what was sold.</Text>
+                        {uploadingPhoto ? (
+                            <Text style={s.photoPromptUploading}>Uploading…</Text>
+                        ) : (
+                            <View style={s.photoPromptActions}>
+                                <TouchableOpacity style={s.photoPromptBtn} onPress={() => capturePhoto('camera')}>
+                                    <Icon name="camera" size={14} color="#fff" />
+                                    <Text style={s.photoPromptBtnText}>Camera</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={s.photoPromptBtn} onPress={() => capturePhoto('library')}>
+                                    <Icon name="image" size={14} color="#fff" />
+                                    <Text style={s.photoPromptBtnText}>Gallery</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity style={s.photoPromptSkip} onPress={() => setPhotoPromptTxIds(null)}>
+                                    <Text style={s.photoPromptSkipText}>Skip</Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+                    </View>
+                )}
+
                 <TouchableOpacity onPress={() => navigate('transactions')}>
                     <Text style={s.backLink}>← Transactions</Text>
                 </TouchableOpacity>
@@ -654,6 +795,9 @@ export default function CheckoutScreen() {
                                 onPress={() => item.quantity > 0 && addToCart('product', item.id, item.name, item.sellingPrice ?? 0, 'Sales')}
                                 disabled={item.quantity <= 0}
                             >
+                                {itemPhotoUrls[item.id] && (
+                                    <Image source={{ uri: itemPhotoUrls[item.id] }} style={s.gridItemImage} />
+                                )}
                                 <Text style={s.gridItemName}>{item.name}</Text>
                                 <Text style={s.gridItemPrice}>{currency}{(item.sellingPrice ?? 0).toLocaleString()}</Text>
                                 <Text style={s.gridItemMeta}>{item.quantity <= 0 ? 'Out of stock' : `${item.quantity} ${item.unit} left`}</Text>
@@ -877,6 +1021,7 @@ const s = StyleSheet.create({
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 18 },
     gridItem: { width: '47%', backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 12, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
     gridItemDisabled: { opacity: 0.45 },
+    gridItemImage: { width: '100%', height: 70, borderRadius: Radius.sm, marginBottom: 6, backgroundColor: Colors.surfaceVariant },
     gridItemName: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
     gridItemPrice: { fontSize: 15, fontWeight: '800', color: Colors.primary, marginTop: 4 },
     gridItemMeta: { fontSize: 11, color: Colors.textMuted, marginTop: 4 },
@@ -900,6 +1045,16 @@ const s = StyleSheet.create({
     activeTabBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border },
     activeTabBannerText: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
     activeTabBannerLink: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
+
+    photoPromptCard: { backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: Colors.primary + '40', ...Shadow.sm },
+    photoPromptTitle: { fontSize: 13.5, fontWeight: '800', color: Colors.textPrimary, marginBottom: 4 },
+    photoPromptHint: { fontSize: 12, color: Colors.textMuted, marginBottom: 10, lineHeight: 17 },
+    photoPromptUploading: { fontSize: 12.5, color: Colors.primary, fontWeight: '600' },
+    photoPromptActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+    photoPromptBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primary, borderRadius: Radius.sm, paddingHorizontal: 12, paddingVertical: 8 },
+    photoPromptBtnText: { color: '#fff', fontWeight: '700', fontSize: 12.5 },
+    photoPromptSkip: { paddingHorizontal: 10, paddingVertical: 8 },
+    photoPromptSkipText: { color: Colors.textMuted, fontWeight: '600', fontSize: 12.5 },
     cartCard: { backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14, marginBottom: 18, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
     cartRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border },
     cartLineName: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },

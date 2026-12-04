@@ -3,9 +3,12 @@ import {
     SafeAreaView, ScrollView, View, Text,
     TouchableOpacity, StyleSheet, Modal,
     TextInput, KeyboardAvoidingView, Platform, useWindowDimensions,
-    Animated, Easing,
+    Animated, Easing, Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../contexts/AppContext';
+import { getWorkspaceOwnerId } from '../utils/storage';
+import { uploadInventoryItemPhoto, getInventoryItemPhotoSignedUrl } from '../utils/itemPhotos';
 import { canDeleteRecords } from '../utils/rolePermissions';
 import { auditEvents } from '../utils/auditLog';
 import { Colors } from '../theme/colors';
@@ -56,6 +59,7 @@ type FormState = {
     expiryDate: string;
     itemType: '' | 'raw_material' | 'finished_good';
     locationId: string;
+    photoUrl?: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -71,6 +75,7 @@ const EMPTY_FORM: FormState = {
     lowStockThreshold: '5',
     supplier: '',
     locationId: '',
+    photoUrl: undefined,
 };
 
 type StockInForm = {
@@ -230,6 +235,8 @@ export default function InventoryScreen() {
     const stockMutationRef = useRef(false);
     const savingItemRef = useRef(false);
     const [form, setForm] = useState<FormState>(EMPTY_FORM);
+    const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+    const [uploadingItemPhoto, setUploadingItemPhoto] = useState(false);
     const [sellModal, setSellModal] = useState<{ item: InventoryItem } | null>(null);
     const [sellQty, setSellQty] = useState('');
     const [discountType, setDiscountType] = useState<DiscountType>('percentage');
@@ -454,6 +461,7 @@ export default function InventoryScreen() {
             expiryDate: item.expiryDate ?? '',
             itemType: item.itemType ?? '',
             locationId: item.locationId ?? '',
+            photoUrl: item.photoUrl,
         });
         setModalOpen(true);
     };
@@ -463,6 +471,83 @@ export default function InventoryScreen() {
         setEditingId(null);
         setForm(EMPTY_FORM);
     };
+
+    // Refreshes the preview's signed URL whenever the form's photoUrl
+    // changes (opening the edit form for an item that has one, or just
+    // having uploaded/replaced one) -- a signed URL is time-limited, so
+    // this is never persisted, only ever requested fresh for display.
+    useEffect(() => {
+        let cancelled = false;
+        if (!form.photoUrl) { setPhotoPreviewUrl(null); return; }
+        getInventoryItemPhotoSignedUrl(form.photoUrl).then(url => { if (!cancelled) setPhotoPreviewUrl(url); });
+        return () => { cancelled = true; };
+    }, [form.photoUrl]);
+
+    const uploadItemPhotoFromBase64 = async (base64: string, contentType: string) => {
+        if (!editingId) return;
+        setUploadingItemPhoto(true);
+        try {
+            const ownerUserId = await getWorkspaceOwnerId();
+            if (!ownerUserId) {
+                showAlert('Could not save photo', 'Could not verify your account. Please try again.');
+                return;
+            }
+            const result = await uploadInventoryItemPhoto(ownerUserId, editingId, base64, contentType);
+            if (!result.ok || !result.path) {
+                showAlert('Could not save photo', result.error || 'Please try again.');
+                return;
+            }
+            updateInventoryItem(editingId, { photoUrl: result.path });
+            setForm(f => ({ ...f, photoUrl: result.path }));
+        } finally {
+            setUploadingItemPhoto(false);
+        }
+    };
+
+    const captureItemPhotoNative = async (source: 'camera' | 'library') => {
+        try {
+            const perm = source === 'camera'
+                ? await ImagePicker.requestCameraPermissionsAsync()
+                : await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!perm.granted) {
+                showAlert('Permission needed', source === 'camera' ? 'Camera permission is needed to photograph this item.' : 'Photo library permission is needed to pick a photo.');
+                return;
+            }
+            const pick = source === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
+            const result = await pick({ mediaTypes: ImagePicker.MediaTypeOptions.Images, base64: true, quality: 0.7 });
+            if (result.canceled || !result.assets?.[0]?.base64) return;
+            await uploadItemPhotoFromBase64(result.assets[0].base64, 'image/jpeg');
+        } catch (e: any) {
+            showAlert('Could not open camera/gallery', e?.message || 'Please try again.');
+        }
+    };
+
+    // Web -- hidden file input, same pattern as CheckoutScreen's own
+    // post-sale photo capture.
+    const captureItemPhotoWeb = (useCamera: boolean) => {
+        if (typeof document === 'undefined') return;
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        if (useCamera) input.setAttribute('capture', 'environment');
+        input.onchange = async (e: any) => {
+            const file: File = e.target?.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async () => {
+                const result = String(reader.result || '');
+                const idx = result.indexOf(',');
+                const base64 = idx >= 0 ? result.slice(idx + 1) : result;
+                await uploadItemPhotoFromBase64(base64, file.type || 'image/jpeg');
+            };
+            reader.onerror = () => showAlert('Could not read that photo', 'Please try again.');
+            reader.readAsDataURL(file);
+        };
+        input.click();
+    };
+
+    const captureItemPhoto = (source: 'camera' | 'library') =>
+        Platform.OS === 'web' ? captureItemPhotoWeb(source === 'camera') : captureItemPhotoNative(source);
 
     const handleSkuScanned = (code: string) => {
         setForm(f => ({ ...f, sku: code.trim() }));
@@ -1517,6 +1602,34 @@ export default function InventoryScreen() {
                     <Text style={styles.modalTitle}>{editingId ? 'Edit Item' : 'Add Inventory Item'}</Text>
 
                     <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                        {editingId ? (
+                            <View style={styles.photoSection}>
+                                {photoPreviewUrl ? (
+                                    <Image source={{ uri: photoPreviewUrl }} style={styles.photoPreview} />
+                                ) : (
+                                    <View style={styles.photoPlaceholder}>
+                                        <Icon name="image" size={22} color={Colors.textMuted} />
+                                    </View>
+                                )}
+                                <View style={styles.photoActions}>
+                                    <Text style={styles.photoHint}>A photo helps staff spot this item by sight at Checkout.</Text>
+                                    {uploadingItemPhoto ? (
+                                        <Text style={styles.photoUploading}>Uploading…</Text>
+                                    ) : (
+                                        <View style={styles.photoBtnRow}>
+                                            <TouchableOpacity style={styles.photoBtn} onPress={() => captureItemPhoto('camera')}>
+                                                <Text style={styles.photoBtnText}>Camera</Text>
+                                            </TouchableOpacity>
+                                            <TouchableOpacity style={styles.photoBtn} onPress={() => captureItemPhoto('library')}>
+                                                <Text style={styles.photoBtnText}>Gallery</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    )}
+                                </View>
+                            </View>
+                        ) : (
+                            <Text style={styles.photoHintNew}>📷 Save this item first, then edit it to add a photo.</Text>
+                        )}
                         <TextInput
                             style={styles.input}
                             placeholder="Item name"
@@ -2631,6 +2744,17 @@ const styles = StyleSheet.create({
     modalSheetWide: { maxWidth: 560, width: '100%', alignSelf: 'center' },
     modalHandle: { width: 40, height: 4, backgroundColor: Colors.border, borderRadius: 2, alignSelf: 'center', marginBottom: Spacing.lg },
     modalTitle:  { fontSize: 18, fontWeight: 'bold', color: Colors.textPrimary, marginBottom: Spacing.lg },
+
+    photoSection: { flexDirection: 'row', gap: 12, alignItems: 'center', marginBottom: Spacing.md },
+    photoPreview: { width: 64, height: 64, borderRadius: Radius.sm, backgroundColor: Colors.surfaceVariant },
+    photoPlaceholder: { width: 64, height: 64, borderRadius: Radius.sm, backgroundColor: Colors.surfaceVariant, alignItems: 'center', justifyContent: 'center' },
+    photoActions: { flex: 1 },
+    photoHint: { fontSize: 11.5, color: Colors.textMuted, marginBottom: 6, lineHeight: 15 },
+    photoUploading: { fontSize: 12.5, color: Colors.primary, fontWeight: '600' },
+    photoBtnRow: { flexDirection: 'row', gap: 8 },
+    photoBtn: { backgroundColor: Colors.primary, borderRadius: Radius.sm, paddingHorizontal: 12, paddingVertical: 7 },
+    photoBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+    photoHintNew: { fontSize: 12, color: Colors.textMuted, fontStyle: 'italic', marginBottom: Spacing.md },
     inputRow:    { flexDirection: 'row' },
     input: {
         backgroundColor: Colors.bg, borderColor: Colors.border, borderWidth: 1,
