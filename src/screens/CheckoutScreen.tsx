@@ -644,15 +644,15 @@ export default function CheckoutScreen() {
                             <Text style={s.photoPromptUploading}>Uploading…</Text>
                         ) : (
                             <View style={s.photoPromptActions}>
-                                <TouchableOpacity style={s.photoPromptBtn} onPress={() => capturePhoto('camera')}>
+                                <TouchableOpacity style={s.photoPromptBtn} onPress={() => capturePhoto('camera')} accessibilityRole="button" accessibilityLabel="Take a photo of the goods">
                                     <Icon name="camera" size={14} color="#fff" />
                                     <Text style={s.photoPromptBtnText}>Camera</Text>
                                 </TouchableOpacity>
-                                <TouchableOpacity style={s.photoPromptBtn} onPress={() => capturePhoto('library')}>
+                                <TouchableOpacity style={s.photoPromptBtn} onPress={() => capturePhoto('library')} accessibilityRole="button" accessibilityLabel="Choose a photo of the goods from the gallery">
                                     <Icon name="image" size={14} color="#fff" />
                                     <Text style={s.photoPromptBtnText}>Gallery</Text>
                                 </TouchableOpacity>
-                                <TouchableOpacity style={s.photoPromptSkip} onPress={() => setPhotoPromptTxIds(null)}>
+                                <TouchableOpacity style={s.photoPromptSkip} onPress={() => setPhotoPromptTxIds(null)} accessibilityRole="button" accessibilityLabel="Skip photographing the goods">
                                     <Text style={s.photoPromptSkipText}>Skip</Text>
                                 </TouchableOpacity>
                             </View>
@@ -660,7 +660,7 @@ export default function CheckoutScreen() {
                     </View>
                 )}
 
-                <TouchableOpacity onPress={() => navigate('transactions')}>
+                <TouchableOpacity onPress={() => navigate('transactions')} accessibilityRole="button" accessibilityLabel="Back to Transactions">
                     <Text style={s.backLink}>← Transactions</Text>
                 </TouchableOpacity>
 
@@ -670,17 +670,17 @@ export default function CheckoutScreen() {
                 </View>
 
                 <View style={s.tabRow}>
-                    <TouchableOpacity style={[s.tabBtn, tab === 'products' && s.tabBtnActive]} onPress={() => setTab('products')}>
+                    <TouchableOpacity style={[s.tabBtn, tab === 'products' && s.tabBtnActive]} onPress={() => setTab('products')} accessibilityRole="tab" accessibilityState={{ selected: tab === 'products' }} accessibilityLabel="Products">
                         <Text style={[s.tabBtnText, tab === 'products' && s.tabBtnTextActive]}>Products</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={[s.tabBtn, tab === 'services' && s.tabBtnActive]} onPress={() => setTab('services')}>
+                    <TouchableOpacity style={[s.tabBtn, tab === 'services' && s.tabBtnActive]} onPress={() => setTab('services')} accessibilityRole="tab" accessibilityState={{ selected: tab === 'services' }} accessibilityLabel="Services">
                         <Text style={[s.tabBtnText, tab === 'services' && s.tabBtnTextActive]}>Services</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={[s.tabBtn, tab === 'returns' && s.tabBtnActive]} onPress={() => setTab('returns')}>
+                    <TouchableOpacity style={[s.tabBtn, tab === 'returns' && s.tabBtnActive]} onPress={() => setTab('returns')} accessibilityRole="tab" accessibilityState={{ selected: tab === 'returns' }} accessibilityLabel="Returns">
                         <Text style={[s.tabBtnText, tab === 'returns' && s.tabBtnTextActive]}>Returns</Text>
                     </TouchableOpacity>
                     {tab !== 'returns' && (
-                        <TouchableOpacity style={s.scanBtn} onPress={() => setScannerOpen(true)}>
+                        <TouchableOpacity style={s.scanBtn} onPress={() => setScannerOpen(true)} accessibilityRole="button" accessibilityLabel="Scan a product barcode">
                             <Icon name="camera" size={14} color={Colors.primary} />
                             <Text style={s.scanBtnText}>Scan</Text>
                         </TouchableOpacity>
@@ -691,7 +691,7 @@ export default function CheckoutScreen() {
                     <View style={s.tabsBar}>
                         <View style={s.tabsBarHeader}>
                             <Text style={s.sectionLabel}>OPEN TABS</Text>
-                            <TouchableOpacity onPress={() => setShowNewTabInput(v => !v)}>
+                            <TouchableOpacity onPress={() => setShowNewTabInput(v => !v)} accessibilityRole="button" accessibilityLabel={showNewTabInput ? 'Cancel new tab' : 'Start a new tab'}>
                                 <Text style={s.tabsNewLink}>{showNewTabInput ? 'Cancel' : '+ New Tab'}</Text>
                             </TouchableOpacity>
                         </View>
@@ -705,7 +705,7 @@ export default function CheckoutScreen() {
                                     onChangeText={setNewTabLabel}
                                     autoFocus
                                 />
-                                <TouchableOpacity style={s.tabsCreateBtn} onPress={openNewTab}>
+                                <TouchableOpacity style={s.tabsCreateBtn} onPress={openNewTab} accessibilityRole="button" accessibilityLabel="Create tab">
                                     <Text style={s.tabsCreateBtnText}>Create</Text>
                                 </TouchableOpacity>
                             </View>
@@ -723,6 +723,9 @@ export default function CheckoutScreen() {
                                                 key={t.id}
                                                 style={[s.tabChip, isActive && s.tabChipActive]}
                                                 onPress={() => switchToTab(t.id)}
+                                                accessibilityRole="tab"
+                                                accessibilityState={{ selected: isActive }}
+                                                accessibilityLabel={`${t.label}. ${t.lines.length} item${t.lines.length === 1 ? '' : 's'}, ${currency}${tabTotal.toLocaleString()}`}
                                             >
                                                 <Text style={[s.tabChipLabel, isActive && s.tabChipLabelActive]} numberOfLines={1}>{t.label}</Text>
                                                 <Text style={[s.tabChipMeta, isActive && s.tabChipLabelActive]}>
@@ -737,7 +740,7 @@ export default function CheckoutScreen() {
                         {activeTab && (
                             <View style={s.activeTabBanner}>
                                 <Text style={s.activeTabBannerText}>📋 Editing: {activeTab.label}</Text>
-                                <TouchableOpacity onPress={exitTabEditing}>
+                                <TouchableOpacity onPress={exitTabEditing} accessibilityRole="button" accessibilityLabel="Start a new sale instead of this tab">
                                     <Text style={s.activeTabBannerLink}>New sale instead →</Text>
                                 </TouchableOpacity>
                             </View>
@@ -755,6 +758,9 @@ export default function CheckoutScreen() {
                                 <TouchableOpacity
                                     style={s.returnRow}
                                     onPress={() => returningTxId === tx.id ? setReturningTxId(null) : openReturn(tx)}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ expanded: returningTxId === tx.id }}
+                                    accessibilityLabel={`${tx.description}, ${currency}${tx.amount.toLocaleString()}. ${returningTxId === tx.id ? 'Collapse return form' : 'Record a return for this sale'}`}
                                 >
                                     <View style={{ flex: 1 }}>
                                         <Text style={s.cartLineName}>{tx.description}</Text>
@@ -776,7 +782,7 @@ export default function CheckoutScreen() {
                                             onChangeText={setReturnQty}
                                             keyboardType="numeric"
                                         />
-                                        <TouchableOpacity style={s.refundToggle} onPress={() => setReturnRefund(!returnRefund)}>
+                                        <TouchableOpacity style={s.refundToggle} onPress={() => setReturnRefund(!returnRefund)} accessibilityRole="checkbox" accessibilityState={{ checked: returnRefund }} accessibilityLabel="Issue a refund, logged as an expense">
                                             <Icon name={returnRefund ? 'check-square' : 'square'} size={16} color={Colors.primary} />
                                             <Text style={s.refundToggleText}>Issue a refund (logged as an expense)</Text>
                                         </TouchableOpacity>
@@ -787,7 +793,7 @@ export default function CheckoutScreen() {
                                             value={returnNote}
                                             onChangeText={setReturnNote}
                                         />
-                                        <TouchableOpacity style={s.submitBtn} onPress={() => confirmReturn(tx)}>
+                                        <TouchableOpacity style={s.submitBtn} onPress={() => confirmReturn(tx)} accessibilityRole="button" accessibilityLabel="Record return">
                                             <Text style={s.submitBtnText}>Record Return</Text>
                                         </TouchableOpacity>
                                     </View>
@@ -807,6 +813,9 @@ export default function CheckoutScreen() {
                                 style={[s.gridItem, item.quantity <= 0 && s.gridItemDisabled]}
                                 onPress={() => item.quantity > 0 && addToCart('product', item.id, item.name, item.sellingPrice ?? 0, 'Sales')}
                                 disabled={item.quantity <= 0}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: item.quantity <= 0 }}
+                                accessibilityLabel={`${item.name}, ${currency}${(item.sellingPrice ?? 0).toLocaleString()}. ${item.quantity <= 0 ? 'Out of stock' : `${item.quantity} ${item.unit} left. Add to cart`}`}
                             >
                                 {itemPhotoUrls[item.id] && (
                                     <Image source={{ uri: itemPhotoUrls[item.id] }} style={s.gridItemImage} />
@@ -824,6 +833,8 @@ export default function CheckoutScreen() {
                                 key={svc.id}
                                 style={s.gridItem}
                                 onPress={() => addToCart('service', svc.id, svc.name, svc.price, svc.category)}
+                                accessibilityRole="button"
+                                accessibilityLabel={`${svc.name}, ${currency}${svc.price.toLocaleString()}. Add to cart`}
                             >
                                 <Text style={s.gridItemName}>{svc.name}</Text>
                                 <Text style={s.gridItemPrice}>{currency}{svc.price.toLocaleString()}</Text>
@@ -845,16 +856,16 @@ export default function CheckoutScreen() {
                                     <Text style={s.cartLineUnit}>{currency}{line.unitPrice.toLocaleString()} each</Text>
                                 </View>
                                 <View style={s.qtyStepper}>
-                                    <TouchableOpacity style={s.qtyBtn} onPress={() => setQty(line.kind, line.id, line.quantity - 1)}>
+                                    <TouchableOpacity style={s.qtyBtn} onPress={() => setQty(line.kind, line.id, line.quantity - 1)} accessibilityRole="button" accessibilityLabel={`Decrease quantity of ${line.name}`}>
                                         <Icon name="minus" size={14} color={Colors.textPrimary} />
                                     </TouchableOpacity>
                                     <Text style={s.qtyText}>{line.quantity}</Text>
-                                    <TouchableOpacity style={s.qtyBtn} onPress={() => setQty(line.kind, line.id, line.quantity + 1)}>
+                                    <TouchableOpacity style={s.qtyBtn} onPress={() => setQty(line.kind, line.id, line.quantity + 1)} accessibilityRole="button" accessibilityLabel={`Increase quantity of ${line.name}`}>
                                         <Icon name="plus" size={14} color={Colors.textPrimary} />
                                     </TouchableOpacity>
                                 </View>
                                 <Text style={s.cartLineTotal}>{currency}{(line.quantity * line.unitPrice).toLocaleString()}</Text>
-                                <TouchableOpacity onPress={() => removeLine(line.kind, line.id)}>
+                                <TouchableOpacity onPress={() => removeLine(line.kind, line.id)} accessibilityRole="button" accessibilityLabel={`Remove ${line.name} from cart`}>
                                     <Icon name="x" size={16} color={Colors.textMuted} />
                                 </TouchableOpacity>
                             </View>
@@ -864,6 +875,8 @@ export default function CheckoutScreen() {
                             <TouchableOpacity
                                 style={s.discountTypeBtn}
                                 onPress={() => setDiscountType(discountType === 'fixed' ? 'percentage' : 'fixed')}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Discount type: ${discountType === 'fixed' ? 'fixed amount' : 'percentage'}. Tap to switch`}
                             >
                                 <Text style={s.discountTypeBtnText}>{discountType === 'fixed' ? currency : '%'}</Text>
                             </TouchableOpacity>
@@ -899,6 +912,9 @@ export default function CheckoutScreen() {
                                     key={pm.value}
                                     style={[s.chip, paymentMethod === pm.value && s.chipActive]}
                                     onPress={() => setPaymentMethod(pm.value)}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: paymentMethod === pm.value }}
+                                    accessibilityLabel={`Payment method: ${pm.label}`}
                                 >
                                     <Text style={[s.chipText, paymentMethod === pm.value && s.chipTextActive]}>{pm.label}</Text>
                                 </TouchableOpacity>
@@ -910,6 +926,9 @@ export default function CheckoutScreen() {
                                     key={st.value}
                                     style={[s.chip, saleType === st.value && s.chipActive]}
                                     onPress={() => setSaleType(st.value)}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: saleType === st.value }}
+                                    accessibilityLabel={`Sale type: ${st.label}`}
                                 >
                                     <Text style={[s.chipText, saleType === st.value && s.chipTextActive]}>{st.label}</Text>
                                 </TouchableOpacity>
@@ -925,6 +944,9 @@ export default function CheckoutScreen() {
                                             key={member.id}
                                             style={[s.chip, staffId === member.id && s.chipActive]}
                                             onPress={() => setStaffId(staffId === member.id ? null : member.id)}
+                                            accessibilityRole="radio"
+                                            accessibilityState={{ selected: staffId === member.id }}
+                                            accessibilityLabel={`Cashier: ${member.name}`}
                                         >
                                             <Text style={[s.chipText, staffId === member.id && s.chipTextActive]}>{member.name}</Text>
                                         </TouchableOpacity>
@@ -957,6 +979,9 @@ export default function CheckoutScreen() {
                             style={[s.submitBtn, submitting && { opacity: 0.6 }]}
                             onPress={completeSale}
                             disabled={submitting}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: submitting, busy: submitting }}
+                            accessibilityLabel={submitting ? 'Recording sale' : activeTab ? 'Close tab and charge' : 'Complete sale'}
                         >
                             <Text style={s.submitBtnText}>{submitting ? 'Recording…' : activeTab ? 'Close Tab & Charge' : 'Complete Sale'}</Text>
                         </TouchableOpacity>
@@ -966,6 +991,9 @@ export default function CheckoutScreen() {
                                 style={[s.payOnlineBtn, payingOnline && { opacity: 0.6 }]}
                                 onPress={payOnline}
                                 disabled={payingOnline}
+                                accessibilityRole="button"
+                                accessibilityState={{ disabled: payingOnline, busy: payingOnline }}
+                                accessibilityLabel={payingOnline ? 'Generating payment link' : 'Pay online by card or transfer'}
                             >
                                 <Icon name={payingOnline ? 'clock' : 'credit-card'} size={15} color={Colors.primary} />
                                 <Text style={s.payOnlineBtnText}>{payingOnline ? 'Generating link…' : 'Pay Online (Card / Transfer)'}</Text>
@@ -995,10 +1023,13 @@ export default function CheckoutScreen() {
                             style={[s.submitBtn, checkingPayment && { opacity: 0.6 }]}
                             onPress={checkForOnlinePayment}
                             disabled={checkingPayment}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: checkingPayment, busy: checkingPayment }}
+                            accessibilityLabel={checkingPayment ? 'Checking for payment' : 'Check for payment'}
                         >
                             <Text style={s.submitBtnText}>{checkingPayment ? 'Checking…' : 'Check for Payment'}</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity style={s.cancelOnlineBtn} onPress={() => setOnlinePayment(null)}>
+                        <TouchableOpacity style={s.cancelOnlineBtn} onPress={() => setOnlinePayment(null)} accessibilityRole="button" accessibilityLabel="Dismiss. The sale stays recorded as pending">
                             <Text style={s.cancelOnlineBtnText}>Dismiss (the sale stays recorded as pending)</Text>
                         </TouchableOpacity>
                     </View>

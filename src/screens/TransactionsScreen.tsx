@@ -708,15 +708,15 @@ export default function TransactionsScreen() {
 
             {/* ── Screen tab bar ───────────────────────────────────────── */}
             <View style={styles.screenTabBar}>
-                <TouchableOpacity style={[styles.screenTab, screenTab === 'list' && styles.screenTabActive]} onPress={() => setScreenTab('list')}>
+                <TouchableOpacity style={[styles.screenTab, screenTab === 'list' && styles.screenTabActive]} onPress={() => setScreenTab('list')} accessibilityRole="tab" accessibilityState={{ selected: screenTab === 'list' }} accessibilityLabel="Transactions">
                     <Icon name="list" size={13} color={screenTab === 'list' ? Colors.primary : Colors.muted} />
                     <Text style={[styles.screenTabText, screenTab === 'list' && styles.screenTabTextActive]}>Transactions</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.screenTab, screenTab === 'exposure' && styles.screenTabActive]} onPress={() => setScreenTab('exposure')}>
+                <TouchableOpacity style={[styles.screenTab, screenTab === 'exposure' && styles.screenTabActive]} onPress={() => setScreenTab('exposure')} accessibilityRole="tab" accessibilityState={{ selected: screenTab === 'exposure' }} accessibilityLabel="Cost Exposure">
                     <Icon name="alert-triangle" size={13} color={screenTab === 'exposure' ? Colors.primary : Colors.muted} />
                     <Text style={[styles.screenTabText, screenTab === 'exposure' && styles.screenTabTextActive]}>Cost Exposure</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.screenTab, screenTab === 'revenue' && styles.screenTabActive]} onPress={() => setScreenTab('revenue')}>
+                <TouchableOpacity style={[styles.screenTab, screenTab === 'revenue' && styles.screenTabActive]} onPress={() => setScreenTab('revenue')} accessibilityRole="tab" accessibilityState={{ selected: screenTab === 'revenue' }} accessibilityLabel="Revenue Exposure">
                     <Icon name="trending-up" size={13} color={screenTab === 'revenue' ? Colors.primary : Colors.muted} />
                     <Text style={[styles.screenTabText, screenTab === 'revenue' && styles.screenTabTextActive]}>Revenue Exposure</Text>
                 </TouchableOpacity>
@@ -743,21 +743,21 @@ export default function TransactionsScreen() {
                     value={search}
                     onChangeText={v => { setSearch(v); setPage(1); }}
                 />
-                <TouchableOpacity style={styles.csvBtn} onPress={handleExportCSV}>
+                <TouchableOpacity style={styles.csvBtn} onPress={handleExportCSV} accessibilityRole="button" accessibilityLabel="Export to CSV">
                     <Text style={styles.csvBtnText}>{t(language, 'export')}</Text>
                 </TouchableOpacity>
                 {canWrite && (
-                    <TouchableOpacity style={styles.importBtn} onPress={() => { setCsvText(''); setCsvModalOpen(true); }}>
+                    <TouchableOpacity style={styles.importBtn} onPress={() => { setCsvText(''); setCsvModalOpen(true); }} accessibilityRole="button" accessibilityLabel="Import CSV">
                         <Text style={styles.csvBtnText}>{t(language, 'importCsv')}</Text>
                     </TouchableOpacity>
                 )}
                 {canWrite && (
-                    <TouchableOpacity style={styles.saleBtn} onPress={() => navigate('checkout')}>
+                    <TouchableOpacity style={styles.saleBtn} onPress={() => navigate('checkout')} accessibilityRole="button" accessibilityLabel="New sale">
                         <Text style={styles.addBtnText}>New Sale</Text>
                     </TouchableOpacity>
                 )}
                 {canWrite && (
-                    <TouchableOpacity style={styles.addBtn} onPress={openNew}>
+                    <TouchableOpacity style={styles.addBtn} onPress={openNew} accessibilityRole="button" accessibilityLabel="New entry">
                         <Text style={styles.addBtnText}>{t(language, 'newEntry')}</Text>
                     </TouchableOpacity>
                 )}
@@ -772,6 +772,9 @@ export default function TransactionsScreen() {
                             key={f}
                             style={[styles.chip, typeFilter === f && (f === 'collect' ? styles.chipCollect : styles.chipActive)]}
                             onPress={() => { setTypeFilter(f); setPage(1); }}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: typeFilter === f }}
+                            accessibilityLabel={`Filter by type: ${f === 'all' ? t(language, 'all') : f === 'collect' ? t(language, 'collect') : t(language, f as 'income' | 'expense')}`}
                         >
                             {f === 'collect' && <Icon name="phone" size={11} color={typeFilter === f ? '#fff' : Colors.textMuted} />}
                             <Text style={[styles.chipText, typeFilter === f && styles.chipTextActive]}>
@@ -786,6 +789,9 @@ export default function TransactionsScreen() {
                             key={f}
                             style={[styles.chip, statusFilter === f && styles.chipActive]}
                             onPress={() => { setStatusFilter(f); setPage(1); }}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: statusFilter === f }}
+                            accessibilityLabel={`Filter by status: ${f === 'all' ? t(language, 'all') : t(language, f as 'paid' | 'pending' | 'overdue')}`}
                         >
                             <Text style={[styles.chipText, statusFilter === f && styles.chipTextActive]}>
                                 {f === 'all' ? t(language, 'all') : t(language, f as 'paid' | 'pending' | 'overdue')}
@@ -798,6 +804,9 @@ export default function TransactionsScreen() {
                             <TouchableOpacity
                                 style={[styles.chip, reviewOnly && styles.chipCollect]}
                                 onPress={() => { setReviewOnly(v => !v); setPage(1); }}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked: reviewOnly }}
+                                accessibilityLabel={`Needs review, ${reviewIds.size}`}
                             >
                                 <Text style={[styles.chipText, reviewOnly && styles.chipTextActive]}>⚠️ Needs Review ({reviewIds.size})</Text>
                             </TouchableOpacity>
@@ -809,6 +818,9 @@ export default function TransactionsScreen() {
                             <TouchableOpacity
                                 style={[styles.chip, personalOnly && styles.chipCollect]}
                                 onPress={() => { setPersonalOnly(v => !v); setPage(1); }}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked: personalOnly }}
+                                accessibilityLabel={`Possibly personal, ${personalFlagIds.size}`}
                             >
                                 <Text style={[styles.chipText, personalOnly && styles.chipTextActive]}>🏠 Possibly Personal ({personalFlagIds.size})</Text>
                             </TouchableOpacity>
@@ -820,6 +832,9 @@ export default function TransactionsScreen() {
                             <TouchableOpacity
                                 style={[styles.chip, nonRevenueOnly && styles.chipCollect]}
                                 onPress={() => { setNonRevenueOnly(v => !v); setPage(1); }}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked: nonRevenueOnly }}
+                                accessibilityLabel={`Possibly non-revenue, ${nonRevenueFlagIds.size}`}
                             >
                                 <Text style={[styles.chipText, nonRevenueOnly && styles.chipTextActive]}>💰 Possibly Non-Revenue ({nonRevenueFlagIds.size})</Text>
                             </TouchableOpacity>
@@ -839,7 +854,14 @@ export default function TransactionsScreen() {
                 stay visible either way -- staff needs those to do the job;
                 a running business-wide total doesn't serve that. */}
             {canViewFinancials && (
-            <TouchableOpacity style={styles.totalsSummaryRow} onPress={() => setTotalsOpen(v => !v)} activeOpacity={0.7}>
+            <TouchableOpacity
+                style={styles.totalsSummaryRow}
+                onPress={() => setTotalsOpen(v => !v)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: totalsOpen }}
+                accessibilityLabel={`Net: ${totals.net >= 0 ? '+' : ''}${currency}${totals.net.toLocaleString()}. ${totalsOpen ? 'Collapse totals' : 'Expand totals'}`}
+            >
                 <Text style={styles.totalsSummaryLabel}>{t(language, 'net')}</Text>
                 <Text style={[styles.totalsSummaryValue, { color: totals.net >= 0 ? Colors.income : Colors.expense }]}>
                     {totals.net >= 0 ? '+' : ''}{currency}{totals.net.toLocaleString()}
@@ -941,6 +963,8 @@ export default function TransactionsScreen() {
                                 style={[styles.txCard, tx.type === 'income' ? styles.incomeCard : styles.expenseCard, tx.status === 'overdue' && styles.overdueCard]}
                                 onPress={canWrite ? () => openEdit(tx) : undefined}
                                 activeOpacity={canWrite ? 0.8 : 1}
+                                accessibilityRole={canWrite ? 'button' : undefined}
+                                accessibilityLabel={`${tx.description}, ${tx.type === 'income' ? '+' : '-'}${currency}${(tx.amount ?? 0).toLocaleString()}, ${tx.category}${canWrite ? '. Tap to edit' : ''}`}
                             >
                                 {/* Top row */}
                                 <View style={styles.txTop}>
@@ -959,6 +983,8 @@ export default function TransactionsScreen() {
                                             <TouchableOpacity
                                                 onPress={() => showTierExplanation(tier, tierReason)}
                                                 style={[styles.tierChip, { backgroundColor: TIER_META[tier].color + '22' }]}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`${TIER_META[tier].label} cost tier. Tap for an explanation`}
                                             >
                                                 <Text style={[styles.tierChipText, { color: TIER_META[tier].color }]}>{TIER_META[tier].label}</Text>
                                             </TouchableOpacity>
@@ -1044,6 +1070,8 @@ export default function TransactionsScreen() {
                                             <TouchableOpacity
                                                 style={styles.paidBtn}
                                                 onPress={() => handleMarkPaid(tx.id)}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Mark ${tx.description} as paid`}
                                             >
                                                 <Text style={styles.paidBtnText}>{t(language, 'markPaid')}</Text>
                                             </TouchableOpacity>
@@ -1055,6 +1083,8 @@ export default function TransactionsScreen() {
                                                     <TouchableOpacity
                                                         style={styles.callBtn}
                                                         onPress={() => Linking.openURL('tel:' + phone)}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel={`Call ${phone}`}
                                                     >
                                                         <Icon name="phone" size={11} color="#fff" />
                                                         <Text style={styles.callBtnText}>{t(language, 'callLabel')}</Text>
@@ -1068,6 +1098,8 @@ export default function TransactionsScreen() {
                                                 style={styles.notPersonalBtn}
                                                 onPress={() => dismissPersonalFlag(tx.id)}
                                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                accessibilityRole="button"
+                                                accessibilityLabel="Dismiss: not personal"
                                             >
                                                 <Text style={styles.notPersonalText}>Not personal</Text>
                                             </TouchableOpacity>
@@ -1077,6 +1109,8 @@ export default function TransactionsScreen() {
                                                 style={styles.notPersonalBtn}
                                                 onPress={() => dismissNonRevenueFlag(tx.id)}
                                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                accessibilityRole="button"
+                                                accessibilityLabel="Dismiss: not capital"
                                             >
                                                 <Text style={styles.notPersonalText}>Not capital</Text>
                                             </TouchableOpacity>
@@ -1086,6 +1120,8 @@ export default function TransactionsScreen() {
                                             style={styles.deleteBtn}
                                             onPress={() => handleDelete(tx.id, tx.description || 'this transaction')}
                                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Delete ${tx.description || 'this transaction'}`}
                                         >
                                             <Icon name="trash-2" size={11} color={Colors.expense} />
                                             <Text style={styles.deleteText}>{t(language, 'delete')}</Text>
@@ -1129,6 +1165,8 @@ export default function TransactionsScreen() {
                                     'CSV Template',
                                     'date,description,type,amount,category\n2024-01-15,Client Payment,income,5000,Sales\n2024-01-16,Office Rent,expense,1200,Rent',
                                 )}
+                                accessibilityRole="button"
+                                accessibilityLabel="Show CSV template"
                             >
                                 <Text style={{ fontSize: 12, color: Colors.primary, fontWeight: '600' }}>{t(language, 'downloadTemplate')}</Text>
                             </TouchableOpacity>
@@ -1144,12 +1182,16 @@ export default function TransactionsScreen() {
                                 <TouchableOpacity
                                     style={[styles.modalBtn, styles.cancelBtn]}
                                     onPress={() => setCsvModalOpen(false)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Cancel"
                                 >
                                     <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     style={[styles.modalBtn, styles.saveBtn]}
                                     onPress={handleImportCSV}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Import"
                                 >
                                     <Text style={styles.saveBtnText}>{t(language, 'importBtn')}</Text>
                                 </TouchableOpacity>
@@ -1179,7 +1221,7 @@ export default function TransactionsScreen() {
                             const editingTx = editingId ? transactions.find(t => t.id === editingId) : null;
                             if (!editingTx?.photoUrl) return null;
                             return (
-                                <TouchableOpacity style={styles.photoViewBtn} onPress={() => viewSalePhoto(editingTx.photoUrl!)}>
+                                <TouchableOpacity style={styles.photoViewBtn} onPress={() => viewSalePhoto(editingTx.photoUrl!)} accessibilityRole="button" accessibilityLabel="View photo of goods">
                                     <Text style={styles.photoViewBtnText}>📷 View Photo of Goods</Text>
                                 </TouchableOpacity>
                             );
@@ -1236,6 +1278,9 @@ export default function TransactionsScreen() {
                                     <TouchableOpacity
                                         style={[styles.toggleBtn, !!form.equityMovement && styles.toggleBtnOn]}
                                         onPress={() => setForm(f => ({ ...f, equityMovement: f.equityMovement ? '' : 'owner-contribution' }))}
+                                        accessibilityRole="switch"
+                                        accessibilityState={{ checked: !!form.equityMovement }}
+                                        accessibilityLabel="This is money I put in or took out personally"
                                     >
                                         <Text style={[styles.toggleBtnText, !!form.equityMovement && styles.toggleBtnTextOn]}>{form.equityMovement ? t(language, 'onLabel') : t(language, 'offLabel')}</Text>
                                     </TouchableOpacity>
@@ -1249,12 +1294,18 @@ export default function TransactionsScreen() {
                                             <TouchableOpacity
                                                 style={[styles.toggleBtn, { flex: 1 }, form.equityMovement === 'owner-contribution' && styles.toggleBtnOn]}
                                                 onPress={() => setForm(f => ({ ...f, equityMovement: 'owner-contribution' }))}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{ selected: form.equityMovement === 'owner-contribution' }}
+                                                accessibilityLabel="I put money in"
                                             >
                                                 <Text style={[styles.toggleBtnText, form.equityMovement === 'owner-contribution' && styles.toggleBtnTextOn]}>I put money in</Text>
                                             </TouchableOpacity>
                                             <TouchableOpacity
                                                 style={[styles.toggleBtn, { flex: 1 }, form.equityMovement === 'owner-drawing' && styles.toggleBtnOn]}
                                                 onPress={() => setForm(f => ({ ...f, equityMovement: 'owner-drawing' }))}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{ selected: form.equityMovement === 'owner-drawing' }}
+                                                accessibilityLabel="I took money out"
                                             >
                                                 <Text style={[styles.toggleBtnText, form.equityMovement === 'owner-drawing' && styles.toggleBtnTextOn]}>I took money out</Text>
                                             </TouchableOpacity>
@@ -1270,6 +1321,9 @@ export default function TransactionsScreen() {
                                     <TouchableOpacity
                                         style={[styles.toggleBtn, form.foreignCurrency && styles.toggleBtnOn]}
                                         onPress={() => setForm(f => ({ ...f, foreignCurrency: !f.foreignCurrency }))}
+                                        accessibilityRole="switch"
+                                        accessibilityState={{ checked: form.foreignCurrency }}
+                                        accessibilityLabel="Paid or received in a different currency"
                                     >
                                         <Text style={[styles.toggleBtnText, form.foreignCurrency && styles.toggleBtnTextOn]}>{form.foreignCurrency ? t(language, 'onLabel') : t(language, 'offLabel')}</Text>
                                     </TouchableOpacity>
@@ -1284,6 +1338,9 @@ export default function TransactionsScreen() {
                                                         key={code}
                                                         style={[styles.opt, form.originalCurrencyCode === code && styles.optActive]}
                                                         onPress={() => setForm(f => ({ ...f, originalCurrencyCode: code }))}
+                                                        accessibilityRole="radio"
+                                                        accessibilityState={{ selected: form.originalCurrencyCode === code }}
+                                                        accessibilityLabel={`Currency: ${code}`}
                                                     >
                                                         <Text style={[styles.optText, form.originalCurrencyCode === code && styles.optTextActive]}>{code}</Text>
                                                     </TouchableOpacity>
@@ -1359,6 +1416,9 @@ export default function TransactionsScreen() {
                                             key={c}
                                             style={[styles.opt, form.category === c && styles.optActive]}
                                             onPress={() => setForm(f => ({ ...f, category: c, customCategory: '' }))}
+                                            accessibilityRole="radio"
+                                            accessibilityState={{ selected: form.category === c }}
+                                            accessibilityLabel={`Category: ${c}`}
                                         >
                                             <Text style={[styles.optText, form.category === c && styles.optTextActive]}>{c}</Text>
                                         </TouchableOpacity>
@@ -1397,6 +1457,9 @@ export default function TransactionsScreen() {
                                     style={[styles.aiSuggestBtn, (!form.description.trim() || aiSuggesting) && { opacity: 0.5 }]}
                                     onPress={suggestCategoryWithAI}
                                     disabled={!form.description.trim() || aiSuggesting}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ disabled: !form.description.trim() || aiSuggesting, busy: aiSuggesting }}
+                                    accessibilityLabel={aiSuggesting ? 'Asking AI for a category suggestion' : 'Suggest category with AI'}
                                 >
                                     {aiSuggesting
                                         ? <ActivityIndicator size="small" color={Colors.primary} />
@@ -1462,6 +1525,9 @@ export default function TransactionsScreen() {
                                     <TouchableOpacity
                                         style={[styles.toggleBtn, form.vatInclusive && styles.toggleBtnOn]}
                                         onPress={() => setForm(f => ({ ...f, vatInclusive: !f.vatInclusive }))}
+                                        accessibilityRole="switch"
+                                        accessibilityState={{ checked: form.vatInclusive }}
+                                        accessibilityLabel="Amount entered includes tax"
                                     >
                                         <Text style={[styles.toggleBtnText, form.vatInclusive && styles.toggleBtnTextOn]}>{form.vatInclusive ? t(language, 'onLabel') : t(language, 'offLabel')}</Text>
                                     </TouchableOpacity>
@@ -1478,12 +1544,18 @@ export default function TransactionsScreen() {
                                             <TouchableOpacity
                                                 style={[styles.toggleBtn, { flex: 1 }, form.vatCategory === 'zero-rated' && styles.toggleBtnOn]}
                                                 onPress={() => setForm(f => ({ ...f, vatCategory: f.vatCategory === 'zero-rated' ? '' : 'zero-rated' }))}
+                                                accessibilityRole="checkbox"
+                                                accessibilityState={{ checked: form.vatCategory === 'zero-rated' }}
+                                                accessibilityLabel="Zero-rated"
                                             >
                                                 <Text style={[styles.toggleBtnText, form.vatCategory === 'zero-rated' && styles.toggleBtnTextOn]}>Zero-rated</Text>
                                             </TouchableOpacity>
                                             <TouchableOpacity
                                                 style={[styles.toggleBtn, { flex: 1 }, form.vatCategory === 'exempt' && styles.toggleBtnOn]}
                                                 onPress={() => setForm(f => ({ ...f, vatCategory: f.vatCategory === 'exempt' ? '' : 'exempt' }))}
+                                                accessibilityRole="checkbox"
+                                                accessibilityState={{ checked: form.vatCategory === 'exempt' }}
+                                                accessibilityLabel="Exempt"
                                             >
                                                 <Text style={[styles.toggleBtnText, form.vatCategory === 'exempt' && styles.toggleBtnTextOn]}>Exempt</Text>
                                             </TouchableOpacity>
@@ -1541,6 +1613,9 @@ export default function TransactionsScreen() {
                                                 key={p}
                                                 style={[styles.opt, form.project === p && styles.optActive]}
                                                 onPress={() => setForm(f => ({ ...f, project: p }))}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{ selected: form.project === p }}
+                                                accessibilityLabel={`Project: ${p}`}
                                             >
                                                 <Text style={[styles.optText, form.project === p && styles.optTextActive]}>{p}</Text>
                                             </TouchableOpacity>
@@ -1554,6 +1629,9 @@ export default function TransactionsScreen() {
                                             <TouchableOpacity
                                                 style={[styles.opt, !form.locationId && styles.optActive]}
                                                 onPress={() => setForm(f => ({ ...f, locationId: '' }))}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{ selected: !form.locationId }}
+                                                accessibilityLabel="Location: unassigned"
                                             >
                                                 <Text style={[styles.optText, !form.locationId && styles.optTextActive]}>Unassigned</Text>
                                             </TouchableOpacity>
@@ -1562,6 +1640,9 @@ export default function TransactionsScreen() {
                                                     key={loc.id}
                                                     style={[styles.opt, form.locationId === loc.id && styles.optActive]}
                                                     onPress={() => setForm(f => ({ ...f, locationId: loc.id }))}
+                                                    accessibilityRole="radio"
+                                                    accessibilityState={{ selected: form.locationId === loc.id }}
+                                                    accessibilityLabel={`Location: ${loc.name}`}
                                                 >
                                                     <Text style={[styles.optText, form.locationId === loc.id && styles.optTextActive]}>{loc.name}</Text>
                                                 </TouchableOpacity>
@@ -1590,6 +1671,9 @@ export default function TransactionsScreen() {
                                     <TouchableOpacity
                                         style={[styles.toggleBtn, form.isRecurring && styles.toggleBtnOn]}
                                         onPress={() => setForm(f => ({ ...f, isRecurring: !f.isRecurring }))}
+                                        accessibilityRole="switch"
+                                        accessibilityState={{ checked: form.isRecurring }}
+                                        accessibilityLabel={t(language, 'repeatTransactionLabel')}
                                     >
                                         <Text style={[styles.toggleBtnText, form.isRecurring && styles.toggleBtnTextOn]}>{form.isRecurring ? t(language, 'onLabel') : t(language, 'offLabel')}</Text>
                                     </TouchableOpacity>
@@ -1610,12 +1694,16 @@ export default function TransactionsScreen() {
                                 <TouchableOpacity
                                     style={[styles.modalBtn, styles.cancelBtn]}
                                     onPress={() => setModalOpen(false)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Cancel"
                                 >
                                     <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     style={[styles.modalBtn, styles.saveBtn]}
                                     onPress={handleSave}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={editingId ? 'Save changes' : 'Add transaction'}
                                 >
                                     <Text style={styles.saveBtnText}>
                                         {editingId ? t(language, 'saveChanges') : t(language, 'addTransactionBtn')}
@@ -1717,7 +1805,13 @@ function CategoryChart({
     return (
         <View style={chartStyles.container}>
             {/* Compact header — always visible, tap to reveal the full breakdown */}
-            <TouchableOpacity style={chartStyles.summaryRow} onPress={() => setSectionOpen(v => !v)}>
+            <TouchableOpacity
+                style={chartStyles.summaryRow}
+                onPress={() => setSectionOpen(v => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: sectionOpen }}
+                accessibilityLabel={`${tab === 'income' ? t(language, 'whereMoneyComesFrom') : t(language, 'whereMoneyGoingTo')}. ${t(language, 'totalColon')} ${currency}${total.toLocaleString()}. ${sectionOpen ? 'Collapse' : 'Expand'}`}
+            >
                 <View style={{ flex: 1 }}>
                     <Text style={chartStyles.title}>
                         {tab === 'income' ? t(language, 'whereMoneyComesFrom') : t(language, 'whereMoneyGoingTo')}
@@ -1739,6 +1833,9 @@ function CategoryChart({
                                     key={kind}
                                     style={[chartStyles.tabBtn, activeTab === kind && { backgroundColor: kind === 'income' ? Colors.income : Colors.expense }]}
                                     onPress={() => setActiveTab(kind)}
+                                    accessibilityRole="tab"
+                                    accessibilityState={{ selected: activeTab === kind }}
+                                    accessibilityLabel={kind === 'income' ? t(language, 'income') : t(language, 'expense')}
                                 >
                                     <Text style={[chartStyles.tabBtnText, activeTab === kind && { color: '#fff' }]}>
                                         {kind === 'income' ? t(language, 'income') : t(language, 'expense')}
@@ -1776,7 +1873,13 @@ function CategoryChart({
                     })}
 
                     {entries.length > 5 && (
-                        <TouchableOpacity onPress={() => setExpanded(v => !v)} style={chartStyles.showMore}>
+                        <TouchableOpacity
+                            onPress={() => setExpanded(v => !v)}
+                            style={chartStyles.showMore}
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded }}
+                            accessibilityLabel={expanded ? t(language, 'showLess') : `${t(language, 'showMorePrefix')} ${entries.length - 5} ${t(language, 'moreCategories')}`}
+                        >
                             <Text style={chartStyles.showMoreText}>
                                 {expanded ? t(language, 'showLess') : `${t(language, 'showMorePrefix')} ${entries.length - 5} ${t(language, 'moreCategories')}`}
                             </Text>
@@ -1852,6 +1955,9 @@ function OptionRow({
                     key={o.key}
                     style={[styles.opt, value === o.key && { ...styles.optActive, backgroundColor: activeColor ?? Colors.primary, borderColor: activeColor ?? Colors.primary }]}
                     onPress={() => onChange(o.key)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: value === o.key }}
+                    accessibilityLabel={o.label}
                 >
                     <Text style={[styles.optText, value === o.key && styles.optTextActive]}>{o.label}</Text>
                 </TouchableOpacity>
