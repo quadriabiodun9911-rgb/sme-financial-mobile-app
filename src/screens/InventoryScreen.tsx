@@ -28,7 +28,7 @@ import { appendPriceChange, computeMarginPct } from '../utils/priceHistory';
 import { appendStockCount, describeStockCount } from '../utils/stockCount';
 import { computeInventoryPace, computeSlowMovingValue } from '../utils/inventoryIntelligence';
 import { computeInventoryHealth } from '../utils/inventoryHealth';
-import { computeWorkingCapitalMetrics, computeUnlinkedInventoryCostPurchases } from '../utils/finance';
+import { computeWorkingCapitalMetrics, computeUnlinkedInventoryCostPurchases, formatCurrency } from '../utils/finance';
 import { computeStockReconciliation } from '../utils/stockReconciliation';
 import { computeDeliveryTracking } from '../utils/deliveryTracking';
 import { buildBuyerFulfillmentSnapshotExport, BuyerFulfillmentItem } from '../utils/partnerSnapshotExport';
@@ -402,7 +402,7 @@ export default function InventoryScreen() {
         if (slowMovingValue > 0) {
             list.push({
                 tier: 'warning', title: 'Cash tied up in slow-moving stock',
-                detail: `${currency}${slowMovingValue.toLocaleString(undefined, { maximumFractionDigits: 0 })} of inventory has had limited movement over the last 30 days.`,
+                detail: `${formatCurrency(slowMovingValue, currency)} of inventory has had limited movement over the last 30 days.`,
             });
         }
         const { purchaseGrowthPct, salesGrowthPct } = inventoryPace;
