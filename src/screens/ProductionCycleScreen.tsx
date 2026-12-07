@@ -28,7 +28,7 @@ import DateInput from '../components/DateInput';
 import SourceOfTruthPanel from '../components/SourceOfTruthPanel';
 import { canWriteBusinessData } from '../utils/rolePermissions';
 import { computeProductionCycleSummary } from '../utils/productionCycle';
-import { classifyExpenseLine } from '../utils/finance';
+import { classifyExpenseLine, formatCurrency } from '../utils/finance';
 import { localDateStr } from '../utils/localDate';
 import { confirmAction } from '../utils/webAlert';
 import { ProductionCycle } from '../types';
@@ -38,12 +38,12 @@ function fmt(currency: string, value: number): string {
     const abs = Math.abs(value);
     if (abs >= 1_000_000) return `${sign}${currency}${(abs / 1_000_000).toFixed(1)}M`;
     if (abs >= 1_000) return `${sign}${currency}${(abs / 1_000).toFixed(1)}K`;
-    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+    return `${sign}${formatCurrency(abs, currency)}`;
 }
 
 function fmtFull(currency: string, value: number): string {
     const sign = value < 0 ? '-' : '';
-    return `${sign}${currency}${Math.round(Math.abs(value)).toLocaleString()}`;
+    return `${sign}${formatCurrency(Math.abs(value), currency)}`;
 }
 
 type FormState = { name: string; startDate: string; endDate: string; unitsRaised: string; unitsSold: string; note: string };

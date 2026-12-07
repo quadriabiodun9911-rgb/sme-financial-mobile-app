@@ -11,7 +11,7 @@ import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import DateInput from '../components/DateInput';
 import { Transaction, TransactionStatus, RecurringFrequency } from '../types';
-import { transactionsToCSV } from '../utils/finance';
+import { transactionsToCSV, formatCurrency } from '../utils/finance';
 import RecurringTransactionManager from '../components/RecurringTransactionManager';
 import NextStepLink from '../components/NextStepLink';
 import { showAlert, confirmAction } from '../utils/webAlert';
@@ -860,22 +860,22 @@ export default function TransactionsScreen() {
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: totalsOpen }}
-                accessibilityLabel={`Net: ${totals.net >= 0 ? '+' : ''}${currency}${totals.net.toLocaleString()}. ${totalsOpen ? 'Collapse totals' : 'Expand totals'}`}
+                accessibilityLabel={`Net: ${totals.net >= 0 ? '+' : ''}${formatCurrency(totals.net, currency)}. ${totalsOpen ? 'Collapse totals' : 'Expand totals'}`}
             >
                 <Text style={styles.totalsSummaryLabel}>{t(language, 'net')}</Text>
                 <Text style={[styles.totalsSummaryValue, { color: totals.net >= 0 ? Colors.income : Colors.expense }]}>
-                    {totals.net >= 0 ? '+' : ''}{currency}{totals.net.toLocaleString()}
+                    {totals.net >= 0 ? '+' : ''}{formatCurrency(totals.net, currency)}
                 </Text>
                 <Icon name={totalsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.textMuted} />
             </TouchableOpacity>
             )}
             {totalsOpen && canViewFinancials && (
                 <View style={styles.totalsRow}>
-                    <TotalPill label={t(language, 'income')}  value={`+${currency}${totals.income.toLocaleString()}`}  color={Colors.income} />
-                    <TotalPill label={t(language, 'expense')} value={`-${currency}${totals.expense.toLocaleString()}`} color={Colors.expense} />
+                    <TotalPill label={t(language, 'income')}  value={`+${formatCurrency(totals.income, currency)}`}  color={Colors.income} />
+                    <TotalPill label={t(language, 'expense')} value={`-${formatCurrency(totals.expense, currency)}`} color={Colors.expense} />
                     <TotalPill
                         label={t(language, 'net')}
-                        value={`${totals.net >= 0 ? '+' : ''}${currency}${totals.net.toLocaleString()}`}
+                        value={`${totals.net >= 0 ? '+' : ''}${formatCurrency(totals.net, currency)}`}
                         color={totals.net >= 0 ? Colors.income : Colors.expense}
                         bold
                     />
@@ -911,7 +911,7 @@ export default function TransactionsScreen() {
 
             {typeFilter !== 'collect' && overdueCollections.length > 0 && (
                 <NextStepLink
-                    text={`${overdueCollections.length} payment${overdueCollections.length > 1 ? 's' : ''} overdue — ${currency}${overdueCollections.reduce((s, o) => s + (o.transaction.amount ?? 0), 0).toLocaleString()} to collect`}
+                    text={`${overdueCollections.length} payment${overdueCollections.length > 1 ? 's' : ''} overdue — ${formatCurrency(overdueCollections.reduce((s, o) => s + (o.transaction.amount ?? 0), 0), currency)} to collect`}
                     onPress={() => { setTypeFilter('collect'); setPage(1); }}
                     emphasis="button"
                 />
@@ -964,13 +964,13 @@ export default function TransactionsScreen() {
                                 onPress={canWrite ? () => openEdit(tx) : undefined}
                                 activeOpacity={canWrite ? 0.8 : 1}
                                 accessibilityRole={canWrite ? 'button' : undefined}
-                                accessibilityLabel={`${tx.description}, ${tx.type === 'income' ? '+' : '-'}${currency}${(tx.amount ?? 0).toLocaleString()}, ${tx.category}${canWrite ? '. Tap to edit' : ''}`}
+                                accessibilityLabel={`${tx.description}, ${tx.type === 'income' ? '+' : '-'}${formatCurrency(tx.amount ?? 0, currency)}, ${tx.category}${canWrite ? '. Tap to edit' : ''}`}
                             >
                                 {/* Top row */}
                                 <View style={styles.txTop}>
                                     <Text style={styles.txDesc} numberOfLines={1}>{tx.description}</Text>
                                     <Text style={tx.type === 'income' ? styles.incAmt : styles.expAmt}>
-                                        {tx.type === 'income' ? '+' : '-'}{currency}{(tx.amount ?? 0).toLocaleString()}
+                                        {tx.type === 'income' ? '+' : '-'}{formatCurrency(tx.amount ?? 0, currency)}
                                     </Text>
                                 </View>
 
@@ -1035,7 +1035,7 @@ export default function TransactionsScreen() {
                                         <Text style={styles.dueBadge}>Due {tx.dueDate}</Text>
                                     ) : null}
                                     {tx.taxAmount ? (
-                                        <Text style={styles.taxBadge}>Tax {currency}{tx.taxAmount.toLocaleString()}</Text>
+                                        <Text style={styles.taxBadge}>Tax {formatCurrency(tx.taxAmount, currency)}</Text>
                                     ) : null}
                                     {tx.isRecurring ? (
                                         <Text style={styles.recurBadge}>↻ {tx.recurringFrequency}</Text>
@@ -1810,14 +1810,14 @@ function CategoryChart({
                 onPress={() => setSectionOpen(v => !v)}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: sectionOpen }}
-                accessibilityLabel={`${tab === 'income' ? t(language, 'whereMoneyComesFrom') : t(language, 'whereMoneyGoingTo')}. ${t(language, 'totalColon')} ${currency}${total.toLocaleString()}. ${sectionOpen ? 'Collapse' : 'Expand'}`}
+                accessibilityLabel={`${tab === 'income' ? t(language, 'whereMoneyComesFrom') : t(language, 'whereMoneyGoingTo')}. ${t(language, 'totalColon')} ${formatCurrency(total, currency)}. ${sectionOpen ? 'Collapse' : 'Expand'}`}
             >
                 <View style={{ flex: 1 }}>
                     <Text style={chartStyles.title}>
                         {tab === 'income' ? t(language, 'whereMoneyComesFrom') : t(language, 'whereMoneyGoingTo')}
                     </Text>
                     <Text style={chartStyles.totalLabel}>
-                        {t(language, 'totalColon')} {currency}{total.toLocaleString()}
+                        {t(language, 'totalColon')} {formatCurrency(total, currency)}
                     </Text>
                 </View>
                 <Icon name={sectionOpen ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.textMuted} />
@@ -1867,7 +1867,7 @@ function CategoryChart({
                                 <Text style={chartStyles.catName} numberOfLines={1}>{cat}</Text>
                                 <CategoryBar pct={pct} color={CHART_COLORS[i % CHART_COLORS.length]} />
                                 <Text style={chartStyles.pctLabel}>{Math.round(pct)}%</Text>
-                                <Text style={chartStyles.amtLabel}>{currency}{amt.toLocaleString()}</Text>
+                                <Text style={chartStyles.amtLabel}>{formatCurrency(amt, currency)}</Text>
                             </View>
                         );
                     })}

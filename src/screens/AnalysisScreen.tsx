@@ -27,7 +27,7 @@ import {
     CombinedScenarioResult,
     CombinedLever,
 } from '../utils/analysis';
-import { ReportPeriod } from '../utils/finance';
+import { ReportPeriod, formatCurrency } from '../utils/finance';
 import { computeLiveLoanBalance } from '../utils/debtRatios';
 import {
     projectScenarioCashTrajectory,
@@ -258,12 +258,12 @@ function CombineForm({ onRun, currency }: { onRun: (r: CombinedScenarioResult) =
         }
         if (costValid) {
             const delta = parseFloat(costDelta);
-            levers.push({ type: 'cost', label: `${delta >= 0 ? '+' : ''}${currency}${Math.abs(delta).toLocaleString()} ${costLabel.trim()}`, costDelta: delta });
+            levers.push({ type: 'cost', label: `${delta >= 0 ? '+' : ''}${formatCurrency(Math.abs(delta), currency)} ${costLabel.trim()}`, costDelta: delta });
         }
         if (loanValid) {
             levers.push({
                 type: 'loan',
-                label: `Loan ${currency}${parseFloat(loanPrincipal).toLocaleString()} @ ${loanRate}%`,
+                label: `Loan ${formatCurrency(parseFloat(loanPrincipal), currency)} @ ${loanRate}%`,
                 loanPrincipal: parseFloat(loanPrincipal),
                 loanRatePercent: parseFloat(loanRate),
                 loanTermMonths: parseInt(loanTerm) || 1,
@@ -401,7 +401,7 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
                         <View key={i} style={s.breakdownRow}>
                             <Text style={s.breakdownLabel} numberOfLines={1}>{b.label}</Text>
                             <Text style={[s.breakdownVal, { color: b.profitImpact >= 0 ? Colors.income : Colors.expense }]}>
-                                {b.profitImpact >= 0 ? '+' : ''}{currency}{Math.round(b.profitImpact).toLocaleString()}
+                                {b.profitImpact >= 0 ? '+' : ''}{formatCurrency(b.profitImpact, currency)}
                             </Text>
                         </View>
                     ))}
@@ -413,7 +413,7 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
                 <View style={s.impactBox}>
                     <Text style={s.impactLbl}>Profit Change</Text>
                     <Text style={[s.impactVal, { color: good ? Colors.income : Colors.expense }]}>
-                        {good ? '+' : ''}{currency}{Math.round(result.profitImpact).toLocaleString()}
+                        {good ? '+' : ''}{formatCurrency(result.profitImpact, currency)}
                     </Text>
                 </View>
                 <View style={s.impactBox}>
@@ -435,7 +435,7 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
                 <View style={s.compareCol}>
                     <Text style={s.compareLbl}>Before</Text>
                     <Text style={[s.compareVal, { color: result.baseProfit >= 0 ? Colors.income : Colors.expense }]}>
-                        {currency}{Math.round(result.baseProfit).toLocaleString()}
+                        {formatCurrency(result.baseProfit, currency)}
                     </Text>
                     <Text style={s.compareMargin}>{result.baseMargin.toFixed(1)}% margin</Text>
                 </View>
@@ -443,7 +443,7 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
                 <View style={s.compareCol}>
                     <Text style={s.compareLbl}>After</Text>
                     <Text style={[s.compareVal, { color: result.newProfit >= 0 ? Colors.income : Colors.expense }]}>
-                        {currency}{Math.round(result.newProfit).toLocaleString()}
+                        {formatCurrency(result.newProfit, currency)}
                     </Text>
                     <Text style={s.compareMargin}>{result.newMargin.toFixed(1)}% margin</Text>
                 </View>
@@ -469,10 +469,10 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
                         <View key={m} style={s.trajectoryRow}>
                             <Text style={[s.trajectoryCell, { flex: 0.8, fontWeight: '700', color: Colors.textPrimary }]}>{m}</Text>
                             <Text style={[s.trajectoryCell, { color: point.baselineCash >= 0 ? Colors.textSecondary : Colors.expense }]}>
-                                {currency}{Math.round(point.baselineCash).toLocaleString()}
+                                {formatCurrency(point.baselineCash, currency)}
                             </Text>
                             <Text style={[s.trajectoryCell, { color: point.scenarioCash >= 0 ? Colors.income : Colors.expense, fontWeight: '700' }]}>
-                                {currency}{Math.round(point.scenarioCash).toLocaleString()}
+                                {formatCurrency(point.scenarioCash, currency)}
                             </Text>
                         </View>
                     );
@@ -644,12 +644,12 @@ export default function AnalysisScreen() {
                                                 <View key={m.label} style={s.metricCell}>
                                                     <Text style={s.metricCellLabel}>{m.label}</Text>
                                                     <Text style={[s.metricCellVal, { color: m.good ? (m.cur >= 0 ? Colors.income : Colors.expense) : Colors.expense }]}>
-                                                        {currency}{m.cur.toLocaleString()}
+                                                        {formatCurrency(m.cur, currency)}
                                                     </Text>
                                                     <Text style={[s.metricCellChange, { color: isGood ? Colors.income : Colors.expense }]}>
-                                                        {change >= 0 ? '▲' : '▼'} {currency}{Math.abs(change).toLocaleString()}
+                                                        {change >= 0 ? '▲' : '▼'} {formatCurrency(Math.abs(change), currency)}
                                                     </Text>
-                                                    <Text style={s.metricCellPrv}>was {currency}{m.prv.toLocaleString()}</Text>
+                                                    <Text style={s.metricCellPrv}>was {formatCurrency(m.prv, currency)}</Text>
                                                 </View>
                                             );
                                         })}
@@ -675,10 +675,10 @@ export default function AnalysisScreen() {
                                             <View key={i} style={s.driverRow}>
                                                 <View style={{ flex: 1 }}>
                                                     <Text style={s.driverCat}>{d.category}</Text>
-                                                    <Text style={s.driverCur}>{currency}{d.current.toLocaleString()} <Text style={s.driverPrv}>was {currency}{d.previous.toLocaleString()}</Text></Text>
+                                                    <Text style={s.driverCur}>{formatCurrency(d.current, currency)} <Text style={s.driverPrv}>was {formatCurrency(d.previous, currency)}</Text></Text>
                                                 </View>
                                                 <Text style={[s.driverChange, { color: d.impact === 'positive' ? Colors.income : Colors.expense }]}>
-                                                    {d.change >= 0 ? '+' : ''}{currency}{d.change.toLocaleString()}
+                                                    {d.change >= 0 ? '+' : ''}{formatCurrency(d.change, currency)}
                                                 </Text>
                                             </View>
                                         ))}
@@ -693,10 +693,10 @@ export default function AnalysisScreen() {
                                             <View key={i} style={s.driverRow}>
                                                 <View style={{ flex: 1 }}>
                                                     <Text style={s.driverCat}>{d.category}</Text>
-                                                    <Text style={s.driverCur}>{currency}{d.current.toLocaleString()} <Text style={s.driverPrv}>was {currency}{d.previous.toLocaleString()}</Text></Text>
+                                                    <Text style={s.driverCur}>{formatCurrency(d.current, currency)} <Text style={s.driverPrv}>was {formatCurrency(d.previous, currency)}</Text></Text>
                                                 </View>
                                                 <Text style={[s.driverChange, { color: d.impact === 'positive' ? Colors.income : Colors.expense }]}>
-                                                    {d.change >= 0 ? '+' : ''}{currency}{d.change.toLocaleString()}
+                                                    {d.change >= 0 ? '+' : ''}{formatCurrency(d.change, currency)}
                                                 </Text>
                                             </View>
                                         ))}
@@ -846,7 +846,7 @@ export default function AnalysisScreen() {
                                             <View style={s.compareStatCol}>
                                                 <Text style={s.compareStatLabel}>Profit</Text>
                                                 <Text style={[s.compareStatVal, { color: sc.result.profitImpact >= 0 ? Colors.income : Colors.expense }]}>
-                                                    {sc.result.profitImpact >= 0 ? '+' : ''}{currency}{Math.round(sc.result.profitImpact).toLocaleString()}
+                                                    {sc.result.profitImpact >= 0 ? '+' : ''}{formatCurrency(sc.result.profitImpact, currency)}
                                                 </Text>
                                             </View>
                                             <View style={s.compareStatCol}>

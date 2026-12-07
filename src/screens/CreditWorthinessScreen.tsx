@@ -15,7 +15,7 @@ import Collapsible from '../components/Collapsible';
 import { generatePDF, sharePDF } from '../utils/pdfExport';
 import { buildLenderSummaryExport, buildFundingReadinessPackExport } from '../utils/lenderSummaryExport';
 import { buildDebtServiceCoverageSummary } from '../utils/covenantTracking';
-import { computeDSCR, computeRiskScore, computeFinancingReadinessScore, computeAssetCurrentValue, computeWorkingCapitalMetrics, RiskScore, RISK_BAND_STYLE, getMonthlyExpenseAverage } from '../utils/finance';
+import { computeDSCR, computeRiskScore, computeFinancingReadinessScore, computeAssetCurrentValue, computeWorkingCapitalMetrics, RiskScore, RISK_BAND_STYLE, getMonthlyExpenseAverage, formatCurrency } from '../utils/finance';
 import { computeLendingCapacityEstimate } from '../utils/lendingCapacity';
 import { computeReadinessDelta } from '../utils/readinessHistory';
 import { computeDataQuality } from '../utils/dataQuality';
@@ -74,7 +74,7 @@ function fmtCompact(currency: string, amount: number): string {
     const abs = Math.abs(amount);
     if (abs >= 1000000) return `${sign}${currency}${(abs / 1000000).toFixed(1)}M`;
     if (abs >= 1000) return `${sign}${currency}${(abs / 1000).toFixed(0)}K`;
-    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+    return `${sign}${formatCurrency(abs, currency)}`;
 }
 
 type PageTab = 'profile' | 'funding-pack';
@@ -381,7 +381,7 @@ export default function CreditWorthinessScreen() {
         // — that's no data, not 3+ months of real cushion — and this feeds
         // the exported lender-ready summary, not just the on-screen list.
         { label: 'Cash Flow', met: finance.cashBalance > 0 && !!(finance.runway && finance.runway >= 90), description: '3+ months runway' },
-        { label: 'Revenue Level', met: (user?.avgMonthlyRevenue || 0) >= revenueLevelThreshold, description: `${currency}${revenueLevelThreshold.toLocaleString()}+ monthly revenue -- a different check from the Revenue Growth factor above, which looks at trend rather than size` },
+        { label: 'Revenue Level', met: (user?.avgMonthlyRevenue || 0) >= revenueLevelThreshold, description: `${formatCurrency(revenueLevelThreshold, currency)}+ monthly revenue -- a different check from the Revenue Growth factor above, which looks at trend rather than size` },
         { label: 'Business Age', met: (user?.daysActive || 0) >= 90, description: '90+ days operating history' },
         { label: 'Debt Ratio', met: (creditFactors[1]?.score ?? 0) >= 70, description: 'Debt < 30% of available credit' },
     ], [overallCreditScore, creditFactors, finance.cashBalance, finance.runway, user?.avgMonthlyRevenue, user?.daysActive, currency, revenueLevelThreshold]);
@@ -896,7 +896,7 @@ export default function CreditWorthinessScreen() {
                     {lendingCapacity.maxAmount > 0 ? (
                         <>
                             <Text style={s.capacityRange}>
-                                {currency}{lendingCapacity.minAmount.toLocaleString()} – {currency}{lendingCapacity.maxAmount.toLocaleString()}
+                                {formatCurrency(lendingCapacity.minAmount, currency)} – {formatCurrency(lendingCapacity.maxAmount, currency)}
                             </Text>
                             <View style={s.capacityMetaRow}>
                                 <Text style={s.capacityMeta}>Tier: <Text style={s.capacityMetaVal}>{lendingCapacity.tierLabel}</Text></Text>
@@ -928,10 +928,10 @@ export default function CreditWorthinessScreen() {
                               <Text style={[s.inventoryBackedTitle, { marginBottom: 0 }]}>+ Inventory-Backed Potential</Text>
                             </View>
                             <Text style={s.capacityRange}>
-                                {currency}{lendingCapacity.inventoryBacked.minAmount.toLocaleString()} – {currency}{lendingCapacity.inventoryBacked.maxAmount.toLocaleString()}
+                                {formatCurrency(lendingCapacity.inventoryBacked.minAmount, currency)} – {formatCurrency(lendingCapacity.inventoryBacked.maxAmount, currency)}
                             </Text>
                             <Text style={s.inventoryBackedNote}>
-                                Based on {currency}{inventoryValue.toLocaleString()} of stock on hand, at a conservative {lendingCapacity.inventoryBacked.advanceRatePctRange[0]}–{lendingCapacity.inventoryBacked.advanceRatePctRange[1]}% advance rate. {lendingCapacity.inventoryBacked.reason}
+                                Based on {formatCurrency(inventoryValue, currency)} of stock on hand, at a conservative {lendingCapacity.inventoryBacked.advanceRatePctRange[0]}–{lendingCapacity.inventoryBacked.advanceRatePctRange[1]}% advance rate. {lendingCapacity.inventoryBacked.reason}
                             </Text>
                         </View>
                     )}
@@ -974,8 +974,8 @@ export default function CreditWorthinessScreen() {
                                     </Text>
                                 </View>
                                 <Text style={s.improvementDescription}>
-                                    Base-case projected revenue: {currency}{Math.round(forwardReadiness.baseCaseRevenue).toLocaleString()}{'\n'}
-                                    Expected operating cash flow: {currency}{Math.round(forwardReadiness.base.annualizedOperatingCashFlow).toLocaleString()}{'\n'}
+                                    Base-case projected revenue: {formatCurrency(forwardReadiness.baseCaseRevenue, currency)}{'\n'}
+                                    Expected operating cash flow: {formatCurrency(forwardReadiness.base.annualizedOperatingCashFlow, currency)}{'\n'}
                                     Expected debt service coverage: {forwardReadiness.base.dscr >= 999 ? 'No scheduled debt service' : `${forwardReadiness.base.dscr.toFixed(1)}×`}
                                 </Text>
                             </View>
@@ -987,7 +987,7 @@ export default function CreditWorthinessScreen() {
                                     </Text>
                                 </View>
                                 <Text style={s.improvementDescription}>
-                                    Operating cash flow: {currency}{Math.round(forwardReadiness.downside.annualizedOperatingCashFlow).toLocaleString()}{'\n'}
+                                    Operating cash flow: {formatCurrency(forwardReadiness.downside.annualizedOperatingCashFlow, currency)}{'\n'}
                                     Debt service coverage: {forwardReadiness.downside.dscr >= 999 ? 'No scheduled debt service' : `${forwardReadiness.downside.dscr.toFixed(1)}×`}
                                 </Text>
                             </View>
