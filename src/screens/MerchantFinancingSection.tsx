@@ -10,7 +10,7 @@ import { showAlert } from '../utils/webAlert';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { LoanPurpose, FinancingOutcomeInput } from '../types';
-import { computeDSCR } from '../utils/finance';
+import { computeDSCR, formatCurrency } from '../utils/finance';
 import { monthlyPayment } from '../utils/loanMath';
 import { localDateStr } from '../utils/localDate';
 
@@ -288,7 +288,7 @@ function ApplicationStatusCard({ application, currency, onRecordOutcome, onConfi
             </View>
 
             <View style={s.statusDetails}>
-                <DetailRow label="Requested Amount" value={`${currency}${application.requestedAmount.toLocaleString()}`} />
+                <DetailRow label="Requested Amount" value={formatCurrency(application.requestedAmount, currency)} />
                 <DetailRow label="Status" value={application.status} />
             </View>
 
@@ -414,7 +414,7 @@ function NotQualifiedState({ daysActive, monthlyRevenue, healthScore, dscr, curr
             needed: revenueThreshold,
             type: 'currency',
             currency,
-            hint: monthlyRevenue >= revenueThreshold ? 'Complete ✅' : `Need ${currency}${(revenueThreshold - monthlyRevenue).toLocaleString()} more`,
+            hint: monthlyRevenue >= revenueThreshold ? 'Complete ✅' : `Need ${formatCurrency(revenueThreshold - monthlyRevenue, currency)} more`,
             progress: Math.min(100, (monthlyRevenue / revenueThreshold) * 100),
         },
         {
@@ -477,7 +477,7 @@ function NotQualifiedState({ daysActive, monthlyRevenue, healthScore, dscr, curr
                             </View>
                             <Text style={s.requirementValue}>
                                 {req.type === 'days' && `${req.current}/${req.needed} days`}
-                                {req.type === 'currency' && `${currency}${req.current.toLocaleString()}/${req.needed.toLocaleString()}`}
+                                {req.type === 'currency' && `${formatCurrency(req.current, currency)}/${req.needed.toLocaleString()}`}
                                 {req.type === 'score' && `${req.current}/${req.needed}`}
                                 {req.type === 'ratio' && (dscr >= 900 ? 'No existing debt' : `${(req.current / 100).toFixed(2)}x / ${(req.needed / 100).toFixed(2)}x`)}
                             </Text>
@@ -615,7 +615,7 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                                 <View style={s.amountInputContainer}>
                                     <TextInput
                                         style={s.amountInput}
-                                        placeholder={`Enter amount (${currency}${minLoan.toLocaleString()} - ${currency}${maxLoan.toLocaleString()})`}
+                                        placeholder={`Enter amount (${formatCurrency(minLoan, currency)} - ${formatCurrency(maxLoan, currency)})`}
                                         placeholderTextColor={Colors.textMuted}
                                         keyboardType="decimal-pad"
                                         value={amount.toString()}
@@ -728,7 +728,7 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                                 <View style={s.reviewBox}>
                                     <ReviewItem
                                         label="Loan Amount"
-                                        value={`${currency}${amount.toLocaleString()}`}
+                                        value={formatCurrency(amount, currency)}
                                     />
                                     <ReviewItem
                                         label="Purpose"

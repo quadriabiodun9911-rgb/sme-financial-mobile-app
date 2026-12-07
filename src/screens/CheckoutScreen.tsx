@@ -14,6 +14,7 @@ import { localDateStr } from '../utils/localDate';
 import { showAlert, confirmAction } from '../utils/webAlert';
 import { DiscountType } from '../utils/saleDiscount';
 import { buildCheckoutResult, CartLine, CheckoutPaymentMethod, CheckoutSaleType, CheckoutValidationError, PAYMENT_METHOD_OPTIONS, genTransactionReference } from '../utils/checkoutCart';
+import { formatCurrency } from '../utils/finance';
 import { buildReceiptExportData } from '../utils/receiptBuilder';
 import { generatePDF, sharePDF } from '../utils/pdfExport';
 import { getConnectedProviders } from '../utils/paymentSecrets';
@@ -447,7 +448,7 @@ export default function CheckoutScreen() {
             }
 
             if (saleType === 'deposit' && depositNum >= result.total) {
-                showAlert('Deposit too high', `The deposit can't be the full ${currency}${result.total.toLocaleString()} -- use "Full payment" instead.`);
+                showAlert('Deposit too high', `The deposit can't be the full ${formatCurrency(result.total, currency)} -- use "Full payment" instead.`);
                 return;
             }
 
@@ -492,7 +493,7 @@ export default function CheckoutScreen() {
 
                 showAlert(
                     'Sale recorded',
-                    `${currency}${result.total.toLocaleString()} total.${receiptFailed ? ' (The receipt could not be generated.)' : ''}`
+                    `${formatCurrency(result.total, currency)} total.${receiptFailed ? ' (The receipt could not be generated.)' : ''}`
                 );
                 // Offered only for a sale that actually included a product
                 // line -- there's nothing physical to photograph after a
@@ -725,7 +726,7 @@ export default function CheckoutScreen() {
                                                 onPress={() => switchToTab(t.id)}
                                                 accessibilityRole="tab"
                                                 accessibilityState={{ selected: isActive }}
-                                                accessibilityLabel={`${t.label}. ${t.lines.length} item${t.lines.length === 1 ? '' : 's'}, ${currency}${tabTotal.toLocaleString()}`}
+                                                accessibilityLabel={`${t.label}. ${t.lines.length} item${t.lines.length === 1 ? '' : 's'}, ${formatCurrency(tabTotal, currency)}`}
                                             >
                                                 <Text style={[s.tabChipLabel, isActive && s.tabChipLabelActive]} numberOfLines={1}>{t.label}</Text>
                                                 <Text style={[s.tabChipMeta, isActive && s.tabChipLabelActive]}>
@@ -760,7 +761,7 @@ export default function CheckoutScreen() {
                                     onPress={() => returningTxId === tx.id ? setReturningTxId(null) : openReturn(tx)}
                                     accessibilityRole="button"
                                     accessibilityState={{ expanded: returningTxId === tx.id }}
-                                    accessibilityLabel={`${tx.description}, ${currency}${tx.amount.toLocaleString()}. ${returningTxId === tx.id ? 'Collapse return form' : 'Record a return for this sale'}`}
+                                    accessibilityLabel={`${tx.description}, ${formatCurrency(tx.amount, currency)}. ${returningTxId === tx.id ? 'Collapse return form' : 'Record a return for this sale'}`}
                                 >
                                     <View style={{ flex: 1 }}>
                                         <Text style={s.cartLineName}>{tx.description}</Text>
@@ -815,7 +816,7 @@ export default function CheckoutScreen() {
                                 disabled={item.quantity <= 0}
                                 accessibilityRole="button"
                                 accessibilityState={{ disabled: item.quantity <= 0 }}
-                                accessibilityLabel={`${item.name}, ${currency}${(item.sellingPrice ?? 0).toLocaleString()}. ${item.quantity <= 0 ? 'Out of stock' : `${item.quantity} ${item.unit} left. Add to cart`}`}
+                                accessibilityLabel={`${item.name}, ${formatCurrency(item.sellingPrice, currency)}. ${item.quantity <= 0 ? 'Out of stock' : `${item.quantity} ${item.unit} left. Add to cart`}`}
                             >
                                 {itemPhotoUrls[item.id] && (
                                     <Image source={{ uri: itemPhotoUrls[item.id] }} style={s.gridItemImage} />
@@ -834,7 +835,7 @@ export default function CheckoutScreen() {
                                 style={s.gridItem}
                                 onPress={() => addToCart('service', svc.id, svc.name, svc.price, svc.category)}
                                 accessibilityRole="button"
-                                accessibilityLabel={`${svc.name}, ${currency}${svc.price.toLocaleString()}. Add to cart`}
+                                accessibilityLabel={`${svc.name}, ${formatCurrency(svc.price, currency)}. Add to cart`}
                             >
                                 <Text style={s.gridItemName}>{svc.name}</Text>
                                 <Text style={s.gridItemPrice}>{currency}{svc.price.toLocaleString()}</Text>
