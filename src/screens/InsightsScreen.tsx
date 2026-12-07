@@ -8,7 +8,7 @@ import { useApp } from '../contexts/AppContext';
 import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
-import { getTopCategories, computeRiskScore, getMonthlyExpenseAverage, computePaymentOptimiser } from '../utils/finance';
+import { getTopCategories, computeRiskScore, getMonthlyExpenseAverage, computePaymentOptimiser, formatCurrency } from '../utils/finance';
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
 import { computeQualityOfGrowth } from '../utils/qualityOfGrowth';
 import { computeDirectionVsStatus } from '../utils/directionVsStatus';
@@ -114,8 +114,8 @@ export default function InsightsScreen() {
 
                     {/* Quick stat cards */}
                     <View style={styles.statRow}>
-                        <StatCard label="Money Owed to You" value={totalAR} format={n => `${currency}${Math.round(n).toLocaleString()}`} sub={`${pendingAR.length} invoices`} color={Colors.income} />
-                        <StatCard label="Money You Owe" value={totalAP} format={n => `${currency}${Math.round(n).toLocaleString()}`} sub={`${pendingAP.length} bills`} color={Colors.expense} />
+                        <StatCard label="Money Owed to You" value={totalAR} format={n => formatCurrency(n, currency)} sub={`${pendingAR.length} invoices`} color={Colors.income} />
+                        <StatCard label="Money You Owe" value={totalAP} format={n => formatCurrency(n, currency)} sub={`${pendingAP.length} bills`} color={Colors.expense} />
                     </View>
                     <View style={styles.statRow}>
                         <StatCard label="Recurring Entries" value={recurringCount} format={n => `${Math.round(n)}`} sub="auto-tracked" color={Colors.primary} />
@@ -313,9 +313,9 @@ export default function InsightsScreen() {
                     {/* ── Tax ──────────────────────────────────────────────── */}
                     <View style={[styles.card, isWideInsights && styles.insightsGridItem]}>
                         <Text style={styles.cardTitle}>Tax Position</Text>
-                        <Row label="Tax Collected" value={`${currency}${finance.totalTaxCollected.toLocaleString()}`} valueStyle={styles.yellow} />
-                        <Row label="Tax Paid" value={`${currency}${finance.totalTaxPaid.toLocaleString()}`} valueStyle={styles.yellow} />
-                        <Row label="Net Tax Position" value={`${finance.netTaxPosition >= 0 ? '+' : ''}${currency}${finance.netTaxPosition.toLocaleString()}`} valueStyle={finance.netTaxPosition >= 0 ? styles.green : styles.red} />
+                        <Row label="Tax Collected" value={formatCurrency(finance.totalTaxCollected, currency)} valueStyle={styles.yellow} />
+                        <Row label="Tax Paid" value={formatCurrency(finance.totalTaxPaid, currency)} valueStyle={styles.yellow} />
+                        <Row label="Net Tax Position" value={`${finance.netTaxPosition >= 0 ? '+' : ''}${formatCurrency(finance.netTaxPosition, currency)}`} valueStyle={finance.netTaxPosition >= 0 ? styles.green : styles.red} />
                         <TouchableOpacity onPress={() => navigate('reports', { reportSection: 'tax', reportTab: 'tax' })}>
                             <Text style={styles.linkText}>View full Tax Summary →</Text>
                         </TouchableOpacity>
@@ -341,7 +341,7 @@ export default function InsightsScreen() {
                         <Text style={styles.cardTitle}>Top Expense Categories</Text>
                         {topExpenses.length === 0 && <Text style={styles.empty}>No expense transactions yet.</Text>}
                         {topExpenses.map(({ category, amount }) => (
-                            <Row key={category} label={category} value={`${currency}${amount.toLocaleString()}`} valueStyle={styles.red} />
+                            <Row key={category} label={category} value={formatCurrency(amount, currency)} valueStyle={styles.red} />
                         ))}
                     </View>
 
@@ -350,7 +350,7 @@ export default function InsightsScreen() {
                         <Text style={styles.cardTitle}>Income Sources</Text>
                         {topIncome.length === 0 && <Text style={styles.empty}>No income transactions yet.</Text>}
                         {topIncome.map(({ category, amount }) => (
-                            <Row key={category} label={category} value={`${currency}${amount.toLocaleString()}`} valueStyle={styles.green} />
+                            <Row key={category} label={category} value={formatCurrency(amount, currency)} valueStyle={styles.green} />
                         ))}
                     </View>
                     </View>

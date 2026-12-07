@@ -57,7 +57,7 @@ import { getUninvoicedOverdueTransactions } from '../utils/overdueTransactions';
 import { getTaxDeadlineStatus } from '../utils/taxDeadline';
 import { isRecurringTransactionOverdue, daysUntilRecurringDue, hasRecurringSchedule } from '../utils/recurringTransactions';
 import { isBudgetActiveForPeriod, isBudgetPeriodLapsed, currentPeriodString } from '../utils/budgetPeriod';
-import { computeAssetsNearingReplacement, computeAssetCurrentValue, getMonthlyExpenseAverage, computeOneThingInsight, computeRiskScore, RISK_BAND_STYLE, latestTransactionDate, computeWeeklyCFOSummary, computeMonthlyTrend, computeFinance } from '../utils/finance';
+import { computeAssetsNearingReplacement, computeAssetCurrentValue, getMonthlyExpenseAverage, computeOneThingInsight, computeRiskScore, RISK_BAND_STYLE, latestTransactionDate, computeWeeklyCFOSummary, computeMonthlyTrend, computeFinance, formatCurrency } from '../utils/finance';
 import { computeBusinessHealthIntelligence } from '../utils/metricIntelligence';
 import { computeStockVelocity, computeInventoryValue } from '../utils/stockVelocity';
 import { computeExpiringStock } from '../utils/foodExpiry';
@@ -1399,8 +1399,8 @@ export default function DashboardScreen() {
             // "money is in the bank" the way it legitimately would have for
             // every Quick Add before this toggle existed.
             showToast(wasPaid
-                ? `Saved! This month's profit: ${settings.currency}${(isNaN(newProfit) ? 0 : newProfit).toLocaleString()}`
-                : `Saved as owed, not yet paid. This month's profit: ${settings.currency}${(isNaN(newProfit) ? 0 : newProfit).toLocaleString()}`);
+                ? `Saved! This month's profit: ${formatCurrency(isNaN(newProfit) ? 0 : newProfit, settings.currency)}`
+                : `Saved as owed, not yet paid. This month's profit: ${formatCurrency(isNaN(newProfit) ? 0 : newProfit, settings.currency)}`);
         } finally {
             setQaSubmitting(false);
         }
@@ -2158,8 +2158,8 @@ export default function DashboardScreen() {
                               {period.sub && <Text style={[styles.glanceSub, { color: weeklySummary.weeklyChange >= 0 ? Colors.income : Colors.expense }]}>{period.sub}</Text>}
                             </View>
                             <View style={styles.metricsGrid}>
-                              <StatTile icon="trending-up" iconColor={Colors.income} label="Revenue" value={`${currency}${Math.round(period.revenue).toLocaleString()}`} />
-                              <StatTile icon="trending-down" iconColor={Colors.expense} label="Expenses" value={`${currency}${Math.round(period.expense).toLocaleString()}`} />
+                              <StatTile icon="trending-up" iconColor={Colors.income} label="Revenue" value={formatCurrency(period.revenue, currency)} />
+                              <StatTile icon="trending-down" iconColor={Colors.expense} label="Expenses" value={formatCurrency(period.expense, currency)} />
                             </View>
                           </>
                         );
@@ -2345,8 +2345,8 @@ export default function DashboardScreen() {
                     <Text style={styles.operationsSectionTitle}>Monthly Snapshot</Text>
                   </View>
                   <View style={styles.metricsGrid}>
-                    <StatTile icon="trending-up" iconColor={Colors.income} label="Total Revenue" value={`${currency}${Math.round(finance.income).toLocaleString()}`} badge={<ProvenanceBadge state={revenueProvenance} />} />
-                    <StatTile icon="trending-down" iconColor={Colors.expense} label="Total Expenses" value={`${currency}${Math.round(finance.expense).toLocaleString()}`} badge={<ProvenanceBadge state={expenseProvenance} />} />
+                    <StatTile icon="trending-up" iconColor={Colors.income} label="Total Revenue" value={formatCurrency(finance.income, currency)} badge={<ProvenanceBadge state={revenueProvenance} />} />
+                    <StatTile icon="trending-down" iconColor={Colors.expense} label="Total Expenses" value={formatCurrency(finance.expense, currency)} badge={<ProvenanceBadge state={expenseProvenance} />} />
                   </View>
                   <View style={styles.metricsGrid}>
                     <StatTile

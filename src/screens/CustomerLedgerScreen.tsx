@@ -7,6 +7,7 @@ import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
 import { computeCustomerLedger, CustomerLedgerEntry, CustomerLedgerItem } from '../utils/customerLedger';
+import { formatCurrency } from '../utils/finance';
 import { localDateStr } from '../utils/localDate';
 import { showAlert } from '../utils/webAlert';
 import { Transaction } from '../types';
@@ -41,7 +42,7 @@ function CollectPaymentForm({ item, currency, onConfirm, onCancel }: {
                 value={amount}
                 onChangeText={setAmount}
                 keyboardType="numeric"
-                placeholder={`${currency}${item.amount.toLocaleString()}`}
+                placeholder={formatCurrency(item.amount, currency)}
                 placeholderTextColor={Colors.textMuted}
                 autoFocus
             />
@@ -194,8 +195,8 @@ export default function CustomerLedgerScreen() {
             // no trace of the difference anywhere.
             const actuallyCollected = result.newPaidTransaction ? result.newPaidTransaction.amount : tx.amount;
             showAlert('Payment recorded', result.newPaidTransaction
-                ? `${currency}${actuallyCollected.toLocaleString()} collected — ${currency}${result.updatedOriginal.amount.toLocaleString()} still owed.`
-                : `${currency}${actuallyCollected.toLocaleString()} collected in full.`);
+                ? `${formatCurrency(actuallyCollected, currency)} collected — ${formatCurrency(result.updatedOriginal.amount, currency)} still owed.`
+                : `${formatCurrency(actuallyCollected, currency)} collected in full.`);
         } finally {
             collectingRef.current = false;
         }
@@ -227,8 +228,8 @@ export default function CustomerLedgerScreen() {
 
                 {canViewFinancials && (
                     <View style={s.summaryRow}>
-                        <SummaryCard label="Owed to you" value={`${currency}${ledger.totalOutstanding.toLocaleString()}`} color={Colors.primary} />
-                        <SummaryCard label="Overdue" value={`${currency}${ledger.totalOverdue.toLocaleString()}`} color={Colors.expense} />
+                        <SummaryCard label="Owed to you" value={formatCurrency(ledger.totalOutstanding, currency)} color={Colors.primary} />
+                        <SummaryCard label="Overdue" value={formatCurrency(ledger.totalOverdue, currency)} color={Colors.expense} />
                         <SummaryCard label="Customers" value={String(ledger.customerCount)} color={Colors.textPrimary} />
                     </View>
                 )}
