@@ -25,13 +25,14 @@ import { computeTrialBalance, isBalanced } from '../utils/journalEntry';
 import { computeLedgerReconciliation } from '../utils/ledgerReconciliation';
 import { localDateStr } from '../utils/localDate';
 import { Account, AccountType, JournalLine } from '../types';
+import { formatCurrency } from '../utils/finance';
 
 function fmt(currency: string, value: number): string {
     const sign = value < 0 ? '-' : '';
     const abs = Math.abs(value);
     if (abs >= 1_000_000) return `${sign}${currency}${(abs / 1_000_000).toFixed(1)}M`;
     if (abs >= 1_000) return `${sign}${currency}${(abs / 1_000).toFixed(1)}K`;
-    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+    return `${sign}${formatCurrency(abs, currency)}`;
 }
 
 const TYPE_LABELS: Record<AccountType, string> = {

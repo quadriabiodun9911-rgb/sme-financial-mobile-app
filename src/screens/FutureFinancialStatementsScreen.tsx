@@ -16,7 +16,7 @@ import { computeAllTimeMonthlyBuckets } from '../utils/trendAnalysis';
 import { DEFAULT_THRESHOLDS } from '../utils/alertEngine';
 import { getEconomicReference } from '../utils/economicContext';
 import { DRIVER_LABEL } from '../utils/externalRiskInsights';
-import { RiskScore, RISK_BAND_STYLE, getMonthlyExpenseAverage, DSCR_THRESHOLDS } from '../utils/finance';
+import { RiskScore, RISK_BAND_STYLE, getMonthlyExpenseAverage, DSCR_THRESHOLDS, formatCurrency } from '../utils/finance';
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
 import { canWriteBusinessData } from '../utils/rolePermissions';
 import { generateActionPlan } from '../utils/actionRecommendationEngine';
@@ -307,7 +307,7 @@ export default function FutureFinancialStatementsScreen() {
     const month = forecast.months[selectedMonthIdx];
     const baselineMonth = baseline.months[selectedMonthIdx];
 
-    const fmt = (n: number) => `${currency}${Math.round(n).toLocaleString()}`;
+    const fmt = (n: number) => formatCurrency(n, currency);
 
     const actualRevRows = forecastSummary.revenueTable.filter(r => r.actual !== null);
     const forecastRevRows = forecastSummary.revenueTable.filter(r => r.forecast !== null);

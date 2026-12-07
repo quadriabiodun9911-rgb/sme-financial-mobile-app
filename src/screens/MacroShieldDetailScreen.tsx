@@ -9,9 +9,10 @@ import Icon from '../components/ui/Icon';
 import PeriodTrendTable, { PeriodTrendRow } from '../components/PeriodTrendTable';
 import { computeMacroShieldImpact } from '../utils/macroShield';
 import { DEFAULT_THRESHOLDS } from '../utils/alertEngine';
+import { formatCurrency } from '../utils/finance';
 
 function fmt(currency: string, n: number): string {
-    return `${n < 0 ? '-' : ''}${currency}${Math.round(Math.abs(n)).toLocaleString()}`;
+    return `${n < 0 ? '-' : ''}${formatCurrency(Math.abs(n), currency)}`;
 }
 
 // The Dashboard's MacroShield card answers "which month does this shock run

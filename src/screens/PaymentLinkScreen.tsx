@@ -13,6 +13,7 @@ import { getWorkspaceOwnerId } from '../utils/storage';
 import { claimIncomingPayments } from '../utils/incomingPayments';
 import { savePendingPayment, PendingPayment } from '../utils/pendingPayment';
 import { invokePaymentInit } from '../utils/paymentGateway';
+import { formatCurrency } from '../utils/finance';
 
 export default function PaymentLinkScreen() {
     const { settings, user, navigate, goBack, navParams, addTransaction, updateTransaction, markInvoiceStatus, transactions } = useApp() as any;
@@ -110,11 +111,10 @@ export default function PaymentLinkScreen() {
     };
 
     const buildMessage = (link?: string | null) => {
-        const amt = amountNum.toLocaleString();
         return [
             `💼 *Payment Request from ${businessName}*`,
             '',
-            `📌 Amount: *${currency}${amt}*`,
+            `📌 Amount: *${formatCurrency(amountNum, currency)}*`,
             description  ? `📝 For: ${description}` : '',
             customerName ? `👤 Customer: ${customerName}` : '',
             '',
@@ -472,7 +472,7 @@ export default function PaymentLinkScreen() {
             {amountNum > 0 && (
                 <View style={styles.previewCard}>
                     <Text style={styles.previewLabel}>Payment Amount</Text>
-                    <Text style={styles.previewAmount}>{currency}{amountNum.toLocaleString()}</Text>
+                    <Text style={styles.previewAmount}>{formatCurrency(amountNum, currency)}</Text>
                     {description  ? <Text style={styles.previewDesc}>{description}</Text>         : null}
                     {customerName ? (
                         <View style={styles.previewCustomerRow}>
@@ -601,7 +601,7 @@ export default function PaymentLinkScreen() {
                             <View style={styles.qrWrap}>
                                 <QRCode value={qrLink} size={176} backgroundColor="#ffffff" color="#000000" />
                             </View>
-                            <Text style={styles.qrAmount}>{currency}{amountNum.toLocaleString()}</Text>
+                            <Text style={styles.qrAmount}>{formatCurrency(amountNum, currency)}</Text>
                             {!!description && <Text style={styles.qrDesc}>{description}</Text>}
                             <TouchableOpacity onPress={() => setQrLink(null)}>
                                 <Text style={styles.qrResetLink}>Generate a new code →</Text>

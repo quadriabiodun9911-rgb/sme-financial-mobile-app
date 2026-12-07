@@ -15,6 +15,7 @@ import { showAlert } from '../utils/webAlert';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { ESTIMATE_NOT_GUARANTEE } from '../utils/legalDisclaimers';
+import { formatCurrency } from '../utils/finance';
 
 const STATUS_LABEL: Record<string, string> = { good: 'Strong', warning: 'Watch', danger: 'High risk' };
 const STATUS_COLOR: Record<string, string> = { good: Colors.income, warning: Colors.warning, danger: Colors.expense };
@@ -38,7 +39,7 @@ function fmtCompact(currency: string, amount: number): string {
     const abs = Math.abs(amount);
     if (abs >= 1000000) return `${sign}${currency}${(abs / 1000000).toFixed(1)}M`;
     if (abs >= 1000) return `${sign}${currency}${(abs / 1000).toFixed(0)}K`;
-    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+    return `${sign}${formatCurrency(abs, currency)}`;
 }
 
 export default function BusinessPassportScreen() {

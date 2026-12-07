@@ -7,7 +7,7 @@ import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import RadialGauge from '../components/RadialGauge';
 import { computeProductivityAssessment, ProductivityFactor } from '../utils/productivityAssessment';
-import { RiskScore } from '../utils/finance';
+import { RiskScore, formatCurrency } from '../utils/finance';
 
 const BAND_COLOR: Record<RiskScore['band'], string> = {
     Excellent: Colors.income,
@@ -20,10 +20,6 @@ const BAND_COLOR: Record<RiskScore['band'], string> = {
 const BAND_EMOJI: Record<RiskScore['band'], string> = {
     Excellent: '🏆', Strong: '💪', Moderate: '⚖️', Weak: '⚠️', Critical: '🔴',
 };
-
-function fmtMoney(currency: string, n: number): string {
-    return `${currency}${Math.round(n).toLocaleString()}`;
-}
 
 /**
  * Quad360 SME Productivity Assessment — "how much output, value and profit
@@ -111,7 +107,7 @@ export default function ProductivityAssessmentScreen() {
                                     <View style={s.statRow}>
                                         <View style={s.statBox}>
                                             <Text style={s.statLabel}>Revenue per Employee</Text>
-                                            <Text style={s.statValue}>{fmtMoney(currency, assessment.laborProductivity.revenuePerEmployee)}/mo</Text>
+                                            <Text style={s.statValue}>{formatCurrency(assessment.laborProductivity.revenuePerEmployee, currency)}/mo</Text>
                                         </View>
                                         <View style={s.statBox}>
                                             <Text style={s.statLabel}>Labor Cost % of Revenue</Text>

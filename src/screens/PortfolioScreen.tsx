@@ -21,13 +21,14 @@ import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
 import { getAuthUserId, loadAssetsForOwner, loadMyTeamMemberships, loadSettingsForOwner, loadTransactionsForOwner } from '../utils/storage';
 import { computePortfolioSummary, PortfolioSummary } from '../utils/portfolio';
+import { formatCurrency } from '../utils/finance';
 
 function fmt(currency: string, value: number): string {
     const sign = value < 0 ? '-' : '';
     const abs = Math.abs(value);
     if (abs >= 1_000_000) return `${sign}${currency}${(abs / 1_000_000).toFixed(1)}M`;
     if (abs >= 1_000) return `${sign}${currency}${(abs / 1_000).toFixed(1)}K`;
-    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+    return `${sign}${formatCurrency(abs, currency)}`;
 }
 
 function SectionCard({ icon, title, subtitle, children }: { icon: string; title: string; subtitle: string; children: React.ReactNode }) {

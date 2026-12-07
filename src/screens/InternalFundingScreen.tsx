@@ -28,7 +28,7 @@ import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
 import { computeInternalFundingAssessment, InternalFundingSource } from '../utils/internalFundingAssessment';
 import { computeCashRunway } from '../utils/cashRunway';
-import { computeDSCR, computeWorkingCapitalMetrics, latestTransactionDate } from '../utils/finance';
+import { computeDSCR, computeWorkingCapitalMetrics, latestTransactionDate, formatCurrency } from '../utils/finance';
 import { computeOutcomeMetricsRollup } from '../utils/outcomeMetricsRollup';
 import { computeInsuranceCoverageAssessment } from '../utils/insuranceCoverage';
 import { InsurancePolicy, InsurancePolicyType } from '../types';
@@ -49,7 +49,7 @@ function fmt(currency: string, value: number): string {
     const abs = Math.abs(value);
     if (abs >= 1_000_000) return `${sign}${currency}${(abs / 1_000_000).toFixed(1)}M`;
     if (abs >= 1_000) return `${sign}${currency}${(abs / 1_000).toFixed(1)}K`;
-    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+    return `${sign}${formatCurrency(abs, currency)}`;
 }
 
 const CONFIDENCE_LABEL: Record<InternalFundingSource['confidence'], string> = {

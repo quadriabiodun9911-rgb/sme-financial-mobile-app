@@ -17,7 +17,7 @@ import { syncTacticOutcomeSample, loadTacticOutcomeStats, TacticOutcomeStats } f
 import { mergeShownTacticIds, computeRecommendationConversion } from '../utils/recommendationConversion';
 import NextStepLink from '../components/NextStepLink';
 import { computeCashRunway } from '../utils/cashRunway';
-import { getMonthlyExpenseAverage, latestTransactionDate } from '../utils/finance';
+import { getMonthlyExpenseAverage, latestTransactionDate, formatCurrency } from '../utils/finance';
 import { showAlert } from '../utils/webAlert';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
@@ -356,7 +356,7 @@ export default function ActionTrackerScreen() {
             </Text>
           </View>
           <Text style={styles.impactBannerValue}>
-            +{settings.currency}{Math.round(actionPlan.estimatedTotalImpact).toLocaleString()} potential
+            +{formatCurrency(actionPlan.estimatedTotalImpact, settings.currency)} potential
           </Text>
           {(inProgressCount > 0 || completedCount > 0) && (
             <View style={styles.impactBannerTrackedRow}>
@@ -447,9 +447,9 @@ export default function ActionTrackerScreen() {
                   <Text style={styles.trackRecordTacticTitle}>{o.tacticTitle}</Text>
                   <Text style={styles.trackRecordDetail}>
                     {o.succeeded
-                      ? `Delivered ${settings.currency}${Math.round(o.actualImpact).toLocaleString()} — worth doing again.`
+                      ? `Delivered ${formatCurrency(o.actualImpact, settings.currency)} — worth doing again.`
                       : o.expectedImpact > 0
-                        ? `Delivered ${settings.currency}${Math.round(o.actualImpact).toLocaleString()} of a ${settings.currency}${Math.round(o.expectedImpact).toLocaleString()} target.`
+                        ? `Delivered ${formatCurrency(o.actualImpact, settings.currency)} of a ${formatCurrency(o.expectedImpact, settings.currency)} target.`
                         : `Not enough of a baseline yet to measure this one reliably.`}
                   </Text>
                   {o.healthDelta !== undefined && (
@@ -573,7 +573,7 @@ export default function ActionTrackerScreen() {
                     <View style={styles.detailSection}>
                       <Text style={styles.detailLabel}>Expected Impact</Text>
                       <Text style={[styles.detailValue, { color: action.impactType === 'revenue' ? Colors.income : Colors.expense }]}>
-                        +{settings.currency}{Math.round(action.expectedImpact).toLocaleString()}
+                        +{formatCurrency(action.expectedImpact, settings.currency)}
                       </Text>
                       <Text style={styles.detailSubtext}>
                         {action.impactType === 'revenue' ? 'Revenue increase' : action.impactType === 'expense_reduction' ? 'Monthly savings' : 'Cash improvement'}
@@ -734,7 +734,7 @@ export default function ActionTrackerScreen() {
                 <Icon name="dollar-sign" size={22} color={Colors.textMuted} />
               </View>
               <Text style={styles.metricToTrackName}>Cash Position</Text>
-              <Text style={styles.metricToTrackValue}>{settings.currency}{Math.round(finance.cashBalance).toLocaleString()}</Text>
+              <Text style={styles.metricToTrackValue}>{formatCurrency(finance.cashBalance, settings.currency)}</Text>
             </View>
             <View style={styles.metricToTrackBox}>
               <View style={styles.metricToTrackIconWrap}>
@@ -749,7 +749,7 @@ export default function ActionTrackerScreen() {
               </View>
               <Text style={styles.metricToTrackName}>Profit</Text>
               <Text style={[styles.metricToTrackValue, { color: finance.profit > 0 ? Colors.income : Colors.expense }]}>
-                {settings.currency}{Math.round(finance.profit).toLocaleString()}
+                {formatCurrency(finance.profit, settings.currency)}
               </Text>
             </View>
           </View>

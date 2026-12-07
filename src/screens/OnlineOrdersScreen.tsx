@@ -10,6 +10,7 @@ import { localDateStr } from '../utils/localDate';
 import { getWorkspaceOwnerId } from '../utils/storage';
 import { auditEvents } from '../utils/auditLog';
 import { loadStorefrontOrders, updateStorefrontOrderStatus } from '../utils/storefront';
+import { formatCurrency } from '../utils/finance';
 import { StorefrontOrder, StorefrontOrderStatus } from '../types';
 
 const STATUS_LABEL: Record<StorefrontOrderStatus, string> = {
@@ -74,7 +75,7 @@ export default function OnlineOrdersScreen() {
     const fulfillAndRecordSale = (order: StorefrontOrder) => {
         confirmAction(
             'Mark fulfilled & record sale?',
-            `This records a ${currency}${order.total.toLocaleString()} sale transaction for ${order.customerName}'s order. It does NOT adjust Inventory stock -- do that manually if these items need deducting.`,
+            `This records a ${formatCurrency(order.total, currency)} sale transaction for ${order.customerName}'s order. It does NOT adjust Inventory stock -- do that manually if these items need deducting.`,
             'Mark Fulfilled',
             async () => {
                 addTransaction({
@@ -146,14 +147,14 @@ export default function OnlineOrdersScreen() {
                                 {order.items.map((item, idx) => (
                                     <View key={idx} style={s.itemRow}>
                                         <Text style={s.itemName}>{item.quantity}× {item.name}</Text>
-                                        <Text style={s.itemAmount}>{currency}{(item.price * item.quantity).toLocaleString()}</Text>
+                                        <Text style={s.itemAmount}>{formatCurrency(item.price * item.quantity, currency)}</Text>
                                     </View>
                                 ))}
                             </View>
                             {!!order.notes && <Text style={s.orderNotes}>"{order.notes}"</Text>}
                             <View style={s.totalRow}>
                                 <Text style={s.totalLabel}>Total</Text>
-                                <Text style={s.totalValue}>{currency}{order.total.toLocaleString()}</Text>
+                                <Text style={s.totalValue}>{formatCurrency(order.total, currency)}</Text>
                             </View>
 
                             {order.status === 'new' && (
