@@ -1,0 +1,104 @@
+-- ============================================================================
+-- DO NOT RUN THIS MIGRATION YET.
+-- ============================================================================
+--
+-- This is phase 2 of the native-MFA migration (phase 1: src/utils/nativeMfa.ts,
+-- TwoFactorSetupScreen.tsx, TwoFactorVerifyScreen.tsx, the login flow in
+-- OptimizedContexts.tsx -- all already shipped). This file adds the actual
+-- database-level enforcement: a RESTRICTIVE policy on every business-data
+-- table below requiring aal2 (a completed MFA step-up) for any account that
+-- has a verified MFA factor. Applying it BEFORE every already-2FA-enabled
+-- account has re-enrolled under the new system would lock those accounts
+-- out of their own data -- they'd still be on the OLD custom 2FA (which
+-- can never satisfy aal2, by design, since the whole point of this
+-- migration is that only Supabase's own challenge/verify flow can set
+-- that claim).
+--
+-- Before running this:
+-- 1. Confirm every account that was ever enrolled in the OLD custom system
+--    has since established a real native factor. Run this in the SQL
+--    editor and confirm it returns ZERO rows:
+--
+--      SELECT t.user_id
+--      FROM two_factor_auth t
+--      WHERE t.status = 'enabled'
+--        AND NOT EXISTS (
+--          SELECT 1 FROM auth.mfa_factors f
+--          WHERE f.user_id = t.user_id AND f.status = 'verified'
+--        );
+--
+--    Each returned user_id is an account that would be locked out of
+--    their own business data the moment this migration runs. If this
+--    isn't empty, wait -- the app already nudges them to re-enroll on
+--    every login (TwoFactorSetupScreen's forceMfaMigration banner); give
+--    that time to work, or reach out directly to the accounts still shown.
+-- 2. Only once that query is empty, uncomment the DO block below and run
+--    this file for real.
+--
+-- Why a RESTRICTIVE policy, not a replacement: a restrictive policy ANDs
+-- with the existing permissive "owner or active team member" policy
+-- already on each table (017_workspace_rls_for_team_members.sql's
+-- pattern) -- it only ever narrows access further, never grants new
+-- access, so there is no risk of this accidentally widening who can read
+-- what. The USING clause's second branch (no verified factor) means an
+-- account that never enabled 2FA at all is completely unaffected -- this
+-- only ever blocks an aal1 session for an account that DOES have a
+-- verified factor and hasn't stepped up yet this session.
+--
+-- Tables deliberately NOT included here, and why:
+-- - two_factor_auth, two_factor_verification_logs: MUST stay reachable
+--   without aal2 -- the app has to read these to find out whether to ask
+--   for a step-up in the first place. Enforcing aal2 here would make 2FA
+--   itself unreachable (a hard logical requirement, not just caution).
+-- - profiles, team_members: read during login/role-resolution, which in
+--   at least one flow happens before the step-up completes (see
+--   resolveWorkspaceRole's call sites in OptimizedContexts.tsx) -- adding
+--   enforcement here needs its own careful trace through every login
+--   path first, not a default inclusion.
+-- - business_encryption_keys: a chicken-and-egg risk worth checking on
+--   its own -- confirm the field-encryption key fetch always happens
+--   after step-up in every call path before adding this one.
+-- - admin_macro_rates, waitlist, push_tokens, user_consents, subscriptions,
+--   accounting_oauth_states/connections/connection_tokens,
+--   accounting_category_mappings, mono_connections, mono_link_requests,
+--   pngme_transactions, whatsapp_accounts, whatsapp_link_codes,
+--   whatsapp_pending_clarifications, incoming_whatsapp_transactions,
+--   tactic_outcome_samples, lender_organizations, lender_members,
+--   financing_pipeline_listings, financing_products,
+--   loan_monitoring_shares, merchant_financing, payment_provider_secrets,
+--   cash_position_summary, payments: not reviewed for this pass. Several
+--   plainly deserve the same enforcement eventually (payment_provider_secrets
+--   and merchant_financing especially); others are plumbing that may need
+--   to stay reachable pre-step-up the same way profiles/team_members do.
+--   Extend TABLES_TO_PROTECT below deliberately, one table at a time, not
+--   by uncommenting this whole list at once.
+--
+-- The tables below ARE this business's own core financial/operational
+-- data -- the exact set a 2FA bypass actually matters for, and where
+-- every existing policy already follows the one consistent "owner or
+-- active team member" shape this loops the same restrictive check onto.
+
+-- DO $$
+-- DECLARE
+--     t TEXT;
+--     TABLES_TO_PROTECT TEXT[] := ARRAY[
+--         'transactions', 'invoices', 'bills', 'assets', 'inventory',
+--         'accounts', 'journal_entries', 'goals', 'cash_pockets',
+--         'currency_accounts', 'locations', 'services', 'staff',
+--         'payroll_runs', 'settings', 'open_tabs', 'storefront_orders',
+--         'storefront_settings', 'incoming_payments'
+--     ];
+-- BEGIN
+--     FOREACH t IN ARRAY TABLES_TO_PROTECT LOOP
+--         EXECUTE format(
+--             'CREATE POLICY "require_aal2_if_mfa_enrolled" ON %I AS RESTRICTIVE TO authenticated USING (
+--                 (SELECT auth.jwt()->>%L) = %L
+--                 OR NOT EXISTS (
+--                     SELECT 1 FROM auth.mfa_factors
+--                     WHERE user_id = auth.uid() AND status = %L
+--                 )
+--             );',
+--             t, 'aal', 'aal2', 'verified'
+--         );
+--     END LOOP;
+-- END $$;
