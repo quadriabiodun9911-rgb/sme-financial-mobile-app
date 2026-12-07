@@ -10,7 +10,7 @@ import { ChipGroup } from '../components/ui/ChipGroup';
 import { ExpandableCard } from '../components/ui/ExpandableCard';
 import Collapsible from '../components/Collapsible';
 import NextStepLink from '../components/NextStepLink';
-import { computeRiskScore, computeDSCR, computeFinancingReadinessScore, RiskScore, latestTransactionDate } from '../utils/finance';
+import { computeRiskScore, computeDSCR, computeFinancingReadinessScore, RiskScore, latestTransactionDate, formatCurrency } from '../utils/finance';
 import { buildFinancingFitInput, rankFinancingProducts, FinancingFitResult, FinancingFitVerdict } from '../utils/financingFit';
 import { computeLendingCapacityEstimate } from '../utils/lendingCapacity';
 import { assessCapitalNeed, CAPITAL_PURPOSE_PRODUCT_TYPES } from '../utils/capitalNeedAssessment';
@@ -114,7 +114,7 @@ function fmtAmt(currency: string, n: number): string {
     const abs = Math.abs(n);
     if (abs >= 1_000_000) return `${currency}${(n / 1_000_000).toFixed(1)}M`;
     if (abs >= 1_000) return `${currency}${(n / 1_000).toFixed(0)}K`;
-    return `${currency}${Math.round(n).toLocaleString()}`;
+    return formatCurrency(n, currency);
 }
 
 // Reuses computeLoanOffer (loanOfferComparison.ts) -- never a second,

@@ -18,7 +18,7 @@ import { calculateGoalBridge, mapSavedGoalToBridge } from '../utils/goalBridgeEn
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
 import { generateActionPlan } from '../utils/actionRecommendationEngine';
 import { suggestSolution, ImpactSource } from '../utils/impactChain';
-import { getMonthlyExpenseAverage, computeCashFlowForecast, computeRevenueForecast, latestTransactionDate } from '../utils/finance';
+import { getMonthlyExpenseAverage, computeCashFlowForecast, computeRevenueForecast, latestTransactionDate, formatCurrency } from '../utils/finance';
 import { showAlert, confirmAction } from '../utils/webAlert';
 import { computeRiskRadar } from '../utils/riskRadar';
 import { assessGoalRisk, GoalRiskSeverity } from '../utils/goalRiskLinkage';
@@ -237,7 +237,7 @@ export default function GoalsScreen() {
         if (!planGoal) return '';
         return planGoal.unit === '%' ? `${value.toFixed(1)}%`
             : planGoal.unit === 'days' ? `${Math.round(value)} days`
-            : planGoal.unit === currency ? `${currency}${Math.round(value).toLocaleString()}`
+            : planGoal.unit === currency ? formatCurrency(value, currency)
             : `${value.toFixed(1)} ${planGoal.unit}`;
     };
 
@@ -645,7 +645,7 @@ export default function GoalsScreen() {
                                     {progressGoal.title} — target{' '}
                                     {progressGoal.unit === '%' ? `${progressGoal.targetValue}%`
                                         : progressGoal.unit === 'days' ? `${Math.round(progressGoal.targetValue)} days`
-                                        : progressGoal.unit === currency ? `${currency}${progressGoal.targetValue.toLocaleString()}`
+                                        : progressGoal.unit === currency ? formatCurrency(progressGoal.targetValue, currency)
                                         : `${progressGoal.targetValue} ${progressGoal.unit}`}
                                 </Text>
                             )}
@@ -794,7 +794,7 @@ export default function GoalsScreen() {
                                                         <Text style={styles.roadmapCardTitle}>{allocation.tactic.title}</Text>
                                                         <Text style={styles.roadmapCardMonth}>Month {Math.round(allocation.monthStart)}-{Math.round(allocation.monthEnd)}</Text>
                                                         <Text style={[styles.roadmapCardContribution, { color: allocation.tactic.impactType === 'revenue' ? Colors.income : Colors.expense }]}>
-                                                            +{currency}{Math.round(allocation.contributionToGoal).toLocaleString()}
+                                                            +{formatCurrency(allocation.contributionToGoal, currency)}
                                                         </Text>
                                                     </View>
                                                 </View>
@@ -929,7 +929,7 @@ export default function GoalsScreen() {
                                                     <Text style={styles.actionDetail}>{risk.summary}</Text>
                                                     {risk.financialImpact > 0 && (
                                                         <View style={styles.metricPill}>
-                                                            <Text style={styles.metricText}>{currency}{Math.round(risk.financialImpact).toLocaleString()} at stake</Text>
+                                                            <Text style={styles.metricText}>{formatCurrency(risk.financialImpact, currency)} at stake</Text>
                                                         </View>
                                                     )}
                                                     <Text style={[styles.actionDetail, { marginTop: 6, fontStyle: 'italic' }]}>→ {risk.action}</Text>
@@ -1044,7 +1044,7 @@ export default function GoalsScreen() {
                                                         <Text style={styles.readinessNarrative}>{planGoalForecastGap.headline}</Text>
                                                         {planGoalForecastGap.gap > 0 && (
                                                             <Text style={[styles.readinessNarrative, { marginTop: 6, fontWeight: '700' }]}>
-                                                                Gap: {settings.currency}{Math.round(planGoalForecastGap.gap).toLocaleString()}
+                                                                Gap: {formatCurrency(planGoalForecastGap.gap, settings.currency)}
                                                             </Text>
                                                         )}
                                                     </View>
@@ -1090,7 +1090,7 @@ function DailyActionsSection({ goal, transactions, currency }: { goal: Financial
     const overdueTotal = transactions.filter(t => t.type === 'income' && t.status === 'overdue').reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const overdueCount = transactions.filter(t => t.type === 'income' && t.status === 'overdue').length;
 
-    const fmt = (n: number) => `${currency}${Math.round(isNaN(n) ? 0 : n).toLocaleString()}`;
+    const fmt = (n: number) => formatCurrency(isNaN(n) ? 0 : n, currency);
     // `remaining` below is in the GOAL's OWN unit (could be '%',  'days', or
     // a raw unit like 'orders/customer/mo'), unlike every other figure in
     // this component (today's revenue/expenses/profit, overdue invoices),
@@ -1193,7 +1193,7 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
     const fmtUnit = (value: number, decimals: number = 0) =>
         goal.unit === '%' ? `${value.toFixed(decimals)}%`
             : goal.unit === 'days' ? `${Math.round(value)} days`
-            : goal.unit === currency ? `${currency}${Math.round(value).toLocaleString()}`
+            : goal.unit === currency ? formatCurrency(value, currency)
             : `${value.toFixed(decimals)} ${goal.unit}`;
 
     const isAchieved = goal.status === 'achieved';
