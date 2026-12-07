@@ -31,6 +31,11 @@ export const ENCRYPTED_FIELDS = {
     // a flat scalar field -- the amounts a bookkeeper cares about hiding
     // live inside it, not in 'memo' alone.
     journalEntries: ['memo', 'lines'],
+    // Payroll bank details -- more sensitive than several fields already
+    // encrypted above (e.g. loans.lenderName), flagged as a gap by this
+    // session's security audit since there was previously no staff entry
+    // here at all.
+    staff: ['bankName', 'accountNumber', 'salary'],
 };
 
 interface EncryptionMetadata {
@@ -651,6 +656,52 @@ export function decryptBudget(
             const value = decryptValue(decrypted[encryptedField], key);
             if (value) {
                 decrypted[field] = isNaN(Number(value)) ? value : Number(value);
+            }
+        }
+    }
+    const { encrypted: _, version: __, timestamp: ___, ...cleanDecrypted } = decrypted;
+    return cleanDecrypted;
+}
+
+/**
+ * Encrypt sensitive fields in a staff member object (payroll bank details)
+ */
+export function encryptStaffMember(
+    staff: Record<string, any>,
+    key: string,
+): Record<string, any> & EncryptionMetadata {
+    const encrypted = { ...staff };
+    for (const field of ENCRYPTED_FIELDS.staff) {
+        if (field in encrypted && encrypted[field] != null) {
+            encrypted[`${field}_encrypted`] = encryptValue(encrypted[field], key);
+            delete encrypted[field];
+        }
+    }
+    return { ...encrypted, encrypted: true, version: 1, timestamp: Date.now() };
+}
+
+// Unlike every other entity's decrypt function above, this can't use the
+// generic "isNaN(Number(value)) ? value : Number(value)" guess: a bank
+// account number is a string that's also all-digits, so that heuristic
+// would silently coerce it to a number -- dropping any leading zero and
+// changing its actual meaning. 'salary' is the only field here that's
+// genuinely numeric; 'bankName'/'accountNumber' always stay strings.
+const STAFF_NUMERIC_FIELDS = new Set(['salary']);
+
+/**
+ * Decrypt sensitive fields in a staff member object
+ */
+export function decryptStaffMember(
+    encrypted: Record<string, any> & EncryptionMetadata,
+    key: string,
+): Record<string, any> {
+    const decrypted = { ...encrypted };
+    for (const field of ENCRYPTED_FIELDS.staff) {
+        const encryptedField = `${field}_encrypted`;
+        if (encryptedField in decrypted && decrypted[encryptedField]) {
+            const value = decryptValue(decrypted[encryptedField], key);
+            if (value) {
+                decrypted[field] = STAFF_NUMERIC_FIELDS.has(field) ? Number(value) : value;
             }
         }
     }

@@ -98,7 +98,7 @@ export default function SettingsScreen() {
         language, setLanguage,
         transactions, addTransaction, updateTransaction, user, updateProfile,
         finance, assets, loans, isDemoMode,
-        invoices, bills, inventory, goals, budgets, accounts, journalEntries,
+        invoices, bills, inventory, goals, budgets, accounts, journalEntries, staff,
         currencyAccounts, locations,
     } = useApp() as ReturnType<typeof useApp>;
 
@@ -128,8 +128,8 @@ export default function SettingsScreen() {
     // in the account (see DataIntegrityScreen). Skipped in demo mode, whose
     // sample data was never encrypted and would always read as broken.
     const integrityIssueCount = useMemo(
-        () => isDemoMode ? 0 : auditDataIntegrity({ transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries }).length,
-        [isDemoMode, transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries]
+        () => isDemoMode ? 0 : auditDataIntegrity({ transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries, staff }).length,
+        [isDemoMode, transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries, staff]
     );
 
     // Feature flags
@@ -533,7 +533,7 @@ export default function SettingsScreen() {
 
     const handleClearData = () => {
         const msg = 'This signs you out and clears the local app cache. Your data stays safely in the cloud — sign back in any time to restore everything.';
-        confirmAction('Sign Out & Clear Local Cache', msg, 'Sign Out', async () => { await clearData(); logout(); });
+        confirmAction('Sign Out & Clear Local Cache', msg, 'Sign Out', async () => { auditEvents.dataClear(); await clearData(); logout(); });
     };
 
     const handleDeleteAccount = () => {

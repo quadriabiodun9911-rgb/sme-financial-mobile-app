@@ -49,11 +49,13 @@ describe('auditDataIntegrity', () => {
             budgets: [],
             accounts: [],
             journalEntries: [],
+            staff: [{ id: 's1', name: 'Amara', bankName_encrypted: 'x' } as any],
         });
 
-        expect(issues).toHaveLength(2);
+        expect(issues).toHaveLength(3);
         expect(issues.find(i => i.entityType === 'transactions')?.id).toBe('t1');
         expect(issues.find(i => i.entityType === 'invoices')?.id).toBe('i1');
+        expect(issues.find(i => i.entityType === 'staff')?.id).toBe('s1');
     });
 
     it('returns an empty list when nothing is broken', () => {
@@ -68,6 +70,7 @@ describe('auditDataIntegrity', () => {
             budgets: [],
             accounts: [],
             journalEntries: [],
+            staff: [{ id: 's1', name: 'Amara', bankName: 'GTBank' } as any],
         });
         expect(issues).toEqual([]);
     });

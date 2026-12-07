@@ -13,9 +13,9 @@ import { auditEvents } from '../utils/auditLog';
 
 export default function DataIntegrityScreen() {
     const {
-        transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries,
+        transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries, staff,
         deleteTransaction, deleteInvoice, deleteBill, deleteAsset, deleteInventoryItem, deleteGoal, deleteLoan, deleteBudget,
-        deleteLedgerAccount, deleteJournalEntry,
+        deleteLedgerAccount, deleteJournalEntry, deleteStaff,
         userRole, isDemoMode,
     } = useApp();
     // 'viewer'/'external_accountant' can open Data Integrity
@@ -29,9 +29,9 @@ export default function DataIntegrityScreen() {
     const [version, setVersion] = useState(0); // bump to force re-audit after a delete
 
     const issues = useMemo(
-        () => auditDataIntegrity({ transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries }),
+        () => auditDataIntegrity({ transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries, staff }),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries, version]
+        [transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries, staff, version]
     );
 
     const deleters: Record<IntegrityEntityType, (id: string) => void> = {
@@ -45,6 +45,7 @@ export default function DataIntegrityScreen() {
         budgets: deleteBudget,
         accounts: deleteLedgerAccount,
         journalEntries: deleteJournalEntry,
+        staff: deleteStaff,
     };
 
     const grouped = useMemo(() => {

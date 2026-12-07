@@ -13,7 +13,7 @@ import {
     getFieldEncryptionKey, encryptGoal, decryptGoal, encryptLoan, decryptLoan, encryptBudget, decryptBudget,
     encryptTransaction, decryptTransaction, encryptInvoice, decryptInvoice, encryptAsset, decryptAsset,
     encryptInventoryItem, decryptInventoryItem, encryptBill, decryptBill, encryptAccount, decryptAccount,
-    encryptJournalEntry, decryptJournalEntry, deriveFieldEncryptionKey, generateEncryptionKey, setEncryptionKey,
+    encryptJournalEntry, decryptJournalEntry, encryptStaffMember, decryptStaffMember, deriveFieldEncryptionKey, generateEncryptionKey, setEncryptionKey,
 } from './encryption';
 
 // Corrupt/partial storage must never crash a loader — parse defensively.
@@ -2983,7 +2983,8 @@ export async function saveStaff(staff: StaffMember[]): Promise<void> {
     const ids = staff.map(s => s.id);
     await markPendingSync('staff', ids);
     try {
-        await syncStaffToSupabase(staff, ownerId);
+        const encKey = await resolveFieldEncryptionKeyForOwner(ownerId);
+        await syncStaffToSupabase(staff, ownerId, encKey);
         await clearPendingSync('staff', ids);
     } catch (e) { logSyncError('staff', 'sync', e); }
 }
@@ -3007,7 +3008,8 @@ export async function loadStaff(): Promise<StaffMember[]> {
     const ownerId = await getWorkspaceOwnerId();
     if (ownerId) {
         try {
-            const remote = await loadStaffFromSupabase(ownerId);
+            const encKey = await resolveFieldEncryptionKeyForOwner(ownerId);
+            const remote = await loadStaffFromSupabase(ownerId, encKey);
             const merged = await mergePendingRows('staff', remote, KEYS.staff);
             if (merged.length > 0) {
                 await AsyncStorage.setItem(KEYS.staff, JSON.stringify(merged));
@@ -3068,9 +3070,14 @@ export async function loadPayrollRuns(): Promise<PayrollRun[]> {
 }
 
 // ─── Staff — Supabase sync ────────────────────────────────────────────────────
-export async function syncStaffToSupabase(staff: StaffMember[], userId: string): Promise<void> {
+export async function syncStaffToSupabase(staff: StaffMember[], userId: string, encKey: string | null = null): Promise<void> {
     if (!staff.length) return;
-    const rows = staff.map(s => ({ id: s.id, user_id: userId, data: s, updated_at: new Date().toISOString() }));
+    const rows = staff.map(s => ({
+        id: s.id,
+        user_id: userId,
+        data: encKey ? encryptStaffMember(s as unknown as Record<string, any>, encKey) : s,
+        updated_at: new Date().toISOString(),
+    }));
     const { error } = await supabase.from('staff').upsert(rows, { onConflict: 'id' });
     // Thrown (not swallowed) -- saveStaff's own try/catch is what decides
     // whether to clear the pending-sync marker, and needs to actually know
@@ -3080,11 +3087,14 @@ export async function syncStaffToSupabase(staff: StaffMember[], userId: string):
     if (error) throw error;
 }
 
-export async function loadStaffFromSupabase(userId: string): Promise<StaffMember[]> {
+export async function loadStaffFromSupabase(userId: string, encKey: string | null = null): Promise<StaffMember[]> {
     try {
         const { data, error } = await supabase.from('staff').select('data').eq('user_id', userId).order('data->createdAt', { ascending: true });
         if (error || !data) return [];
-        return data.map((r: any) => r.data as StaffMember);
+        return data.map((r: any) => {
+            const raw = r.data as Record<string, any>;
+            return (encKey && raw?.encrypted ? decryptStaffMember(raw as any, encKey) : raw) as StaffMember;
+        });
     } catch { return []; }
 }
 

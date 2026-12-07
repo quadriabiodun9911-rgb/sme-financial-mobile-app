@@ -80,6 +80,8 @@ jest.mock('../src/utils/encryption', () => ({
     decryptLoan: jest.fn((loan: unknown) => loan),
     encryptBudget: jest.fn((budget: unknown) => budget),
     decryptBudget: jest.fn((budget: unknown) => budget),
+    encryptStaffMember: jest.fn((staff: unknown) => staff),
+    decryptStaffMember: jest.fn((staff: unknown) => staff),
 }));
 
 import {
