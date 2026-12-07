@@ -27,6 +27,7 @@ import { computeWinbackList } from '../utils/customerWinback';
 import CustomerBroadcastModal from '../components/CustomerBroadcastModal';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
+import { formatCurrency } from '../utils/finance';
 
 type Tab = 'score' | 'momentum' | 'performers' | 'drivers' | 'customers';
 
@@ -43,7 +44,7 @@ function fmt(n: number, currency: string): string {
     const sign = n < 0 ? '-' : '';
     if (abs >= 1_000_000) return `${sign}${currency}${(abs / 1_000_000).toFixed(1)}M`;
     if (abs >= 1_000)     return `${sign}${currency}${(abs / 1_000).toFixed(0)}k`;
-    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+    return `${sign}${formatCurrency(abs, currency)}`;
 }
 
 // One pillar's fill bar -- owns its own Animated.Value so it grows in

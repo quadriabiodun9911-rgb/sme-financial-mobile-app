@@ -11,7 +11,7 @@ import LowDataNotice from '../components/LowDataNotice';
 import NextStepLink from '../components/NextStepLink';
 import Icon, { IconName } from '../components/ui/Icon';
 import RadialGauge from '../components/RadialGauge';
-import { computeRiskScore, RISK_BAND_STYLE, getMonthlyExpenseAverage, computeWeeklyCFOSummary, computeFinancingReadinessScore } from '../utils/finance';
+import { computeRiskScore, RISK_BAND_STYLE, getMonthlyExpenseAverage, computeWeeklyCFOSummary, computeFinancingReadinessScore, formatCurrency } from '../utils/finance';
 import { computeRiskRadar, RiskLevel } from '../utils/riskRadar';
 import { computeReadinessDelta } from '../utils/readinessHistory';
 import { computeHealthScoreDelta } from '../utils/healthScoreHistory';
@@ -566,7 +566,7 @@ export default function ScoreboardScreen() {
                     <View style={s.weeklyStatsRow}>
                         <View style={s.weeklyStatBox}>
                             <Text style={s.weeklyStatLabel}>Income</Text>
-                            <Text style={[s.weeklyStatVal, { color: Colors.income }]}>{currency}{Math.round(weeklySummary.thisWeekIncome).toLocaleString()}</Text>
+                            <Text style={[s.weeklyStatVal, { color: Colors.income }]}>{formatCurrency(weeklySummary.thisWeekIncome, currency)}</Text>
                             <Text style={[s.weeklyStatSub, { color: weeklySummary.weeklyChange >= 0 ? Colors.income : Colors.expense }]}>
                                 {weeklySummary.weeklyChange >= 0 ? '▲' : '▼'} {Math.abs(weeklySummary.weeklyChange).toFixed(1)}%
                             </Text>
@@ -574,8 +574,8 @@ export default function ScoreboardScreen() {
                         <View style={s.weeklyStatDivider} />
                         <View style={s.weeklyStatBox}>
                             <Text style={s.weeklyStatLabel}>Spending</Text>
-                            <Text style={[s.weeklyStatVal, { color: Colors.expense }]}>{currency}{Math.round(weeklySummary.thisWeekExpense).toLocaleString()}</Text>
-                            <Text style={s.weeklyStatSub}>Last: {currency}{Math.round(weeklySummary.lastWeekExpense).toLocaleString()}</Text>
+                            <Text style={[s.weeklyStatVal, { color: Colors.expense }]}>{formatCurrency(weeklySummary.thisWeekExpense, currency)}</Text>
+                            <Text style={s.weeklyStatSub}>Last: {formatCurrency(weeklySummary.lastWeekExpense, currency)}</Text>
                         </View>
                         <View style={s.weeklyStatDivider} />
                         <View style={s.weeklyStatBox}>
@@ -695,11 +695,11 @@ export default function ScoreboardScreen() {
                         <>
                             <View style={s.resilienceRow}>
                                 <Text style={s.resilienceLabel}>Essential monthly expenses</Text>
-                                <Text style={s.resilienceValue}>{currency}{Math.round(financialResilience.essentialMonthlyExpenses).toLocaleString()}</Text>
+                                <Text style={s.resilienceValue}>{formatCurrency(financialResilience.essentialMonthlyExpenses, currency)}</Text>
                             </View>
                             <View style={s.resilienceRow}>
                                 <Text style={s.resilienceLabel}>Current reserve</Text>
-                                <Text style={s.resilienceValue}>{currency}{Math.round(financialResilience.currentReserve).toLocaleString()}</Text>
+                                <Text style={s.resilienceValue}>{formatCurrency(financialResilience.currentReserve, currency)}</Text>
                             </View>
                             <View style={s.resilienceRow}>
                                 <Text style={s.resilienceLabel}>Reserve coverage</Text>
@@ -738,7 +738,7 @@ export default function ScoreboardScreen() {
                                 <View style={s.resilienceTrendRow}>
                                     <Text style={s.resilienceTrendLabel}>Outstanding debt, month by month</Text>
                                     <Text style={s.resilienceTrendValue}>
-                                        {resilienceTrend.map(p => `${currency}${Math.round(p.loansOutstanding).toLocaleString()}`).join('  →  ')}
+                                        {resilienceTrend.map(p => formatCurrency(p.loansOutstanding, currency)).join('  →  ')}
                                     </Text>
                                 </View>
                             )}

@@ -7,6 +7,7 @@ import Icon from '../components/ui/Icon';
 import { showAlert } from '../utils/webAlert';
 import { fetchStorefrontSettings, submitStorefrontOrder, StorefrontSettings } from '../utils/storefront';
 import { StorefrontCatalogItem, StorefrontOrderItem } from '../types';
+import { formatCurrency } from '../utils/finance';
 
 interface CartEntry extends StorefrontOrderItem {}
 
@@ -134,7 +135,7 @@ export default function StorefrontScreen() {
                         return (
                             <TouchableOpacity key={item.id} style={s.gridItem} onPress={() => addToCart(item)}>
                                 <Text style={s.gridItemName}>{item.name}</Text>
-                                <Text style={s.gridItemPrice}>{currency}{item.price.toLocaleString()}</Text>
+                                <Text style={s.gridItemPrice}>{formatCurrency(item.price, currency)}</Text>
                                 <Text style={s.gridItemCategory}>{item.category}</Text>
                                 {!!inCart && <View style={s.inCartBadge}><Text style={s.inCartBadgeText}>{inCart.quantity} in cart</Text></View>}
                             </TouchableOpacity>
@@ -159,12 +160,12 @@ export default function StorefrontScreen() {
                                         <Icon name="plus" size={14} color={Colors.textPrimary} />
                                     </TouchableOpacity>
                                 </View>
-                                <Text style={s.cartLineTotal}>{currency}{(line.price * line.quantity).toLocaleString()}</Text>
+                                <Text style={s.cartLineTotal}>{formatCurrency(line.price * line.quantity, currency)}</Text>
                             </View>
                         ))}
                         <View style={s.totalRow}>
                             <Text style={s.totalLabel}>Total</Text>
-                            <Text style={s.totalValue}>{currency}{total.toLocaleString()}</Text>
+                            <Text style={s.totalValue}>{formatCurrency(total, currency)}</Text>
                         </View>
                     </View>
                 )}
@@ -178,7 +179,7 @@ export default function StorefrontScreen() {
                         <TextInput style={s.input} placeholder="Note (optional)" placeholderTextColor={Colors.textMuted} value={notes} onChangeText={setNotes} />
 
                         <TouchableOpacity style={[s.placeOrderBtn, submitting && { opacity: 0.6 }]} onPress={placeOrder} disabled={submitting}>
-                            <Text style={s.placeOrderBtnText}>{submitting ? 'Placing order…' : `Place Order · ${currency}${total.toLocaleString()}`}</Text>
+                            <Text style={s.placeOrderBtnText}>{submitting ? 'Placing order…' : `Place Order · ${formatCurrency(total, currency)}`}</Text>
                         </TouchableOpacity>
                         <Text style={s.paymentNote}>Payment is arranged directly with {store.businessName} after they confirm your order.</Text>
                     </>

@@ -51,7 +51,7 @@ import { computeDiscretionaryCash } from '../utils/discretionaryCash';
 import { computeFxPurchaseImpact } from '../utils/fxPurchaseImpact';
 import { computeHiddenGrowthRisk } from '../utils/hiddenGrowthRisk';
 import { computeCashRunway } from '../utils/cashRunway';
-import { loanMonthlyPayment, latestTransactionDate } from '../utils/finance';
+import { loanMonthlyPayment, latestTransactionDate, formatCurrency } from '../utils/finance';
 import { localDateStr } from '../utils/localDate';
 import StockInvestmentPlanner from '../components/StockInvestmentPlanner';
 
@@ -60,7 +60,7 @@ function fmt(currency: string, value: number): string {
     const abs = Math.abs(value);
     if (abs >= 1_000_000) return `${sign}${currency}${(abs / 1_000_000).toFixed(1)}M`;
     if (abs >= 1_000) return `${sign}${currency}${(abs / 1_000).toFixed(1)}K`;
-    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+    return `${sign}${formatCurrency(abs, currency)}`;
 }
 
 function SectionCard({ icon, title, subtitle, children }: { icon: string; title: string; subtitle: string; children: React.ReactNode }) {

@@ -35,7 +35,7 @@ import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import Icon, { IconName } from '../components/ui/Icon';
-import { getMonthlyExpenseAverage } from '../utils/finance';
+import { getMonthlyExpenseAverage, formatCurrency } from '../utils/finance';
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
 import { computeProductPriceTrends, ProductPriceTrendPattern } from '../utils/productPriceTrend';
 import { computeExternalFactorsPanel } from '../utils/externalFactorsPanel';
@@ -53,7 +53,7 @@ function fmt(currency: string, value: number): string {
     const abs = Math.abs(value);
     if (abs >= 1_000_000) return `${sign}${currency}${(abs / 1_000_000).toFixed(1)}M`;
     if (abs >= 1_000) return `${sign}${currency}${(abs / 1_000).toFixed(1)}K`;
-    return `${sign}${currency}${Math.round(abs).toLocaleString()}`;
+    return `${sign}${formatCurrency(abs, currency)}`;
 }
 
 const PATTERN_META: Record<Exclude<ProductPriceTrendPattern, null>, { label: string; icon: IconName; color: string }> = {

@@ -7,7 +7,7 @@ import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
 import { generateActionPlan } from '../utils/actionRecommendationEngine';
-import { getMonthlyExpenseAverage, computeRiskScore, RISK_BAND_STYLE } from '../utils/finance';
+import { getMonthlyExpenseAverage, computeRiskScore, RISK_BAND_STYLE, formatCurrency } from '../utils/finance';
 import SwotAnalysis from '../components/SwotAnalysis';
 import NextStepLink from '../components/NextStepLink';
 import Icon, { IconName } from '../components/ui/Icon';
@@ -362,7 +362,7 @@ export default function FinancialAssessmentScreen() {
             <Text style={styles.pillarLabel}>MONEY</Text>
             <Text style={styles.pillarQuestion}>Where could money be leaking?</Text>
             <Text style={[styles.pillarValue, { color: moneyColor }]}>
-              {moneyAtRisk > 0 ? `${settings.currency}${Math.round(moneyAtRisk).toLocaleString()}` : 'No leaks found'}
+              {moneyAtRisk > 0 ? formatCurrency(moneyAtRisk, settings.currency) : 'No leaks found'}
             </Text>
             <Text style={styles.pillarDetail} numberOfLines={2}>
               {diagnosis.diagnoses[0]?.problem ?? 'Nothing standing out right now.'}
@@ -877,7 +877,7 @@ export default function FinancialAssessmentScreen() {
                     <Text style={styles.actionTitle}>{action.title}</Text>
                     <Text style={styles.actionDescription}>{action.description}</Text>
                     <Text style={[styles.actionImpact, { color: action.impactType === 'revenue' ? Colors.income : Colors.expense }]}>
-                      Expected impact: +{settings.currency}{Math.round(action.expectedImpact).toLocaleString()}
+                      Expected impact: +{formatCurrency(action.expectedImpact, settings.currency)}
                     </Text>
                   </View>
                   <Text style={styles.actionArrow}>→</Text>
@@ -901,7 +901,7 @@ export default function FinancialAssessmentScreen() {
                   <View style={styles.actionCardContent}>
                     <Text style={styles.actionTitle}>{action.title}</Text>
                     <Text style={styles.actionImpact}>
-                      Expected impact: +{settings.currency}{Math.round(action.expectedImpact).toLocaleString()}
+                      Expected impact: +{formatCurrency(action.expectedImpact, settings.currency)}
                     </Text>
                   </View>
                   <Text style={styles.actionArrow}>→</Text>
@@ -920,15 +920,15 @@ export default function FinancialAssessmentScreen() {
           <View style={styles.impactRow}>
             <View style={styles.impactBox}>
               <Text style={styles.impactLabel}>Revenue</Text>
-              <Text style={styles.impactValue}>{settings.currency}{Math.round(actionPlan.estimatedCombinedImpact.revenue).toLocaleString()}</Text>
+              <Text style={styles.impactValue}>{formatCurrency(actionPlan.estimatedCombinedImpact.revenue, settings.currency)}</Text>
             </View>
             <View style={styles.impactBox}>
               <Text style={styles.impactLabel}>Savings</Text>
-              <Text style={styles.impactValue}>{settings.currency}{Math.round(actionPlan.estimatedCombinedImpact.expenseReduction).toLocaleString()}</Text>
+              <Text style={styles.impactValue}>{formatCurrency(actionPlan.estimatedCombinedImpact.expenseReduction, settings.currency)}</Text>
             </View>
             <View style={styles.impactBox}>
               <Text style={styles.impactLabel}>Cash</Text>
-              <Text style={styles.impactValue}>{settings.currency}{Math.round(actionPlan.estimatedCombinedImpact.cashImprovement).toLocaleString()}</Text>
+              <Text style={styles.impactValue}>{formatCurrency(actionPlan.estimatedCombinedImpact.cashImprovement, settings.currency)}</Text>
             </View>
           </View>
           <TouchableOpacity

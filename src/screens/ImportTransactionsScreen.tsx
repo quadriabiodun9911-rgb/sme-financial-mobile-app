@@ -15,7 +15,7 @@ import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { parsePdfStatement } from '../utils/pdfParser';
 import { filterNewTransactions } from '../utils/transactionDedup';
 import { performFinancialDiagnosis, buildFinancialHealthInsightCards } from '../utils/financialDiagnosisEngine';
-import { getMonthlyExpenseAverage } from '../utils/finance';
+import { getMonthlyExpenseAverage, formatCurrency } from '../utils/finance';
 import { scanStatementImage, ScannedTransaction, ScanMediaType } from '../utils/statementScan';
 import { confirmAction } from '../utils/webAlert';
 import { TxCategory, classifyByDescription, loadLearnedRules, learnCategory, normalise } from '../utils/transactionCategorization';
@@ -894,7 +894,7 @@ export default function ImportTransactionsScreen() {
     }, [rows, transactions]);
     const duplicateCount = duplicateRowIds.size;
 
-    const fmt = (n: number) => `${currency}${n.toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+    const fmt = (n: number) => formatCurrency(n, currency);
 
     // ─────────────────────────────────────────────────────────────────────────
     // STEP: UPLOAD

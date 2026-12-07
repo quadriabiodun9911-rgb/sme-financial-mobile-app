@@ -14,6 +14,7 @@ import {
     computeSupplierConcentration,
     computeLenderConcentration,
     computeSeasonalRisk,
+    formatCurrency,
 } from '../utils/finance';
 import { computeRiskRadar, RiskLevel } from '../utils/riskRadar';
 import { computeExternalRiskInsights, DRIVER_LABEL } from '../utils/externalRiskInsights';
@@ -410,7 +411,7 @@ export default function RiskManagementScreen() {
                                         <Text style={s.continuityText}>{supplierContinuity.narrative}</Text>
                                         {supplierContinuity.minDaysOfStockLeft !== null && (
                                             <Text style={s.continuitySub}>
-                                                {currency}{Math.round(supplierContinuity.valueAtRisk).toLocaleString()} of stock from this supplier at risk across {supplierContinuity.itemsSupplied.length} item{supplierContinuity.itemsSupplied.length > 1 ? 's' : ''}.
+                                                {formatCurrency(supplierContinuity.valueAtRisk, currency)} of stock from this supplier at risk across {supplierContinuity.itemsSupplied.length} item{supplierContinuity.itemsSupplied.length > 1 ? 's' : ''}.
                                             </Text>
                                         )}
                                     </View>
@@ -448,7 +449,7 @@ export default function RiskManagementScreen() {
                                     <View key={i} style={[s.concRow, { flexDirection: 'column', alignItems: 'stretch' }]}>
                                         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                                             <Text style={s.concName}>{sp.supplier}</Text>
-                                            <Text style={s.concPct}>{currency}{Math.round(sp.totalSpent).toLocaleString()}</Text>
+                                            <Text style={s.concPct}>{formatCurrency(sp.totalSpent, currency)}</Text>
                                         </View>
                                         <Text style={[s.cardSub, { marginTop: 2, marginBottom: sp.priceCreep ? 2 : 0 }]}>{sp.frequencyLabel}</Text>
                                         {sp.priceCreep && (
