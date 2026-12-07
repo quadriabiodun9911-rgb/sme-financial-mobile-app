@@ -45,7 +45,7 @@ import CashFlowFormalStatement from '../components/CashFlowFormalStatement';
 import GroupedBarChart from '../components/GroupedBarChart';
 import { computeBalanceSheetTrend } from '../utils/balanceSheetTrend';
 import { computeAllTimeMonthlyBuckets } from '../utils/trendAnalysis';
-import { filterByPeriod, filterByDateRange, getPreviousPeriodRange, computeFinance, computeAssetCurrentValue, computeMonthlyTrend, computeEnhancedPnL, computeProperCashFlow, computeWorkingCapitalMetrics, classifyBusinessSize, sizeLabel, transactionsToCSV, ReportPeriod, MonthlyPoint, DateRange } from '../utils/finance';
+import { filterByPeriod, filterByDateRange, getPreviousPeriodRange, computeFinance, computeAssetCurrentValue, computeMonthlyTrend, computeEnhancedPnL, computeProperCashFlow, computeWorkingCapitalMetrics, classifyBusinessSize, sizeLabel, transactionsToCSV, formatCurrency, ReportPeriod, MonthlyPoint, DateRange } from '../utils/finance';
 import { trackReportViewed, trackDataExported } from '../utils/analytics';
 import { auditEvents } from '../utils/auditLog';
 import { FinanceData, Transaction } from '../types';
@@ -793,27 +793,27 @@ export default function ReportsScreen() {
                             {revenueByPaymentMethod.anyTagged && (
                                 <View style={styles.card}>
                                     <Text style={styles.cardTitle}>Revenue by Payment Method</Text>
-                                    <StatRow label="Cash Sales" value={`${currency}${revenueByPaymentMethod.cash.toLocaleString()}`} color={Colors.income} />
-                                    <StatRow label="Bank Sales" value={`${currency}${revenueByPaymentMethod.bank.toLocaleString()}`} color={Colors.income} />
+                                    <StatRow label="Cash Sales" value={formatCurrency(revenueByPaymentMethod.cash, currency)} color={Colors.income} />
+                                    <StatRow label="Bank Sales" value={formatCurrency(revenueByPaymentMethod.bank, currency)} color={Colors.income} />
                                     {revenueByPaymentMethod.other > 0 && (
-                                        <StatRow label="POS / Transfer / Other" value={`${currency}${revenueByPaymentMethod.other.toLocaleString()}`} color={Colors.income} />
+                                        <StatRow label="POS / Transfer / Other" value={formatCurrency(revenueByPaymentMethod.other, currency)} color={Colors.income} />
                                     )}
                                     {revenueByPaymentMethod.unspecified > 0 && (
-                                        <StatRow label="Not tagged" value={`${currency}${revenueByPaymentMethod.unspecified.toLocaleString()}`} color={Colors.textMuted} />
+                                        <StatRow label="Not tagged" value={formatCurrency(revenueByPaymentMethod.unspecified, currency)} color={Colors.textMuted} />
                                     )}
-                                    <StatRow label="Total Revenue" value={`${currency}${revenueByPaymentMethod.total.toLocaleString()}`} color={Colors.textPrimary} bold />
+                                    <StatRow label="Total Revenue" value={formatCurrency(revenueByPaymentMethod.total, currency)} color={Colors.textPrimary} bold />
                                 </View>
                             )}
 
                             {salesMix.anyPosSales && (
                                 <View style={styles.card}>
                                     <Text style={styles.cardTitle}>Sales Mix — Retail vs. Services</Text>
-                                    <StatRow label="Retail (products sold)" value={`${currency}${salesMix.retailRevenue.toLocaleString()}`} color={Colors.income} />
-                                    <StatRow label="Services" value={`${currency}${salesMix.serviceRevenue.toLocaleString()}`} color={Colors.income} />
+                                    <StatRow label="Retail (products sold)" value={formatCurrency(salesMix.retailRevenue, currency)} color={Colors.income} />
+                                    <StatRow label="Services" value={formatCurrency(salesMix.serviceRevenue, currency)} color={Colors.income} />
                                     {salesMix.otherRevenue > 0 && (
-                                        <StatRow label="Other (invoices, manual entries)" value={`${currency}${salesMix.otherRevenue.toLocaleString()}`} color={Colors.textMuted} />
+                                        <StatRow label="Other (invoices, manual entries)" value={formatCurrency(salesMix.otherRevenue, currency)} color={Colors.textMuted} />
                                     )}
-                                    <StatRow label="Total Revenue" value={`${currency}${salesMix.total.toLocaleString()}`} color={Colors.textPrimary} bold />
+                                    <StatRow label="Total Revenue" value={formatCurrency(salesMix.total, currency)} color={Colors.textPrimary} bold />
                                 </View>
                             )}
 
@@ -824,11 +824,11 @@ export default function ReportsScreen() {
                                         <StatRow
                                             key={entry.staffId}
                                             label={`${entry.name} (${entry.saleCount} sale${entry.saleCount !== 1 ? 's' : ''})`}
-                                            value={`${currency}${entry.revenue.toLocaleString()}`}
+                                            value={formatCurrency(entry.revenue, currency)}
                                             color={Colors.income}
                                         />
                                     ))}
-                                    <StatRow label="Total Tagged" value={`${currency}${salesByStaff.totalTagged.toLocaleString()}`} color={Colors.textPrimary} bold />
+                                    <StatRow label="Total Tagged" value={formatCurrency(salesByStaff.totalTagged, currency)} color={Colors.textPrimary} bold />
                                 </View>
                             )}
 
@@ -840,9 +840,9 @@ export default function ReportsScreen() {
 
                             <View style={styles.card}>
                                 <Text style={styles.cardTitle}>Money Owed To / By You</Text>
-                                <StatRow label="Customers Who Owe You"               value={`${currency}${wcMetrics.accountsReceivable.toLocaleString()}`}  color={Colors.income} />
-                                <StatRow label="Suppliers You Still Owe"             value={`${currency}${wcMetrics.accountsPayable.toLocaleString()}`}     color={Colors.liability} />
-                                <StatRow label="Net Position (customers owe − you owe)" value={`${currency}${wcMetrics.netWorkingCapital.toLocaleString()}`} color={wcMetrics.netWorkingCapital >= 0 ? Colors.income : Colors.expense} bold />
+                                <StatRow label="Customers Who Owe You"               value={formatCurrency(wcMetrics.accountsReceivable, currency)}  color={Colors.income} />
+                                <StatRow label="Suppliers You Still Owe"             value={formatCurrency(wcMetrics.accountsPayable, currency)}     color={Colors.liability} />
+                                <StatRow label="Net Position (customers owe − you owe)" value={formatCurrency(wcMetrics.netWorkingCapital, currency)} color={wcMetrics.netWorkingCapital >= 0 ? Colors.income : Colors.expense} bold />
                                 <StatRow label="Avg. Days to Get Paid"               value={`${wcMetrics.dso.toFixed(0)} days`}                            color={Colors.textSecondary} />
                                 <StatRow label="Avg. Days Before You Pay Suppliers"  value={`${wcMetrics.dpo.toFixed(0)} days`}                            color={Colors.textSecondary} />
                                 <StatRow label="Days Cash Is Tied Up in the Cycle"   value={`${wcMetrics.ccc.toFixed(0)} days`}                            color={wcMetrics.ccc <= 30 ? Colors.income : wcMetrics.ccc <= 60 ? Colors.warning : Colors.expense} />
@@ -1134,9 +1134,9 @@ function InventoryReportTab({ inventory, finance, transactions, currency }: {
             {/* COGS Analysis */}
             <View style={styles.card}>
                 <Text style={styles.cardTitle}>Inventory Valuation & Profit Analysis</Text>
-                <StatRow label="Inventory at Cost"                  value={`${currency}${totalStockCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}   color={Colors.expense} />
-                <StatRow label="Inventory at Retail (Selling Price)" value={`${currency}${potentialRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}  color={Colors.income} />
-                <StatRow label="Potential Gross Profit on Stock"    value={`${currency}${potentialProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}   color={potentialProfit >= 0 ? Colors.income : Colors.expense} bold />
+                <StatRow label="Inventory at Cost"                  value={formatCurrency(totalStockCost, currency)}   color={Colors.expense} />
+                <StatRow label="Inventory at Retail (Selling Price)" value={formatCurrency(potentialRevenue, currency)}  color={Colors.income} />
+                <StatRow label="Potential Gross Profit on Stock"    value={formatCurrency(potentialProfit, currency)}   color={potentialProfit >= 0 ? Colors.income : Colors.expense} bold />
                 <StatRow label="Gross Margin %"                     value={`${grossMargin.toFixed(1)}%`}                                                              color={Colors.textMuted} />
                 <Text style={styles.note}>Add stock expenses as transactions to include in P&L</Text>
             </View>
@@ -1196,8 +1196,8 @@ function InventoryReportTab({ inventory, finance, transactions, currency }: {
             {/* Inventory-to-Revenue Ratio */}
             <View style={styles.card}>
                 <Text style={styles.cardTitle}>Inventory-to-Revenue Ratio</Text>
-                <StatRow label="Inventory at Cost"  value={`${currency}${totalStockCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}  color={Colors.asset} />
-                <StatRow label="Total Revenue"      value={`${currency}${totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}    color={Colors.income} />
+                <StatRow label="Inventory at Cost"  value={formatCurrency(totalStockCost, currency)}  color={Colors.asset} />
+                <StatRow label="Total Revenue"      value={formatCurrency(totalRevenue, currency)}    color={Colors.income} />
                 <StatRow label="Ratio"              value={`${stockToRevRatio.toFixed(1)}%`}                                                        color={ratioColor} bold />
                 <Text style={styles.note}>
                     {`For every ${currency}1 of revenue you have ${currency}${(totalRevenue > 0 ? totalStockCost / totalRevenue : 0).toFixed(2)} of stock tied up`}
@@ -1360,9 +1360,9 @@ function BalanceSheetTab({ finance, wcMetrics, assets, settings, updateSettings,
             </View>
 
             <KpiRow items={[
-                { label: 'Sales',    value: `${currency}${finance.income.toLocaleString()}`,  color: Colors.income },
-                { label: 'Costs',    value: `${currency}${finance.expense.toLocaleString()}`, color: Colors.expense },
-                { label: 'Profit',   value: `${currency}${finance.profit.toLocaleString()}`,  color: finance.profit >= 0 ? Colors.income : Colors.expense },
+                { label: 'Sales',    value: formatCurrency(finance.income, currency),  color: Colors.income },
+                { label: 'Costs',    value: formatCurrency(finance.expense, currency), color: Colors.expense },
+                { label: 'Profit',   value: formatCurrency(finance.profit, currency),  color: finance.profit >= 0 ? Colors.income : Colors.expense },
             ]} />
         </View>
     );
@@ -1465,7 +1465,7 @@ function LocationComparisonTab({ comparison, currency, periodLabel }: {
     comparison: ReturnType<typeof computeLocationComparison>; currency: string; periodLabel: string;
 }) {
     const { rows } = comparison;
-    const fmt = (n: number) => `${currency}${Math.round(n).toLocaleString()}`;
+    const fmt = (n: number) => formatCurrency(n, currency);
 
     if (rows.length === 0) {
         return (
