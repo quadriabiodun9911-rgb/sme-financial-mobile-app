@@ -28,5 +28,14 @@ jobs:
       - name: Typecheck
         run: npm run ts:check
 
+      # Incremental strict-mode adoption -- the main tsconfig stays
+      # strict:false project-wide (a wholesale flip would surface
+      # thousands of errors overnight), but src/utils/ (the money,
+      # encryption, and sync logic) is checked under full strict mode
+      # here so it can't regress once clean. Expand tsconfig.strict.json's
+      # `include` as more directories get migrated.
+      - name: Typecheck (strict, src/utils)
+        run: npm run ts:check:strict
+
       - name: Test
         run: npm test -- --ci

@@ -34,7 +34,7 @@ export interface PortfolioBusinessSummary {
     // all) -- shown per business in a breakdown table instead of folded
     // into the combined totals below.
     margin: number;
-    runway: number;
+    runway?: number; // matches FinanceData.runway -- not every business has a computable one
 }
 
 export interface PortfolioSummary {

@@ -159,7 +159,7 @@ export function explainForecastChange(
 
     for (const stepDef of CASH_WATERFALL) {
         const next = { ...running };
-        for (const f of stepDef.fields) (next as Record<string, number | boolean>)[f] = adjustments[f];
+        for (const f of stepDef.fields) (next as Record<string, number | boolean | undefined>)[f] = adjustments[f];
         if (stepDef.fields.every(f => next[f] === running[f])) continue;
 
         const nextCash = summarize(next, true);
@@ -209,7 +209,7 @@ export function explainForecastProfitChange(
 
     for (const stepDef of PROFIT_WATERFALL) {
         const next = { ...running };
-        for (const f of stepDef.fields) (next as Record<string, number | boolean>)[f] = adjustments[f];
+        for (const f of stepDef.fields) (next as Record<string, number | boolean | undefined>)[f] = adjustments[f];
         if (stepDef.fields.every(f => next[f] === running[f])) continue;
 
         const nextProfit = summarize(next, true);
