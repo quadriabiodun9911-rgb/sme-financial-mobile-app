@@ -10,6 +10,16 @@ import { effectiveInvoiceStatus } from './overdueTransactions';
 import { computeDataQuality } from './dataQuality';
 
 // ─── Currency formatting ───────────────────────────────────────────────────
+// The full (non-abbreviated) figure, e.g. "₦12,500" -- matches the
+// `${currency}${Math.round(amount).toLocaleString()}` pattern duplicated
+// across dozens of screens; this is the one place to fix rounding/locale
+// behavior for all of them at once. Null-safe for the same reason
+// formatCurrencyAbbreviated below is: several callers pass fields that can
+// be undefined for legacy or imported records.
+export function formatCurrency(amount: number | undefined | null, currencySymbol: string): string {
+    return `${currencySymbol}${Math.round(amount ?? 0).toLocaleString()}`;
+}
+
 // Abbreviates large amounts (₦1.2M / ₦450K) for space-constrained copy like
 // alert descriptions and recommendation cards -- not for tables/statements,
 // where the exact figure matters. Null-safe: several callers pass fields

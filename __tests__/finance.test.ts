@@ -11,6 +11,7 @@ import {
     computeTaxTotals,
     computeBudgetVsActual,
     computeLenderConcentration,
+    formatCurrency,
 } from '../src/utils/finance';
 import { Transaction, Budget, Loan } from '../src/types';
 
@@ -549,5 +550,26 @@ describe('computeLenderConcentration', () => {
         const result = computeLenderConcentration(loans);
         expect(result).toHaveLength(1);
         expect(result[0].outstandingBalance).toBe(150000);
+    });
+});
+
+describe('formatCurrency', () => {
+    it('prefixes the currency symbol and formats with thousands separators', () => {
+        expect(formatCurrency(12500, '₦')).toBe('₦12,500');
+        expect(formatCurrency(1000000, '₦')).toBe('₦1,000,000');
+    });
+
+    it('rounds a fractional amount to the nearest whole unit', () => {
+        expect(formatCurrency(1500.5, '₦')).toBe('₦1,501');
+        expect(formatCurrency(1500.4, '₦')).toBe('₦1,500');
+    });
+
+    it('treats undefined/null as zero instead of throwing', () => {
+        expect(formatCurrency(undefined, '₦')).toBe('₦0');
+        expect(formatCurrency(null, '₦')).toBe('₦0');
+    });
+
+    it('preserves a negative sign', () => {
+        expect(formatCurrency(-500, '₦')).toBe('₦-500');
     });
 });
