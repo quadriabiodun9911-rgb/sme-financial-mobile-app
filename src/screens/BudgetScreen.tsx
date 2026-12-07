@@ -8,7 +8,7 @@ import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FocusTaskBanner from '../components/FocusTaskBanner';
 import FooterNav from '../components/FooterNav';
-import { computeBudgetVsActual, getMonthlyExpenseAverage, computeEnhancedPnL } from '../utils/finance';
+import { computeBudgetVsActual, getMonthlyExpenseAverage, computeEnhancedPnL, formatCurrency } from '../utils/finance';
 import { totalMonthlyLoanBurden } from '../utils/loanMath';
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
 import { generateExpenseReductionActions } from '../utils/actionRecommendationEngine';
@@ -562,28 +562,28 @@ export default function BudgetScreen() {
                     <View style={s.summaryRow}>
                         <View style={s.summaryBox}>
                             <Text style={s.summaryLabel}>Budgeted</Text>
-                            <Text style={[s.summaryVal, { color: Colors.primary }]}>{currency}{displayTotalBudgeted.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                            <Text style={[s.summaryVal, { color: Colors.primary }]}>{formatCurrency(displayTotalBudgeted, currency)}</Text>
                         </View>
                         <View style={s.summaryDivider} />
                         <View style={s.summaryBox}>
                             <Text style={s.summaryLabel}>Actual</Text>
-                            <Text style={[s.summaryVal, { color: Colors.expense }]}>{currency}{displayTotalActual.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                            <Text style={[s.summaryVal, { color: Colors.expense }]}>{formatCurrency(displayTotalActual, currency)}</Text>
                         </View>
                         <View style={s.summaryDivider} />
                         <View style={s.summaryBox}>
                             <Text style={s.summaryLabel}>Over/Under</Text>
                             <Text style={[s.summaryVal, { color: displayTotalVariance >= 0 ? Colors.income : Colors.expense }]}>
-                                {displayTotalVariance >= 0 ? '+' : ''}{currency}{displayTotalVariance.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                {displayTotalVariance >= 0 ? '+' : ''}{formatCurrency(displayTotalVariance, currency)}
                             </Text>
                         </View>
                     </View>
                     {!hasManualLoanBudget && loanBurden > 0 && (
-                        <Text style={s.loanIncludedNote}>Includes {currency}{Math.round(loanBurden).toLocaleString(undefined, { maximumFractionDigits: 0 })}/mo in loan repayments</Text>
+                        <Text style={s.loanIncludedNote}>Includes {formatCurrency(Math.round(loanBurden), currency)}/mo in loan repayments</Text>
                     )}
                     {displayOverCount > 0 && (
                         <View style={s.overAlertRow}>
                             <Icon name="alert-triangle" size={13} color={Colors.expense} />
-                            <Text style={s.overAlert}>{displayOverCount} categor{displayOverCount > 1 ? 'ies' : 'y'} over budget by {currency}{displayOverAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })} combined</Text>
+                            <Text style={s.overAlert}>{displayOverCount} categor{displayOverCount > 1 ? 'ies' : 'y'} over budget by {formatCurrency(displayOverAmount, currency)} combined</Text>
                         </View>
                     )}
                 </View>
@@ -611,7 +611,7 @@ export default function BudgetScreen() {
 
                     <View style={s.overviewRow}>
                         <Text style={[s.overviewLabel, { flex: 1.3 }]}>Revenue</Text>
-                        <Text style={[s.overviewActual, { color: Colors.income }]}>{currency}{Math.round(revenueActualThisMonth).toLocaleString()}</Text>
+                        <Text style={[s.overviewActual, { color: Colors.income }]}>{formatCurrency(Math.round(revenueActualThisMonth), currency)}</Text>
                         <EditableTargetField value={selectedRevenue} currency={currency} onCommit={(v) => saveReservedTarget(RESERVED_CATEGORY.revenue, v)} />
                     </View>
                     {/* A large gap here is expected, not a bug, when the
@@ -628,27 +628,27 @@ export default function BudgetScreen() {
 
                     <View style={s.overviewRow}>
                         <Text style={[s.overviewLabel, { flex: 1.3 }]}>Cost of Goods Sold</Text>
-                        <Text style={[s.overviewActual, { color: Colors.expense }]}>{currency}{Math.round(cogsActualThisMonth).toLocaleString()}</Text>
+                        <Text style={[s.overviewActual, { color: Colors.expense }]}>{formatCurrency(Math.round(cogsActualThisMonth), currency)}</Text>
                         <EditableTargetField value={cogsTargetBudget} currency={currency} onCommit={(v) => saveReservedTarget(RESERVED_CATEGORY.cogs, v)} />
                     </View>
 
                     <View style={s.overviewRow}>
                         <Text style={[s.overviewLabel, { flex: 1.3 }]}>Operating Expenses</Text>
-                        <Text style={[s.overviewActual, { color: Colors.expense }]}>{currency}{Math.round(displayTotalActual - loanActualThisMonth).toLocaleString()}</Text>
-                        <Text style={s.overviewFixedVal}>{currency}{Math.round(totalBudgeted).toLocaleString()}</Text>
+                        <Text style={[s.overviewActual, { color: Colors.expense }]}>{formatCurrency(Math.round(displayTotalActual - loanActualThisMonth), currency)}</Text>
+                        <Text style={s.overviewFixedVal}>{formatCurrency(Math.round(totalBudgeted), currency)}</Text>
                     </View>
                     <Text style={s.overviewHint}>↳ edit per category in the table below</Text>
 
                     <View style={s.overviewRow}>
                         <Text style={[s.overviewLabel, { flex: 1.3 }]}>Loan Repayments</Text>
-                        <Text style={[s.overviewActual, { color: Colors.expense }]}>{currency}{Math.round(loanActualThisMonth).toLocaleString()}</Text>
-                        <Text style={s.overviewFixedVal}>{currency}{Math.round(loanBurden).toLocaleString()}</Text>
+                        <Text style={[s.overviewActual, { color: Colors.expense }]}>{formatCurrency(Math.round(loanActualThisMonth), currency)}</Text>
+                        <Text style={s.overviewFixedVal}>{formatCurrency(Math.round(loanBurden), currency)}</Text>
                     </View>
                     {loanBurden > 0 && <Text style={s.overviewHint}>↳ from your Loan Register — a fixed obligation, not something to budget down</Text>}
 
                     <View style={s.overviewRow}>
                         <Text style={[s.overviewLabel, { flex: 1.3 }]}>Asset Purchases</Text>
-                        <Text style={[s.overviewActual, { color: Colors.expense }]}>{currency}{Math.round(assetPurchasesActualThisMonth).toLocaleString()}</Text>
+                        <Text style={[s.overviewActual, { color: Colors.expense }]}>{formatCurrency(Math.round(assetPurchasesActualThisMonth), currency)}</Text>
                         <EditableTargetField value={assetTargetBudget} currency={currency} onCommit={(v) => saveReservedTarget(RESERVED_CATEGORY.asset, v)} />
                     </View>
                 </View>
@@ -696,11 +696,11 @@ export default function BudgetScreen() {
 
                         <View style={s.strategyRow}>
                             <Text style={s.strategyLabel}>Monthly revenue</Text>
-                            <Text style={s.strategyVal}>{currency}{monthlyRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                            <Text style={s.strategyVal}>{formatCurrency(monthlyRevenue, currency)}</Text>
                         </View>
                         <View style={s.strategyRow}>
                             <Text style={s.strategyLabel}>Cash balance</Text>
-                            <Text style={[s.strategyVal, { color: cashBalance < 0 ? Colors.expense : Colors.textPrimary }]}>{currency}{cashBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                            <Text style={[s.strategyVal, { color: cashBalance < 0 ? Colors.expense : Colors.textPrimary }]}>{formatCurrency(cashBalance, currency)}</Text>
                         </View>
 
                         {adjustMode ? (
@@ -723,32 +723,32 @@ export default function BudgetScreen() {
                         ) : (
                             <View style={s.strategyRow}>
                                 <Text style={s.strategyLabel}>Total planned spend</Text>
-                                <Text style={s.strategyVal}>{currency}{dBudgeted.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                                <Text style={s.strategyVal}>{formatCurrency(dBudgeted, currency)}</Text>
                             </View>
                         )}
 
                         {loanBurden > 0 && (
                             <View style={s.strategyRow}>
                                 <Text style={s.strategyLabel}>+ Loan repayments (monthly)</Text>
-                                <Text style={[s.strategyVal, { color: Colors.expense }]}>{currency}{loanBurden.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                                <Text style={[s.strategyVal, { color: Colors.expense }]}>{formatCurrency(loanBurden, currency)}</Text>
                             </View>
                         )}
                         {unbudgetedActualSpend > 0 && (
                             <View style={s.strategyRow}>
                                 <Text style={s.strategyLabel}>+ Other actual expenses (unbudgeted)</Text>
-                                <Text style={[s.strategyVal, { color: Colors.expense }]}>{currency}{unbudgetedActualSpend.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                                <Text style={[s.strategyVal, { color: Colors.expense }]}>{formatCurrency(unbudgetedActualSpend, currency)}</Text>
                             </View>
                         )}
                         {(loanBurden > 0 || unbudgetedActualSpend > 0) && (
                             <View style={s.strategyRow}>
                                 <Text style={[s.strategyLabel, { fontWeight: '700', color: Colors.textPrimary }]}>= Total monthly commitments</Text>
-                                <Text style={[s.strategyVal, { fontWeight: '700' }]}>{currency}{dCommitments.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                                <Text style={[s.strategyVal, { fontWeight: '700' }]}>{formatCurrency(dCommitments, currency)}</Text>
                             </View>
                         )}
                         <View style={[s.strategyRow, { borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 8, marginTop: 4 }]}>
                             <Text style={[s.strategyLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Projected profit after spend{loanBurden > 0 ? ' & loans' : ''}</Text>
                             <Text style={[s.strategyVal, { color: dProfit >= 0 ? Colors.income : Colors.expense, fontWeight: '800' }]}>
-                                {currency}{dProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                {formatCurrency(dProfit, currency)}
                             </Text>
                         </View>
 
@@ -756,10 +756,10 @@ export default function BudgetScreen() {
                             <Icon name={dOverRevenue || dOverSafeCap ? 'alert-triangle' : 'check-circle'} size={14} color={dOverRevenue ? Colors.expense : dOverSafeCap ? Colors.warning : Colors.income} />
                             <Text style={[s.strategyVerdictText, { color: dOverRevenue ? Colors.expense : dOverSafeCap ? Colors.warning : Colors.income }]}>
                                 {dOverRevenue
-                                    ? `Your monthly commitments (${currency}${dCommitments.toLocaleString(undefined, { maximumFractionDigits: 0 })}${loanBurden > 0 ? ', incl. loan repayments' : ''}) exceed monthly revenue — this plans a ${currency}${Math.abs(dProfit).toLocaleString(undefined, { maximumFractionDigits: 0 })} loss and will draw down cash. Cut about ${currency}${(dCommitments - safeCap).toLocaleString(undefined, { maximumFractionDigits: 0 })} to protect profit.`
+                                    ? `Your monthly commitments (${formatCurrency(dCommitments, currency)}${loanBurden > 0 ? ', incl. loan repayments' : ''}) exceed monthly revenue — this plans a ${formatCurrency(Math.abs(dProfit), currency)} loss and will draw down cash. Cut about ${formatCurrency((dCommitments - safeCap), currency)} to protect profit.`
                                     : dOverSafeCap
-                                        ? `Commitments are within revenue but above the safe cap (${currency}${safeCap.toLocaleString(undefined, { maximumFractionDigits: 0 })}, 80% of revenue). Leaves a thin ${currency}${dProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })} profit buffer.`
-                                        : `Healthy plan: keeps ${currency}${dProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })} profit (${monthlyRevenue > 0 ? ((dProfit / monthlyRevenue) * 100).toFixed(0) : 0}% margin). Recommended max spend: ${currency}${recommendedMaxSpend.toLocaleString(undefined, { maximumFractionDigits: 0 })}${loanBurden > 0 ? ' (after loan repayments)' : ''}.`}
+                                        ? `Commitments are within revenue but above the safe cap (${formatCurrency(safeCap, currency)}, 80% of revenue). Leaves a thin ${formatCurrency(dProfit, currency)} profit buffer.`
+                                        : `Healthy plan: keeps ${formatCurrency(dProfit, currency)} profit (${monthlyRevenue > 0 ? ((dProfit / monthlyRevenue) * 100).toFixed(0) : 0}% margin). Recommended max spend: ${formatCurrency(recommendedMaxSpend, currency)}${loanBurden > 0 ? ' (after loan repayments)' : ''}.`}
                             </Text>
                         </View>
 
@@ -813,7 +813,7 @@ export default function BudgetScreen() {
                                 <Text style={s.tacticRationale}>{tac.rationale}</Text>
                                 <View style={s.tacticMetaRow}>
                                     <Text style={[s.tacticMeta, { color: Colors.income, fontWeight: '700' }]}>
-                                        Save ~{currency}{Math.round(tac.expectedImpact).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                        Save ~{formatCurrency(Math.round(tac.expectedImpact), currency)}
                                     </Text>
                                     <View style={s.tacticMetaIconRow}>
                                         <Icon name="clock" size={10} color={Colors.textMuted} />
@@ -863,7 +863,7 @@ export default function BudgetScreen() {
                             <View style={[s.intelRow, { borderLeftColor: FAVORABILITY_COLOR[budgetIntel.revenueLine.favorability] }]}>
                                 <Text style={s.intelRowLabel}>Revenue</Text>
                                 <Text style={s.intelRowVal}>
-                                    {currency}{Math.round(budgetIntel.revenueLine.actual).toLocaleString()} vs {currency}{Math.round(budgetIntel.revenueLine.budgeted).toLocaleString()} target
+                                    {formatCurrency(Math.round(budgetIntel.revenueLine.actual), currency)} vs {formatCurrency(Math.round(budgetIntel.revenueLine.budgeted), currency)} target
                                     {' '}({budgetIntel.revenueLine.variancePct >= 0 ? '+' : ''}{budgetIntel.revenueLine.variancePct.toFixed(0)}%)
                                 </Text>
                             </View>
@@ -872,7 +872,7 @@ export default function BudgetScreen() {
                             <View style={[s.intelRow, { borderLeftColor: FAVORABILITY_COLOR[budgetIntel.netCashFlowLine.favorability] }]}>
                                 <Text style={s.intelRowLabel}>Net Cash Flow</Text>
                                 <Text style={s.intelRowVal}>
-                                    {currency}{Math.round(budgetIntel.netCashFlowLine.actual).toLocaleString()} vs {currency}{Math.round(budgetIntel.netCashFlowLine.budgeted).toLocaleString()} planned
+                                    {formatCurrency(Math.round(budgetIntel.netCashFlowLine.actual), currency)} vs {formatCurrency(Math.round(budgetIntel.netCashFlowLine.budgeted), currency)} planned
                                 </Text>
                             </View>
                         )}
@@ -890,7 +890,7 @@ export default function BudgetScreen() {
 
                         {smartRevenue.available && (
                             <Text style={s.intelFootnote}>
-                                Revenue target is Quad360's suggested {selectedScenario} case ({currency}{Math.round(selectedRevenue).toLocaleString()}/mo) — not yet something you've set yourself. Change it in Auto-Generate Budget below.
+                                Revenue target is Quad360's suggested {selectedScenario} case ({formatCurrency(Math.round(selectedRevenue), currency)}/mo) — not yet something you've set yourself. Change it in Auto-Generate Budget below.
                             </Text>
                         )}
 
@@ -982,8 +982,8 @@ export default function BudgetScreen() {
                                 <TouchableOpacity key={i} style={[s.tableRow, row.status === 'over' && s.overRow]} onPress={() => budget && openEdit(budget)}>
                                     <View style={[s.statusDot, { backgroundColor: statusColor(row.status) }]} />
                                     <Text style={[s.td, { flex: 2, color: Colors.textPrimary, fontWeight: '600' }]} numberOfLines={1}>{row.category}</Text>
-                                    <Text style={[s.td, { color: Colors.textSecondary }]}>{currency}{row.budgeted.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
-                                    <Text style={[s.td, { color: row.status === 'over' ? Colors.expense : Colors.textSecondary }]}>{currency}{row.actual.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                                    <Text style={[s.td, { color: Colors.textSecondary }]}>{formatCurrency(row.budgeted, currency)}</Text>
+                                    <Text style={[s.td, { color: row.status === 'over' ? Colors.expense : Colors.textSecondary }]}>{formatCurrency(row.actual, currency)}</Text>
                                     <Text style={[s.td, { color: statusColor(row.status), fontWeight: '700' }]}>
                                         {overUnderPct >= 0 ? '+' : ''}{overUnderPct.toFixed(0)}% {row.status === 'over' ? 'over' : row.status === 'under' ? 'under' : ''}
                                     </Text>
@@ -998,7 +998,7 @@ export default function BudgetScreen() {
                                 <TouchableOpacity key={`no-tx-${i}`} style={s.tableRow} onPress={() => openEdit(b)}>
                                     <View style={[s.statusDot, { backgroundColor: Colors.textMuted }]} />
                                     <Text style={[s.td, { flex: 2, color: Colors.textPrimary, fontWeight: '600' }]} numberOfLines={1}>{b.category}</Text>
-                                    <Text style={[s.td, { color: Colors.textSecondary }]}>{currency}{b.monthlyAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                                    <Text style={[s.td, { color: Colors.textSecondary }]}>{formatCurrency(b.monthlyAmount, currency)}</Text>
                                     <Text style={[s.td, { color: Colors.textMuted, fontSize: 10 }]}>No spending yet</Text>
                                     <Text style={[s.td, { color: Colors.textMuted, fontWeight: '700' }]}>-</Text>
                                 </TouchableOpacity>
@@ -1019,8 +1019,8 @@ export default function BudgetScreen() {
                         <View key={i} style={s.overCard}>
                             <Text style={s.overCardTitle}>Over Budget: {r.category}</Text>
                             <Text style={s.overCardText}>
-                                Spent {currency}{r.actual.toLocaleString(undefined, { maximumFractionDigits: 0 })} vs {currency}{r.budgeted.toLocaleString(undefined, { maximumFractionDigits: 0 })} budget
-                                {' '}({Math.abs(r.variancePct).toFixed(0)}% over) — {currency}{Math.round(overage).toLocaleString(undefined, { maximumFractionDigits: 0 })} extra coming out of profit.
+                                Spent {formatCurrency(r.actual, currency)} vs {formatCurrency(r.budgeted, currency)} budget
+                                {' '}({Math.abs(r.variancePct).toFixed(0)}% over) — {formatCurrency(Math.round(overage), currency)} extra coming out of profit.
                             </Text>
                         </View>
                     );
@@ -1077,7 +1077,7 @@ export default function BudgetScreen() {
                             <View style={[s.btnIconRow, { alignItems: 'flex-start' }]}>
                                 <Icon name="zap" size={12} color={Colors.primary} />
                                 <Text style={[s.suggestChipText, { flex: 1 }]}>
-                                    You spent ~{currency}{Math.round(pastSuggestion).toLocaleString(undefined, { maximumFractionDigits: 0 })}/mo here on average — tap to use
+                                    You spent ~{formatCurrency(Math.round(pastSuggestion), currency)}/mo here on average — tap to use
                                 </Text>
                             </View>
                         </TouchableOpacity>
@@ -1109,8 +1109,8 @@ export default function BudgetScreen() {
                     </View>
                     <Text style={s.autoGenSub}>
                         Based on your last 3 months of spending, sized against{' '}
-                        {currency}{Math.round(autoBudget.projectedRevenue).toLocaleString(undefined, { maximumFractionDigits: 0 })} projected revenue next month
-                        {autoBudget.loanBurden > 0 ? ` (after ${currency}${Math.round(autoBudget.loanBurden).toLocaleString(undefined, { maximumFractionDigits: 0 })}/mo loan repayments)` : ''}.
+                        {formatCurrency(Math.round(autoBudget.projectedRevenue), currency)} projected revenue next month
+                        {autoBudget.loanBurden > 0 ? ` (after ${formatCurrency(Math.round(autoBudget.loanBurden), currency)}/mo loan repayments)` : ''}.
                     </Text>
 
                     {/* Opened from a cost_reduction goal on GoalsScreen --
@@ -1122,8 +1122,8 @@ export default function BudgetScreen() {
                         <View style={[s.goalCheckBox, { borderColor: autoBudget.totalSuggested <= navParams.budgetGoalTarget ? Colors.income : Colors.warning }]}>
                             <Text style={[s.goalCheckText, { color: autoBudget.totalSuggested <= navParams.budgetGoalTarget ? Colors.income : Colors.warning }]}>
                                 {autoBudget.totalSuggested <= navParams.budgetGoalTarget
-                                    ? `✓ This plan totals ${currency}${Math.round(autoBudget.totalSuggested).toLocaleString()}/mo — under your ${currency}${Math.round(navParams.budgetGoalTarget).toLocaleString()}/mo goal.`
-                                    : `⚠ This plan totals ${currency}${Math.round(autoBudget.totalSuggested).toLocaleString()}/mo — ${currency}${Math.round(autoBudget.totalSuggested - navParams.budgetGoalTarget).toLocaleString()}/mo over your goal. Exclude or trim a category below to close the gap.`}
+                                    ? `✓ This plan totals ${formatCurrency(Math.round(autoBudget.totalSuggested), currency)}/mo — under your ${formatCurrency(Math.round(navParams.budgetGoalTarget), currency)}/mo goal.`
+                                    : `⚠ This plan totals ${formatCurrency(Math.round(autoBudget.totalSuggested), currency)}/mo — ${formatCurrency(Math.round(autoBudget.totalSuggested - navParams.budgetGoalTarget), currency)}/mo over your goal. Exclude or trim a category below to close the gap.`}
                             </Text>
                         </View>
                     )}
@@ -1149,7 +1149,7 @@ export default function BudgetScreen() {
                                     >
                                         <Text style={s.revenueScenarioLabel}>{key === 'conservative' ? 'Conservative' : key === 'base' ? 'Base' : 'Growth'}</Text>
                                         <Text style={[s.revenueScenarioVal, selectedScenario === key && { color: Colors.primary }]}>
-                                            {currency}{Math.round(smartRevenue.scenarios[key]).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                            {formatCurrency(Math.round(smartRevenue.scenarios[key]), currency)}
                                         </Text>
                                     </TouchableOpacity>
                                 ))}
@@ -1165,9 +1165,9 @@ export default function BudgetScreen() {
                         <View style={s.autoGenScaledNote}>
                             <Icon name="alert-triangle" size={14} color={Colors.warning} />
                             <Text style={s.autoGenScaledNoteText}>
-                                Your recent spending ({currency}{Math.round(autoBudget.totalRaw).toLocaleString(undefined, { maximumFractionDigits: 0 })}/mo) is above what your
+                                Your recent spending ({formatCurrency(Math.round(autoBudget.totalRaw), currency)}/mo) is above what your
                                 projected revenue can safely support — every category below has been scaled down to fit within
-                                {' '}{currency}{Math.round(autoBudget.safeCap).toLocaleString(undefined, { maximumFractionDigits: 0 })}/mo.
+                                {' '}{formatCurrency(Math.round(autoBudget.safeCap), currency)}/mo.
                             </Text>
                         </View>
                     )}
@@ -1189,10 +1189,10 @@ export default function BudgetScreen() {
                                     <Text style={[s.autoGenCat, excluded && s.autoGenTextExcluded]} numberOfLines={1}>{sug.category}</Text>
                                     <View style={{ alignItems: 'flex-end' }}>
                                         <Text style={[s.autoGenAmt, excluded && s.autoGenTextExcluded]}>
-                                            {currency}{sug.monthlyAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                            {formatCurrency(sug.monthlyAmount, currency)}
                                         </Text>
                                         {sug.monthlyAmount !== sug.rawAverage && (
-                                            <Text style={s.autoGenRaw}>was {currency}{sug.rawAverage.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                                            <Text style={s.autoGenRaw}>was {formatCurrency(sug.rawAverage, currency)}</Text>
                                         )}
                                     </View>
                                 </TouchableOpacity>
@@ -1203,7 +1203,7 @@ export default function BudgetScreen() {
                     <View style={s.autoGenTotalRow}>
                         <Text style={s.autoGenTotalLabel}>Total budget</Text>
                         <Text style={s.autoGenTotalVal}>
-                            {currency}{autoBudget.suggestions.filter(s2 => !excludedCats.has(s2.category)).reduce((sum, s2) => sum + s2.monthlyAmount, 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                            {formatCurrency(autoBudget.suggestions.filter(s2 => !excludedCats.has(s2.category)).reduce((sum, s2) => sum + s2.monthlyAmount, 0), currency)}
                         </Text>
                     </View>
 

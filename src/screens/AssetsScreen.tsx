@@ -10,7 +10,7 @@ import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import { t } from '../utils/i18n';
 import { Asset, AssetCategory } from '../types';
-import { computeAssetCurrentValue, computeAssetAnnualDepreciation, computeAssetsNearingReplacement, computeAssetPaybackSummary, countActiveMonths, computeUnregisteredAssetPurchases, computeAssetReplacementForecast, computeRiskScore, computeDSCR, computeFinancingReadinessScore } from '../utils/finance';
+import { computeAssetCurrentValue, computeAssetAnnualDepreciation, computeAssetsNearingReplacement, computeAssetPaybackSummary, countActiveMonths, computeUnregisteredAssetPurchases, computeAssetReplacementForecast, computeRiskScore, computeDSCR, computeFinancingReadinessScore, formatCurrency } from '../utils/finance';
 import { analyzeAcquisition } from '../utils/assetAcquisitionEngine';
 import AssetProductivityAnalysis from '../components/AssetProductivityAnalysis';
 import { monthlyPayment } from '../utils/loanMath';
@@ -207,7 +207,7 @@ export default function AssetsScreen() {
                     amount: Math.round(leaseMonthly),
                     status: 'paid',
                 } as any);
-                showAlert('Recorded', `A lease expense (${currency}${Math.round(leaseMonthly).toLocaleString()}/mo) was logged. This asset isn't added to your Asset Register since you don't own it — add each month's payment under Transactions as it recurs.`);
+                showAlert('Recorded', `A lease expense (${formatCurrency(leaseMonthly, currency)}/mo) was logged. This asset isn't added to your Asset Register since you don't own it — add each month's payment under Transactions as it recurs.`);
             } else {
                 addAsset(payload);
 
@@ -225,7 +225,7 @@ export default function AssetsScreen() {
                     } as any);
                     confirmAction(
                         'Recorded',
-                        `Asset added and a loan (${currency}${Math.round(monthlyPayment(cost, rate, term)).toLocaleString()}/mo for ${term} months) was created under Loans.`,
+                        `Asset added and a loan (${formatCurrency(monthlyPayment(cost, rate, term), currency)}/mo for ${term} months) was created under Loans.`,
                         'View in Loans',
                         () => setCurrentScreen('loans'),
                         false,
@@ -364,7 +364,7 @@ export default function AssetsScreen() {
                 {/* Summary */}
                 <View style={s.summaryCard}>
                     <Text style={s.summaryLabel}>{t(language, 'totalActiveValue')}</Text>
-                    <Text style={s.summaryValue}>{currency}{Math.round(animatedTotalValue).toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                    <Text style={s.summaryValue}>{formatCurrency(animatedTotalValue, currency)}</Text>
                     <Text style={s.summaryMeta}>{activeAssets.length} active · {disposedCount} disposed</Text>
                 </View>
 
@@ -381,7 +381,7 @@ export default function AssetsScreen() {
                         <Text style={s.summaryLabel}>Asset Payback (Estimated)</Text>
                         <Text style={s.paybackCaveat}>
                             {averageMonthlyProfit > 0
-                                ? `Based on your business's average profit of ${currency}${Math.round(averageMonthlyProfit).toLocaleString()}/month — an aggregate estimate, not a claim about what any one asset itself earned.`
+                                ? `Based on your business's average profit of ${formatCurrency(averageMonthlyProfit, currency)}/month — an aggregate estimate, not a claim about what any one asset itself earned.`
                                 : "Your business hasn't been profitable on average, so a payback estimate can't be calculated yet."}
                         </Text>
                         {paybackSummary.items.map(item => (
@@ -390,7 +390,7 @@ export default function AssetsScreen() {
                                     <Text style={s.paybackName}>{item.name}</Text>
                                     <Text style={s.paybackDetail}>
                                         {item.paybackMonths === null
-                                            ? `${currency}${item.purchaseCost.toLocaleString()} — no payback estimate available`
+                                            ? `${formatCurrency(item.purchaseCost, currency)} — no payback estimate available`
                                             : item.recovered
                                             ? item.paybackMonths === 0
                                                 ? `Recovered — pays for itself in under a month at this rate`
@@ -426,7 +426,7 @@ export default function AssetsScreen() {
                             <View key={p.transactionId} style={s.unregisteredRow}>
                                 <View style={{ flex: 1 }}>
                                     <Text style={s.unregisteredName} numberOfLines={1}>{p.description}</Text>
-                                    <Text style={s.unregisteredMeta}>{p.date} · {currency}{p.amount.toLocaleString()}</Text>
+                                    <Text style={s.unregisteredMeta}>{p.date} · {formatCurrency(p.amount, currency)}</Text>
                                 </View>
                                 <TouchableOpacity onPress={() => openAddFromTransaction(p.description, p.amount, p.date)}>
                                     <Text style={s.unregisteredAdd}>Add to Register →</Text>
@@ -486,13 +486,13 @@ export default function AssetsScreen() {
                                                     onPress={() => navigate('financing-marketplace', { prefill: { category: 'asset_equipment', amount: item.purchaseCost } })}
                                                 />
                                             </View>
-                                            <Text style={s.assetForecastCost}>{currency}{item.purchaseCost.toLocaleString()}</Text>
+                                            <Text style={s.assetForecastCost}>{formatCurrency(item.purchaseCost, currency)}</Text>
                                         </View>
                                     );
                                 })}
                                 <View style={s.assetForecastTotalRow}>
                                     <Text style={s.assetForecastTotalLabel}>Total original cost of assets due in this window</Text>
-                                    <Text style={s.assetForecastTotalValue}>{currency}{replacementForecast.totalReplacementCostDue.toLocaleString()}</Text>
+                                    <Text style={s.assetForecastTotalValue}>{formatCurrency(replacementForecast.totalReplacementCostDue, currency)}</Text>
                                 </View>
                                 <Text style={s.assetForecastCaveat}>
                                     This is what these assets originally cost, not a prediction of tomorrow's replacement price — use it as a floor when budgeting, not the full expected outlay.
@@ -586,7 +586,7 @@ export default function AssetsScreen() {
                             </Text>
                             {(parseFloat(additionalCosts) || 0) > 0 && (
                                 <Text style={s.hint}>
-                                    Total asset cost: {currency}{((parseFloat(purchaseCost) || 0) + (parseFloat(additionalCosts) || 0)).toLocaleString()}
+                                    Total asset cost: {formatCurrency((parseFloat(purchaseCost) || 0) + (parseFloat(additionalCosts) || 0), currency)}
                                 </Text>
                             )}
 
@@ -648,23 +648,23 @@ export default function AssetsScreen() {
                                                         <Text style={s.acqOptLabel}>{isSelected ? '● ' : '○ '}{opt.label}{isRec ? '  ⭐' : ''}</Text>
                                                         <Text style={s.acqOptOwns}>{opt.ownsAsset ? 'You own it' : 'Rented'}</Text>
                                                     </View>
-                                                    <Text style={s.acqLine}>Upfront cash: <Text style={s.acqVal}>{currency}{Math.round(opt.upfront).toLocaleString()}</Text>{opt.monthly > 0 ? <Text> · Monthly: <Text style={s.acqVal}>{currency}{Math.round(opt.monthly).toLocaleString()}</Text> × {opt.termMonths}</Text> : null}</Text>
-                                                    <Text style={s.acqLine}>Total paid: <Text style={s.acqVal}>{currency}{Math.round(opt.totalCashPaid).toLocaleString()}</Text>{opt.extraVsCash > 0 ? <Text style={{ color: Colors.expense }}>  (+{currency}{Math.round(opt.extraVsCash).toLocaleString()} vs cash)</Text> : null}</Text>
-                                                    <Text style={s.acqLine}>Monthly profit impact: <Text style={[s.acqVal, { color: Colors.expense }]}>-{currency}{Math.round(opt.monthlyProfitImpact).toLocaleString()}</Text></Text>
+                                                    <Text style={s.acqLine}>Upfront cash: <Text style={s.acqVal}>{formatCurrency(opt.upfront, currency)}</Text>{opt.monthly > 0 ? <Text> · Monthly: <Text style={s.acqVal}>{formatCurrency(opt.monthly, currency)}</Text> × {opt.termMonths}</Text> : null}</Text>
+                                                    <Text style={s.acqLine}>Total paid: <Text style={s.acqVal}>{formatCurrency(opt.totalCashPaid, currency)}</Text>{opt.extraVsCash > 0 ? <Text style={{ color: Colors.expense }}>  (+{formatCurrency(opt.extraVsCash, currency)} vs cash)</Text> : null}</Text>
+                                                    <Text style={s.acqLine}>Monthly profit impact: <Text style={[s.acqVal, { color: Colors.expense }]}>-{formatCurrency(opt.monthlyProfitImpact, currency)}</Text></Text>
                                                     {opt.method === 'cash' && (
                                                         <Text style={[s.acqFlag, { color: opt.keepsReserve ? Colors.income : Colors.expense }]}>
                                                             {opt.affordableNow
                                                                 ? (opt.keepsReserve
-                                                                    ? `✓ Cash after: ${currency}${Math.round(opt.cashAfterUpfront).toLocaleString()} (reserve kept)`
-                                                                    : `⚠ Cash after: ${currency}${Math.round(opt.cashAfterUpfront).toLocaleString()} — below your minimum reserve`)
-                                                                : `⚠ Not enough cash (short by ${currency}${Math.round(cost - (finance?.cashBalance ?? 0)).toLocaleString()})`}
+                                                                    ? `✓ Cash after: ${formatCurrency(opt.cashAfterUpfront, currency)} (reserve kept)`
+                                                                    : `⚠ Cash after: ${formatCurrency(opt.cashAfterUpfront, currency)} — below your minimum reserve`)
+                                                                : `⚠ Not enough cash (short by ${formatCurrency(cost - (finance?.cashBalance ?? 0), currency)})`}
                                                         </Text>
                                                     )}
                                                     {opt.method !== 'cash' && (
                                                         <Text style={[s.acqFlag, { color: opt.serviceable ? Colors.income : Colors.expense }]}>
                                                             {opt.serviceable
-                                                                ? `✓ ${currency}${Math.round(opt.monthly).toLocaleString()}/mo is covered by profit`
-                                                                : `⚠ ${currency}${Math.round(opt.monthly).toLocaleString()}/mo exceeds current monthly profit`}
+                                                                ? `✓ ${formatCurrency(opt.monthly, currency)}/mo is covered by profit`
+                                                                : `⚠ ${formatCurrency(opt.monthly, currency)}/mo exceeds current monthly profit`}
                                                         </Text>
                                                     )}
                                                 </TouchableOpacity>
@@ -778,9 +778,9 @@ const AssetCard = React.memo(function AssetCard({ asset, currency, language, can
             </View>
 
             <View style={s.metricsRow}>
-                <Metric label={t(language, 'purchaseCost')} value={`${currency}${asset.purchaseCost.toLocaleString()}`} />
-                <Metric label={t(language, 'currentValue')} value={`${currency}${currentVal.toLocaleString(undefined, { maximumFractionDigits: 0 })}`} color={Colors.income} />
-                <Metric label={t(language, 'accumulated')} value={`${currency}${accumulated.toLocaleString(undefined, { maximumFractionDigits: 0 })}`} color={Colors.expense} />
+                <Metric label={t(language, 'purchaseCost')} value={formatCurrency(asset.purchaseCost, currency)} />
+                <Metric label={t(language, 'currentValue')} value={formatCurrency(currentVal, currency)} color={Colors.income} />
+                <Metric label={t(language, 'accumulated')} value={formatCurrency(accumulated, currency)} color={Colors.expense} />
             </View>
 
             {!disposed && (
@@ -793,13 +793,13 @@ const AssetCard = React.memo(function AssetCard({ asset, currency, language, can
                         }]} />
                     </View>
                     <Text style={[s.healthLabel, { color: healthColor }]}>
-                        {valueRetained.toFixed(0)}% value retained · {t(language, 'annualDepreciation')}: {currency}{annualDep.toLocaleString(undefined, { maximumFractionDigits: 0 })}/yr
+                        {valueRetained.toFixed(0)}% value retained · {t(language, 'annualDepreciation')}: {formatCurrency(annualDep, currency)}/yr
                     </Text>
                 </>
             )}
 
             {disposed && asset.disposalValue !== undefined && (
-                <Text style={s.depLine}>Disposed {asset.disposalDate} · Sale: {currency}{asset.disposalValue.toLocaleString()}</Text>
+                <Text style={s.depLine}>Disposed {asset.disposalDate} · Sale: {formatCurrency(asset.disposalValue, currency)}</Text>
             )}
 
             <Text style={s.dateLine}>Purchased {asset.purchaseDate}</Text>
