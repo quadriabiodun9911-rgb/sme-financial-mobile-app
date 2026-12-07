@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import CryptoJS from 'crypto-js';
 import { Transaction, FinancialGoal, BusinessSettings } from '../src/types';
 
 // ─── Mock AsyncStorage ────────────────────────────────────────────────────────
@@ -104,6 +105,7 @@ import {
     removeLocalAccount,
     ensureActiveAccountRegistered,
     savePin,
+    verifyPin,
     saveAuthSecret,
     saveProfile,
     loadPin,
@@ -565,6 +567,59 @@ describe('switchLocalAccount', () => {
         // silently rehashed or dropped along the way.
         expect(await switchLocalAccount('a@example.com', '111111')).toBe('ok');
         expect(await switchLocalAccount('b@example.com', '222222')).toBe('ok');
+    });
+});
+
+// Regression coverage for this session's security-audit fix: PIN hashing
+// moved from a single fast SHA256 pass to a PBKDF2 scheme, but every
+// already-installed device still has PINs stored under the old scheme --
+// verifyPin/switchLocalAccount must keep accepting those, and silently
+// upgrade them to the new scheme on the first correct entry, rather than
+// locking anyone out or needing a forced PIN reset.
+describe('PIN hash migration (legacy SHA256 -> PBKDF2)', () => {
+    const legacyHash = (pin: string) => CryptoJS.SHA256(pin + 'Q360_SME_2025').toString(CryptoJS.enc.Hex) + '_Q360';
+
+    it('hashPinValue produces a versioned, non-legacy hash for a freshly saved PIN', async () => {
+        await savePin('654321');
+        const stored = await loadPin();
+        expect(stored).not.toBeNull();
+        expect(stored).not.toBe(legacyHash('654321'));
+        expect(stored!.startsWith('pbkdf2v1:')).toBe(true);
+    });
+
+    it('verifyPin still accepts a PIN hashed under the old scheme', async () => {
+        await secureStorageMock.savePinSecurely(legacyHash('112233'));
+        expect(await verifyPin('112233')).toBe(true);
+        expect(await verifyPin('999999')).toBe(false);
+    });
+
+    it('verifyPin migrates a legacy hash to the new scheme the first time it verifies correctly', async () => {
+        await secureStorageMock.savePinSecurely(legacyHash('112233'));
+        expect(await verifyPin('112233')).toBe(true);
+
+        const migrated = await loadPin();
+        expect(migrated!.startsWith('pbkdf2v1:')).toBe(true);
+        // The migrated hash still verifies the same PIN going forward.
+        expect(await verifyPin('112233')).toBe(true);
+    });
+
+    it('switchLocalAccount accepts a registry entry whose pinHash predates the migration', async () => {
+        await registerLocalAccount('legacy@example.com', 'Legacy Biz', '445566', 'secret-legacy', '2026-01-01T00:00:00.000Z');
+        // Simulate a registry entry written before this migration existed
+        // by overwriting the freshly-registered (new-scheme) hash with a
+        // legacy one for the same PIN.
+        const raw = await secureStorageMock.loadLocalAccountsSecurely();
+        const accounts = JSON.parse(raw as string);
+        accounts[0].pinHash = legacyHash('445566');
+        await secureStorageMock.saveLocalAccountsSecurely(JSON.stringify(accounts));
+
+        const result = await switchLocalAccount('legacy@example.com', '445566');
+        expect(result).toBe('ok');
+        expect(await loadProfile()).toMatchObject({ email: 'legacy@example.com' });
+
+        // And the registry entry itself is upgraded in place.
+        const after = JSON.parse((await secureStorageMock.loadLocalAccountsSecurely()) as string);
+        expect(after[0].pinHash.startsWith('pbkdf2v1:')).toBe(true);
     });
 });
 

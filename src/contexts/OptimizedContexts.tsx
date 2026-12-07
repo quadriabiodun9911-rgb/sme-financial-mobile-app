@@ -2931,10 +2931,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changePin: async (currentPin, newPin) => {
         try {
           const stored = await loadPin();
-          // Match savePin's hashing exactly so verification lines up.
-          const hash = (p: string) => CryptoJS.SHA256(p + 'Q360_SME_2025').toString(CryptoJS.enc.Hex) + '_Q360';
-          // If a PIN exists, verify the current one before changing.
-          if (stored && stored !== hash(currentPin)) return { ok: false };
+          // If a PIN exists, verify the current one before changing --
+          // verifyPinStored (storage.ts) also handles a device still on the
+          // pre-KDF hash scheme, so this doesn't need its own hash logic.
+          if (stored && !(await verifyPinStored(currentPin))) return { ok: false };
           await savePin(newPin);
           auditEvents.pinChange();
           // The PIN is a local-only unlock gate now — it's never sent to

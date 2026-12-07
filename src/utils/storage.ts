@@ -2238,8 +2238,38 @@ export async function loadFxSnapshots(): Promise<FxRateSnapshot[] | null> {
 // PIN is now stored securely using expo-secure-store
 // Shared with registerLocalAccount/switchLocalAccount below so a PIN typed
 // against the multi-account registry hashes identically to one checked here.
+const PIN_SALT = 'Q360_SME_2025';
+// Versioned so pinMatchesHash can tell a hash produced by the slow KDF below
+// apart from one produced by the original single-SHA256 scheme -- every PIN
+// hash already saved on a real device predates this and has no prefix.
+const PIN_HASH_VERSION_PREFIX = 'pbkdf2v1:';
+// Benchmarked against CryptoJS's pure-JS PBKDF2 (no native SubtleCrypto on
+// RN): ~100-150ms on a mid-range device for one hash. A 6-digit PIN is only
+// 10^6 possible values, so this isn't about making it unguessable -- a fast
+// single SHA256 pass makes that whole space checkable in well under a
+// second if the hash is ever extracted from a device; 20k iterations pushes
+// a full offline sweep into the hours-to-days range instead, while staying
+// well short of the length a login-time PIN check would start to feel slow.
+const PIN_KDF_ITERATIONS = 20000;
+
+// The original hash -- kept ONLY so pinMatchesHash can still verify a PIN
+// against a hash saved before this migration existed. Never used to produce
+// a NEW stored hash (that's hashPinValue below).
+function legacyHashPinValue(pin: string): string {
+    return CryptoJS.SHA256(pin + PIN_SALT).toString(CryptoJS.enc.Hex) + '_Q360';
+}
+
 export function hashPinValue(pin: string): string {
-    return CryptoJS.SHA256(pin + 'Q360_SME_2025').toString(CryptoJS.enc.Hex) + '_Q360';
+    return PIN_HASH_VERSION_PREFIX + CryptoJS.PBKDF2(pin, PIN_SALT, { keySize: 256 / 32, iterations: PIN_KDF_ITERATIONS }).toString(CryptoJS.enc.Hex) + '_Q360';
+}
+
+// True if `pin` matches `storedHash`, whichever of the two schemes above
+// produced it -- every caller that compares a typed PIN against a saved
+// hash goes through this (never a bare `===`) so an already-installed
+// device's existing legacy hash keeps working during the migration.
+function pinMatchesHash(pin: string, storedHash: string): boolean {
+    if (storedHash.startsWith(PIN_HASH_VERSION_PREFIX)) return hashPinValue(pin) === storedHash;
+    return legacyHashPinValue(pin) === storedHash;
 }
 export async function savePin(pin: string): Promise<void> {
     // Store hash not raw PIN so plaintext never sits in storage
@@ -2317,7 +2347,14 @@ export async function markBiometricLoginPromptShown(): Promise<void> {
 export async function verifyPin(pin: string): Promise<boolean> {
     const saved = await loadPin();
     if (!saved) return false;
-    return hashPinValue(pin) === saved;
+    if (!pinMatchesHash(pin, saved)) return false;
+    // A device that's been fine for months shouldn't need a forced PIN
+    // reset just to pick up the stronger hash -- migrate it the moment it's
+    // seen to verify correctly under the old scheme.
+    if (!saved.startsWith(PIN_HASH_VERSION_PREFIX)) {
+        await savePinSecurely(hashPinValue(pin)).catch(() => {});
+    }
+    return true;
 }
 
 // ─── Auth secret (the real Supabase Auth password — local only, never sent
@@ -2444,10 +2481,18 @@ async function mirrorAccountIntoActiveSlots(account: LocalAccountRecord): Promis
 // nothing about this session has been verified yet.
 export async function switchLocalAccount(email: string, pin: string): Promise<'ok' | 'wrong-pin' | 'not-found'> {
     const accounts = await loadLocalAccountRecords();
-    const account = accounts.find(a => a.email.toLowerCase() === email.trim().toLowerCase());
-    if (!account) return 'not-found';
-    if (hashPinValue(pin) !== account.pinHash) return 'wrong-pin';
-    await mirrorAccountIntoActiveSlots(account);
+    const idx = accounts.findIndex(a => a.email.toLowerCase() === email.trim().toLowerCase());
+    if (idx === -1) return 'not-found';
+    const account = accounts[idx];
+    if (!pinMatchesHash(pin, account.pinHash)) return 'wrong-pin';
+    // Same migrate-on-verify as verifyPin above -- this registry entry gets
+    // the stronger hash the next time its PIN is typed correctly, instead
+    // of needing a separate reset flow just for this.
+    if (!account.pinHash.startsWith(PIN_HASH_VERSION_PREFIX)) {
+        accounts[idx] = { ...account, pinHash: hashPinValue(pin) };
+        await saveLocalAccountsSecurely(JSON.stringify(accounts)).catch(() => {});
+    }
+    await mirrorAccountIntoActiveSlots(accounts[idx]);
     return 'ok';
 }
 

@@ -30,7 +30,7 @@ import {
     fetchAndReconcileAccountingTransactions, categorizeAccountingRows, saveCategoryMapping, UnmappedExternalCategory,
 } from '../utils/accountingSync';
 import { ExistingSyncedTransaction } from '../utils/transactionDedup';
-import { joinBusinessInviteWithCode, isBiometricLoginEnabled, enableBiometricLogin, disableBiometricLogin, loadPin, hashPinValue } from '../utils/storage';
+import { joinBusinessInviteWithCode, isBiometricLoginEnabled, enableBiometricLogin, disableBiometricLogin, verifyPin } from '../utils/storage';
 import { MonoConnectionInfo, getMonoConnectionStatus, connectMonoAccount, disconnectMonoAccount, fetchAndReconcileMonoTransactions } from '../utils/monoConnect';
 import { setBackupPassword, deleteBackupPassword, getBackupPasswordStatus } from '../utils/backupPassword';
 import { WhatsAppLinkStatus, WHATSAPP_BOT_NUMBER, getWhatsAppLinkStatus, createWhatsAppLinkRequest, disconnectWhatsApp } from '../utils/whatsappTransactions';
@@ -359,8 +359,8 @@ export default function SettingsScreen() {
         showAlert('✅ PIN Changed', 'Your PIN has been updated on this device. Other devices you\'re signed in on keep using their own PIN — set a new one there separately, or use "Forgot PIN?" if you need to.');
     };
 
-    // Re-verifies the typed PIN the same way changePin above does (same
-    // hash, same loadPin()) before trusting it enough to hand to
+    // Re-verifies the typed PIN the same way changePin does (same
+    // storage.ts verifyPin call) before trusting it enough to hand to
     // enableBiometricLogin -- this screen has no other proof the owner
     // actually knows the current PIN.
     const handleEnableBiometric = async () => {
@@ -368,8 +368,7 @@ export default function SettingsScreen() {
             showAlert('Invalid PIN', 'Enter your current 6-digit PIN to confirm.');
             return;
         }
-        const stored = await loadPin();
-        if (!stored || stored !== hashPinValue(biometricPinInput)) {
+        if (!(await verifyPin(biometricPinInput))) {
             showAlert('Incorrect PIN', 'That\'s not your current PIN.');
             return;
         }
