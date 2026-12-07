@@ -20,6 +20,9 @@ import { Radius, Shadow, Spacing } from '../theme/tokens';
 
 export default function TwoFactorVerifyScreen() {
     const { pendingTwoFactorProfile, completeTwoFactorLogin, cancelTwoFactorLogin } = useApp();
+    const isNative = pendingTwoFactorProfile?.mfaMode === 'native';
+    const nativeFactors = pendingTwoFactorProfile?.nativeFactors ?? [];
+    const [factorIndex, setFactorIndex] = useState(0);
     const [code, setCode] = useState('');
     const [useBackupCode, setUseBackupCode] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -28,6 +31,8 @@ export default function TwoFactorVerifyScreen() {
     // feedback on this security-critical login gate. Inline error, same
     // pattern used there.
     const [codeError, setCodeError] = useState('');
+
+    const activeFactor = nativeFactors[factorIndex];
 
     const handleVerify = async () => {
         const trimmed = code.trim();
@@ -38,7 +43,9 @@ export default function TwoFactorVerifyScreen() {
         }
         setSubmitting(true);
         try {
-            const ok = await completeTwoFactorLogin(trimmed, 'totp', useBackupCode);
+            const ok = isNative
+                ? await completeTwoFactorLogin(trimmed, 'totp', false, activeFactor?.id)
+                : await completeTwoFactorLogin(trimmed, 'totp', useBackupCode);
             if (!ok) {
                 setCodeError(useBackupCode ? 'That backup code is invalid or already used.' : 'That code is incorrect or has expired. Try again.');
                 setCode('');
@@ -57,6 +64,7 @@ export default function TwoFactorVerifyScreen() {
                 <Text style={s.title}>Two-Factor Verification</Text>
                 <Text style={s.subtitle}>
                     {pendingTwoFactorProfile?.email ? `Signing in as ${pendingTwoFactorProfile.email}` : 'Enter the code from your authenticator app'}
+                    {isNative && activeFactor?.friendlyName ? ` — ${activeFactor.friendlyName}` : ''}
                 </Text>
 
                 <TextInput
@@ -76,9 +84,21 @@ export default function TwoFactorVerifyScreen() {
                     {submitting ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryBtnText}>Verify</Text>}
                 </TouchableOpacity>
 
-                <TouchableOpacity onPress={() => { setUseBackupCode(!useBackupCode); setCode(''); }}>
-                    <Text style={s.link}>{useBackupCode ? 'Use authenticator code instead' : "Can't access your authenticator? Use a backup code"}</Text>
-                </TouchableOpacity>
+                {isNative ? (
+                    // More than one enrolled authenticator (primary + backup) --
+                    // this toggle IS this account's recovery path: a lost
+                    // primary device just means picking the backup factor
+                    // here instead of typing a one-time code.
+                    nativeFactors.length > 1 && (
+                        <TouchableOpacity onPress={() => { setFactorIndex((factorIndex + 1) % nativeFactors.length); setCode(''); setCodeError(''); }}>
+                            <Text style={s.link}>Use {nativeFactors[(factorIndex + 1) % nativeFactors.length].friendlyName} instead</Text>
+                        </TouchableOpacity>
+                    )
+                ) : (
+                    <TouchableOpacity onPress={() => { setUseBackupCode(!useBackupCode); setCode(''); }}>
+                        <Text style={s.link}>{useBackupCode ? 'Use authenticator code instead' : "Can't access your authenticator? Use a backup code"}</Text>
+                    </TouchableOpacity>
+                )}
 
                 <TouchableOpacity onPress={cancelTwoFactorLogin} style={{ marginTop: 24 }}>
                     <Text style={s.cancelLink}>← Back to login</Text>

@@ -74,6 +74,7 @@ import {
 import { TeamMember } from '../types';
 import { supabase } from '../utils/supabase';
 import { getTwoFactorStatus, verifyTwoFactorLogin } from '../utils/twoFactorAuth';
+import { getCombinedTwoFactorState, verifyTotpFactor } from '../utils/nativeMfa';
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
 import { canViewFinancials as computeCanViewFinancials } from '../utils/rolePermissions';
 import { getMyLenderMembership, joinLenderWithCode } from '../utils/lenderAuth';
@@ -82,6 +83,19 @@ import { applyStockIn, getEffectiveBatches, addBatch, consumeFifo, addCountSurpl
 import { computeAutoPayrollRun } from '../utils/payrollAutoRun';
 import CryptoJS from 'crypto-js';
 import { localDateStr } from '../utils/localDate';
+
+// 'native' = this account has a verified Supabase MFA factor (the real,
+// database-enforceable path) -- completeTwoFactorLogin challenges one of
+// `nativeFactors` directly. 'legacy-migrate' = the OLD custom 2FA system
+// (twoFactorAuth.ts) is enabled but no native factor exists yet -- one
+// last verification against the legacy secret/backup codes, then forced
+// into TwoFactorSetupScreen to establish a real native factor before the
+// dashboard is reachable. See nativeMfa.ts's own header for the full plan.
+type PendingTwoFactorProfile = {
+  email: string; businessName: string; phone?: string; createdAt?: string;
+  mfaMode: 'native' | 'legacy-migrate';
+  nativeFactors?: { id: string; friendlyName: string }[];
+};
 
 const PIN_SALT = 'Q360_SME_2025';
 function hashPin(pin: string): string {
@@ -1966,8 +1980,11 @@ interface AuthContextValue {
   // Same call as logout() -- exposed under this name for the Security
   // Center, see performLogout's comment for why one function covers both.
   signOutEverywhere: () => Promise<void>;
-  pendingTwoFactorProfile: { email: string; businessName: string; phone?: string; createdAt?: string } | null;
-  completeTwoFactorLogin: (code: string, method?: 'totp' | 'sms', isBackupCode?: boolean) => Promise<boolean>;
+  pendingTwoFactorProfile: PendingTwoFactorProfile | null;
+  // factorId only matters in 'native' mode with more than one enrolled
+  // factor (primary + backup) -- ignored for 'legacy-migrate', which has
+  // exactly one secret to check.
+  completeTwoFactorLogin: (code: string, method?: 'totp' | 'sms', isBackupCode?: boolean, factorId?: string) => Promise<boolean>;
   cancelTwoFactorLogin: () => void;
   logout: () => Promise<void>;
   updateProfile: (patch: Partial<Pick<User, 'phone' | 'businessName'>>) => void;
@@ -2129,7 +2146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Holds the profile of a user who passed their PIN but still needs to
   // verify a 2FA code before `user` is actually set — real enforcement:
   // 2FA config was previously saved to Supabase but never checked at login.
-  const [pendingTwoFactorProfile, setPendingTwoFactorProfile] = useState<{ email: string; businessName: string; phone?: string; createdAt?: string } | null>(null);
+  const [pendingTwoFactorProfile, setPendingTwoFactorProfile] = useState<PendingTwoFactorProfile | null>(null);
   // Every account this device has ever set up or recovered, kept in sync
   // with the on-device registry in storage.ts — drives the "Switch Account"
   // UI (LoginScreen only shows it once there's more than one entry here).
@@ -2227,6 +2244,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [isDemoMode]);
 
+  // Shared by every login-ish path below (finishAccountSwitch, login,
+  // recoverAccount) -- each already has a live Supabase session by the
+  // time it calls this (see nativeMfa.ts's getCombinedTwoFactorState for
+  // why that order matters). Returns true the moment it has intercepted
+  // the flow into the two-factor-verify screen (either a real native
+  // step-up, or a one-time legacy verification that forces re-enrollment
+  // right after) -- the caller must stop and NOT grant access when this
+  // returns true; false means there's nothing to check and the caller
+  // should proceed exactly as if 2FA didn't exist.
+  const beginTwoFactorIfNeeded = useCallback(async (profile: { email: string; businessName: string; phone?: string; createdAt?: string }): Promise<boolean> => {
+    const state = await getCombinedTwoFactorState().catch(() => ({ kind: 'none' as const }));
+    if (state.kind === 'none') return false;
+    setPendingTwoFactorProfile({
+      email: profile.email, businessName: profile.businessName, phone: profile.phone, createdAt: profile.createdAt,
+      mfaMode: state.kind === 'native' ? 'native' : 'legacy-migrate',
+      nativeFactors: state.kind === 'native' ? state.factors : undefined,
+    });
+    setCurrentScreenState('two-factor-verify');
+    return true;
+  }, []);
+
   // Shared tail of both switchAccount (PIN-verified, pre-login) and
   // switchAccountDirect (in-app, no PIN) below -- once storage.ts has
   // confirmed which account to become and mirrored it into the active
@@ -2261,10 +2299,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // the same "second factor never actually checked" bug login()'s own
     // fix closed, just reachable through a different entry point into the
     // exact same account data.
-    const twoFactorStatus = await getTwoFactorStatus().catch(() => 'disabled' as const);
-    if (twoFactorStatus === 'enabled') {
-      setPendingTwoFactorProfile({ email: profile.email, businessName: profile.businessName, phone: profile.phone, createdAt: profile.createdAt });
-      setCurrentScreenState('two-factor-verify');
+    if (await beginTwoFactorIfNeeded(profile)) {
       return 'ok';
     }
     writeTabIdentity(profile.email);
@@ -2537,12 +2572,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (!rotateError) await saveAuthSecret(newSecret).catch(() => {});
           }
         }
-        const twoFactorStatus = await getTwoFactorStatus().catch(() => 'disabled' as const);
-        if (twoFactorStatus === 'enabled') {
-          // PIN was correct, but don't grant access yet — hold the profile
-          // and route to the code-entry screen instead of the dashboard.
-          setPendingTwoFactorProfile({ email: profile.email, businessName: profile.businessName, phone: profile.phone, createdAt: profile.createdAt });
-          setCurrentScreenState('two-factor-verify');
+        // PIN was correct, but don't grant access yet if there's a 2FA
+        // check still outstanding -- beginTwoFactorIfNeeded holds the
+        // profile and routes to the code-entry screen instead of the
+        // dashboard.
+        if (await beginTwoFactorIfNeeded(profile)) {
           return true;
         }
         writeTabIdentity(profile.email);
@@ -2559,14 +2593,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return true;
       },
       pendingTwoFactorProfile,
-      completeTwoFactorLogin: async (code: string, method: 'totp' | 'sms' = 'totp', isBackupCode: boolean = false): Promise<boolean> => {
+      completeTwoFactorLogin: async (code: string, method: 'totp' | 'sms' = 'totp', isBackupCode: boolean = false, factorId?: string): Promise<boolean> => {
+        if (!pendingTwoFactorProfile) return false;
+        const profile = pendingTwoFactorProfile;
+        if (profile.mfaMode === 'native') {
+          // Which factor to challenge: the caller's choice if it passed
+          // one (the UI lets the user pick when there's more than one),
+          // else the only one there is.
+          const targetFactorId = factorId ?? profile.nativeFactors?.[0]?.id;
+          if (!targetFactorId) return false;
+          const ok = await verifyTotpFactor(targetFactorId, code);
+          if (!ok) return false;
+          writeTabIdentity(profile.email);
+          const role = await resolveWorkspaceRole();
+          setUser({ email: profile.email, businessName: profile.businessName, phone: profile.phone, role, createdAt: profile.createdAt });
+          setPendingTwoFactorProfile(null);
+          await routeAfterAuth();
+          auditEvents.login();
+          return true;
+        }
+        // 'legacy-migrate': one last check against the OLD custom secret/
+        // backup codes -- this account hasn't re-enrolled under native MFA
+        // yet, so there's nothing else to challenge. A correct code here
+        // grants access (this user already proved they know their 2FA
+        // secret), but routes to the native enrollment screen instead of
+        // the dashboard, with a flag it reads to explain why and keep
+        // nudging until a real factor exists.
         const ok = await verifyTwoFactorLogin(code, method, isBackupCode).catch(() => false);
-        if (!ok || !pendingTwoFactorProfile) return false;
-        writeTabIdentity(pendingTwoFactorProfile.email);
+        if (!ok) return false;
+        writeTabIdentity(profile.email);
         const role = await resolveWorkspaceRole();
-        setUser({ email: pendingTwoFactorProfile.email, businessName: pendingTwoFactorProfile.businessName, phone: pendingTwoFactorProfile.phone, role, createdAt: pendingTwoFactorProfile.createdAt });
+        setUser({ email: profile.email, businessName: profile.businessName, phone: profile.phone, role, createdAt: profile.createdAt });
         setPendingTwoFactorProfile(null);
-        await routeAfterAuth();
+        setCurrentScreenState('2fa');
+        setNavParams({ forceMfaMigration: true });
         auditEvents.login();
         return true;
       },
@@ -2740,10 +2800,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // "type your PIN on this exact device" path, and every one of these
         // other, more commonly-used login paths granted the dashboard
         // straight away with no second factor at all.
-        const twoFactorStatus = await getTwoFactorStatus().catch(() => 'disabled' as const);
-        if (twoFactorStatus === 'enabled') {
-          setPendingTwoFactorProfile({ email: profile.email, businessName: profile.businessName, phone: profile.phone, createdAt: profile.createdAt });
-          setCurrentScreenState('two-factor-verify');
+        if (await beginTwoFactorIfNeeded(profile)) {
           await refreshLocalAccounts();
           return;
         }

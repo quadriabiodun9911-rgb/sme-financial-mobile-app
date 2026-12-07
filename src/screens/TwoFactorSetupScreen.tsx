@@ -1,12 +1,18 @@
 /**
  * Two-Factor Authentication Setup Screen
  *
- * Allows users to:
- * 1. Enable TOTP (Google Authenticator, Authy, etc.)
- * 2. View QR code and manual entry key
- * 3. Download backup codes
- * 4. Verify setup with OTP code
- * 5. Disable 2FA
+ * Enrolls a Supabase-native TOTP factor (auth.mfa) rather than the old
+ * custom, app-only scheme (twoFactorAuth.ts) -- only a native factor lets
+ * the database itself require step-up (aal2) at login, which is the whole
+ * point of this migration (see nativeMfa.ts's header for the full plan).
+ *
+ * Two ways to land here:
+ * - Normally, from Security Center -- enroll a primary authenticator,
+ *   then optionally a second one as a backup.
+ * - Forced, right after a one-time legacy 2FA verification at login
+ *   (navParams.forceMfaMigration) -- this account still only has the old
+ *   custom secret; it must establish a real native factor before the
+ *   reminder banner goes away.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -17,11 +23,8 @@ import {
     Text,
     TouchableOpacity,
     StyleSheet,
-    Modal,
     ActivityIndicator,
     TextInput,
-    Platform,
-    useWindowDimensions,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useApp } from '../contexts/AppContext';
@@ -34,18 +37,13 @@ import PinConfirmModal from '../components/PinConfirmModal';
 import { showAlert, confirmAction } from '../utils/webAlert';
 import { accountDisplayName } from '../utils/storage';
 import { auditEvents } from '../utils/auditLog';
+import { formatTOTPSecret, disableTwoFactor } from '../utils/twoFactorAuth';
 import {
-    generateTOTPSecret,
-    getTwoFactorStatus,
-    verifyTOTPCode,
-    verifyTwoFactorLogin,
-    saveTwoFactorConfig,
-    loadTwoFactorConfig,
-    disableTwoFactor,
-    generateBackupCodes,
-    formatTOTPSecret,
-    getBackupCodesCount,
-} from '../utils/twoFactorAuth';
+    enrollTotpFactor,
+    verifyTotpFactor,
+    unenrollFactor,
+    listAllTotpFactors,
+} from '../utils/nativeMfa';
 
 interface SetupStep {
     step: number;
@@ -57,50 +55,57 @@ const SETUP_STEPS: SetupStep[] = [
     { step: 1, title: 'Install Authenticator', description: 'Download Google Authenticator, Authy, or Microsoft Authenticator' },
     { step: 2, title: 'Scan QR Code', description: 'Open your authenticator app and scan the QR code' },
     { step: 3, title: 'Verify Code', description: 'Enter the 6-digit code from your authenticator' },
-    { step: 4, title: 'Save Backup Codes', description: 'Download and store your backup codes safely' },
 ];
 
+type NativeFactor = { id: string; friendlyName: string; status: string };
+
 export default function TwoFactorSetupScreen() {
-    const { user, language, isDemoMode } = useApp();
+    const { user, isDemoMode, navParams, clearNavParamsFlag } = useApp();
 
-    // Modal renders via a portal on web, outside App.tsx's width constraint --
-    // see FooterNav.tsx for the reference fix. Applied here to the full-page
-    // backup codes modal so it doesn't stretch full-bleed on desktop.
-    const { width: windowWidth } = useWindowDimensions();
-    const constrainModalWidth = Platform.OS === 'web' && windowWidth >= 720;
-
-    const [status, setStatus] = useState<'disabled' | 'enabled' | 'setup'>('disabled');
+    const [factors, setFactors] = useState<NativeFactor[]>([]);
     const [loading, setLoading] = useState(true);
     const [setupStep, setSetupStep] = useState(0);
+    // Whether the enrollment currently in progress is the primary factor
+    // or the optional second (backup) one -- same QR/verify UI either way,
+    // just a different friendlyName and a different "what happens next".
+    const [isBackupEnrollment, setIsBackupEnrollment] = useState(false);
+    const [pendingFactorId, setPendingFactorId] = useState('');
+    const [qrUri, setQrUri] = useState('');
     const [secret, setSecret] = useState('');
-    const [qrCodeUrl, setQrCodeUrl] = useState('');
     const [verificationCode, setVerificationCode] = useState('');
     const [verifying, setVerifying] = useState(false);
     const [codeError, setCodeError] = useState('');
-    const [backupCodes, setBackupCodes] = useState<string[]>([]);
-    const [showBackupCodes, setShowBackupCodes] = useState(false);
-    const [backupCodesCount, setBackupCodesCount] = useState(0);
+    const [enrollError, setEnrollError] = useState('');
     // Step-up PIN re-check before disabling 2FA -- same pattern as the other
     // high-risk actions in SettingsScreen.tsx (remove team member, reset
     // business data, delete account). Disabling 2FA on an unlocked, left-
     // open device shouldn't be a single tap-to-confirm away.
     const [showDisablePin, setShowDisablePin] = useState(false);
 
+    const verifiedFactors = factors.filter(f => f.status === 'verified');
+    const hasVerifiedFactor = verifiedFactors.length > 0;
+    // Set only right after a legacy-2FA login verification, and only
+    // until this account actually has a real native factor -- see
+    // completeTwoFactorLogin (OptimizedContexts.tsx) for where it's set.
+    const forceMigration = Boolean(navParams?.forceMfaMigration) && !hasVerifiedFactor;
+
     useEffect(() => {
-        loadTwoFactorStatus();
+        loadStatus();
     }, []);
 
-    const loadTwoFactorStatus = async () => {
+    // Once a real factor exists, the migration reminder has done its job --
+    // clear the flag so it doesn't keep nagging on every future visit to
+    // this screen (e.g. to add a second factor later).
+    useEffect(() => {
+        if (hasVerifiedFactor && navParams?.forceMfaMigration) {
+            clearNavParamsFlag('forceMfaMigration');
+        }
+    }, [hasVerifiedFactor, navParams?.forceMfaMigration]);
+
+    const loadStatus = async () => {
         try {
-            const config = await loadTwoFactorConfig();
-            if (config?.status === 'enabled') {
-                setStatus('enabled');
-                setBackupCodes(config.backupCodes);
-                const count = await getBackupCodesCount();
-                setBackupCodesCount(count);
-            } else {
-                setStatus('disabled');
-            }
+            const all = await listAllTotpFactors();
+            setFactors(all);
         } catch (e) {
             console.error('Failed to load 2FA status:', e);
         } finally {
@@ -108,11 +113,17 @@ export default function TwoFactorSetupScreen() {
         }
     };
 
-    const startSetup = () => {
-        const newSecret = generateTOTPSecret(user?.email || '');
-        setSecret(newSecret.secret);
-        setQrCodeUrl(newSecret.qrCodeUrl);
-        setBackupCodes(generateBackupCodes());
+    const startSetup = async (backup: boolean) => {
+        setEnrollError('');
+        setIsBackupEnrollment(backup);
+        const result = await enrollTotpFactor(backup ? 'Backup authenticator' : 'Primary authenticator');
+        if (result.ok === false) {
+            setEnrollError(result.error);
+            return;
+        }
+        setPendingFactorId(result.factorId);
+        setQrUri(result.qrUri);
+        setSecret(result.secret);
         setSetupStep(1);
     };
 
@@ -125,28 +136,18 @@ export default function TwoFactorSetupScreen() {
 
         setVerifying(true);
         try {
-            // Verify against the in-memory secret — it hasn't been saved yet
-            const isValid = verifyTOTPCode(secret, verificationCode);
+            const isValid = await verifyTotpFactor(pendingFactorId, verificationCode);
             if (!isValid) {
                 setCodeError('The code you entered is incorrect. Please try again.');
                 return;
             }
 
-            // Save 2FA configuration
-            await saveTwoFactorConfig({
-                method: 'totp',
-                status: 'enabled',
-                secret,
-                backupCodes,
-                createdAt: new Date().toISOString(),
-                verifiedAt: new Date().toISOString(),
-            });
-
-            setStatus('enabled');
-            setSetupStep(4);
+            await loadStatus();
+            setSetupStep(isBackupEnrollment ? 0 : 3);
+            setVerificationCode('');
             if (!isDemoMode) auditEvents.twoFactorEnabled();
         } catch (e) {
-            setCodeError(`Failed to enable 2FA: ${e}`);
+            setCodeError(`Failed to verify code: ${e}`);
         } finally {
             setVerifying(false);
         }
@@ -154,8 +155,13 @@ export default function TwoFactorSetupScreen() {
 
     const doDisable2FA = async () => {
         try {
-            await disableTwoFactor();
-            setStatus('disabled');
+            await Promise.all(factors.map(f => unenrollFactor(f.id)));
+            // Clean up any lingering row from the old custom system too --
+            // a half-migrated account (old row present, no native factor)
+            // shouldn't still show as "enabled" anywhere that reads it.
+            await disableTwoFactor().catch(() => {});
+            setFactors([]);
+            setSetupStep(0);
             if (!isDemoMode) auditEvents.twoFactorDisabled();
             showAlert('2FA Disabled', 'Two-factor authentication has been disabled.');
         } catch (e) {
@@ -173,20 +179,16 @@ export default function TwoFactorSetupScreen() {
         });
     };
 
-    const downloadBackupCodes = () => {
-        const codesText = backupCodes.join('\n');
-        if (Platform.OS === 'web') {
-            const blob = new Blob([codesText], { type: 'text/plain' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'quad360-2fa-backup-codes.txt';
-            a.click();
-            URL.revokeObjectURL(url);
-            return;
-        }
-        // In production, use react-native-share or similar
-        showAlert('Backup Codes', 'Save these codes in a secure location:\n\n' + codesText);
+    const handleRemoveFactor = (factorId: string, label: string) => {
+        confirmAction(`Remove ${label}?`, 'You will no longer be able to use this authenticator to sign in.', 'Remove', async () => {
+            const ok = await unenrollFactor(factorId);
+            if (ok) {
+                await loadStatus();
+                showAlert('Removed', `${label} has been removed.`);
+            } else {
+                showAlert('Error', 'Could not remove that authenticator. Try again.');
+            }
+        });
     };
 
     if (loading) {
@@ -200,14 +202,13 @@ export default function TwoFactorSetupScreen() {
         );
     }
 
-    // setupStep !== 0 right after handleVerifyCode sets both status and
-    // setupStep together (to 'enabled' and 4) -- without this, this check
-    // would win on that very next render and the dedicated "Save Backup
-    // Codes" screen below (reached by falling through steps 0/1/2) would
-    // never be shown. A fresh mount always starts setupStep back at 0, so
-    // this still shows the normal "2FA is Enabled" screen on every later
-    // visit.
-    if (status === 'enabled' && setupStep === 0) {
+    // setupStep !== 0 right after handleVerifyCode moves past the intro --
+    // without this, this check would win on that very next render and the
+    // "Add a backup authenticator?" screen below (reached by falling
+    // through steps 0/1/2) would never be shown after enrolling a primary
+    // factor. A fresh mount always starts setupStep back at 0, so this
+    // still shows the normal "2FA is Enabled" screen on every later visit.
+    if (hasVerifiedFactor && setupStep === 0) {
         return (
             <SafeAreaView style={styles.safe}>
                 <Header />
@@ -219,20 +220,32 @@ export default function TwoFactorSetupScreen() {
                             <Icon name="check" size={28} color={Colors.income} />
                         </View>
                         <Text style={styles.statusTitle}>2FA is Enabled</Text>
-                        <Text style={styles.statusText}>Your account is protected with two-factor authentication</Text>
+                        <Text style={styles.statusText}>Your account is protected with two-factor authentication, enforced by the server -- not just this app.</Text>
                     </View>
 
-                    <View style={styles.infoCard}>
-                        <Text style={styles.infoLabel}>Backup Codes Remaining</Text>
-                        <Text style={styles.infoValue}>{backupCodesCount}</Text>
-                        <Text style={styles.infoText}>
-                            Use backup codes when you don't have access to your authenticator app
-                        </Text>
-                    </View>
+                    <Text style={styles.stepsLabel}>Your authenticators</Text>
+                    {verifiedFactors.map(f => (
+                        <View key={f.id} style={styles.factorRow}>
+                            <Icon name="smartphone" size={16} color={Colors.textSecondary} />
+                            <Text style={styles.factorLabel}>{f.friendlyName}</Text>
+                            <TouchableOpacity onPress={() => handleRemoveFactor(f.id, f.friendlyName)}>
+                                <Text style={styles.factorRemove}>Remove</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ))}
 
-                    <TouchableOpacity style={styles.btn} onPress={() => setShowBackupCodes(true)}>
-                        <Text style={styles.btnText}>View Backup Codes</Text>
-                    </TouchableOpacity>
+                    {verifiedFactors.length < 2 ? (
+                        <View style={styles.infoCard}>
+                            <Text style={styles.infoText}>
+                                You only have one authenticator. If you lose access to it, you won't be able to use a backup code to sign in -- add a second authenticator (a different device, or your password manager's TOTP support) as a safety net.
+                            </Text>
+                            <TouchableOpacity style={[styles.btn, styles.primaryBtn, { marginTop: Spacing.md }]} onPress={() => startSetup(true)}>
+                                <Text style={styles.btnText}>Add a Backup Authenticator</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ) : null}
+
+                    {enrollError ? <Text style={styles.errorText}>{enrollError}</Text> : null}
 
                     <TouchableOpacity style={[styles.btn, styles.dangerBtn]} onPress={handleDisable2FA}>
                         <Text style={styles.btnText}>Disable 2FA</Text>
@@ -261,6 +274,18 @@ export default function TwoFactorSetupScreen() {
                     <Text style={styles.title}>Two-Factor Authentication</Text>
                     <Text style={styles.subtitle}>Add an extra layer of security to your account</Text>
 
+                    {forceMigration && (
+                        <View style={styles.migrationCard}>
+                            <View style={styles.benefitTitleRow}>
+                                <Icon name="alert-triangle" size={16} color={Colors.warning} />
+                                <Text style={styles.migrationTitle}>Your 2FA needs to be re-set up</Text>
+                            </View>
+                            <Text style={styles.migrationText}>
+                                We've upgraded two-factor authentication to be enforced by the server, not just the app. Your old authenticator entry no longer works for signing in -- scan a new QR code below to finish. This takes under a minute.
+                            </Text>
+                        </View>
+                    )}
+
                     <View style={styles.benefitsCard}>
                         <View style={styles.benefitTitleRow}>
                             <Icon name="lock" size={16} color={Colors.textPrimary} />
@@ -282,7 +307,9 @@ export default function TwoFactorSetupScreen() {
                         </View>
                     ))}
 
-                    <TouchableOpacity style={styles.btn} onPress={startSetup}>
+                    {enrollError ? <Text style={styles.errorText}>{enrollError}</Text> : null}
+
+                    <TouchableOpacity style={styles.btn} onPress={() => startSetup(false)}>
                         <Text style={styles.btnText}>Start Setup</Text>
                     </TouchableOpacity>
                 </ScrollView>
@@ -301,7 +328,7 @@ export default function TwoFactorSetupScreen() {
                     <View style={styles.qrCard}>
                         <Text style={styles.qrLabel}>Open your authenticator app and scan:</Text>
                         <View style={styles.qrWrap}>
-                            <QRCode value={qrCodeUrl} size={176} backgroundColor="#ffffff" color="#000000" />
+                            <QRCode value={qrUri} size={176} backgroundColor="#ffffff" color="#000000" />
                         </View>
                     </View>
 
@@ -359,56 +386,34 @@ export default function TwoFactorSetupScreen() {
         );
     }
 
+    // Primary factor just verified -- offer the optional backup factor
+    // instead of the old "save backup codes" step (Supabase's native MFA
+    // has no recovery-code concept; a second authenticator IS the backup).
     return (
         <SafeAreaView style={styles.safe}>
             <Header />
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
-                <Text style={styles.title}>Save Backup Codes</Text>
-                <Text style={styles.subtitle}>Keep these codes in a safe place</Text>
+                <View style={styles.completedRow}>
+                    <Icon name="check-circle" size={18} color={Colors.income} />
+                    <Text style={styles.completedLabel}>Primary Authenticator Set Up!</Text>
+                </View>
 
-                <View style={styles.warningCard}>
-                    <Icon name="alert-triangle" size={20} color={Colors.warning} />
-                    <Text style={styles.warningText}>
-                        Save these backup codes. You can use them if you lose access to your authenticator app.
+                <View style={styles.benefitsCard}>
+                    <Text style={styles.benefitTitle}>Add a backup authenticator?</Text>
+                    <Text style={styles.benefitText}>
+                        If you lose access to this device, you won't be able to sign in without one. Add a second authenticator now -- a different device, or your password manager's TOTP support -- as a safety net. You can also do this later from Security Center.
                     </Text>
                 </View>
 
-                <TouchableOpacity style={styles.btn} onPress={downloadBackupCodes}>
-                    <Text style={styles.btnText}>Download Codes</Text>
+                <TouchableOpacity style={styles.btn} onPress={() => startSetup(true)}>
+                    <Text style={styles.btnText}>Add Backup Authenticator</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={[styles.btn, styles.primaryBtn]} onPress={() => setShowBackupCodes(true)}>
-                    <Text style={styles.btnText}>View Codes</Text>
+                <TouchableOpacity style={[styles.btn, styles.primaryBtn]} onPress={() => setSetupStep(0)}>
+                    <Text style={styles.btnText}>Skip for Now</Text>
                 </TouchableOpacity>
-
-                <View style={styles.completedRow}>
-                    <Icon name="check-circle" size={18} color={Colors.income} />
-                    <Text style={styles.completedLabel}>Setup Complete!</Text>
-                </View>
             </ScrollView>
             <FooterNav />
-
-            {/* Backup Codes Modal */}
-            <Modal visible={showBackupCodes} transparent animationType="slide">
-                <SafeAreaView style={styles.modalSafe}>
-                    <View style={[{ flex: 1, width: '100%' }, constrainModalWidth && styles.modalConstrainedColumn]}>
-                        <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Backup Codes</Text>
-                            <TouchableOpacity onPress={() => setShowBackupCodes(false)}>
-                                <Icon name="x" size={18} color={Colors.textMuted} />
-                            </TouchableOpacity>
-                        </View>
-                        <ScrollView style={styles.modalContent}>
-                            {backupCodes.map((code, index) => (
-                                <View key={index} style={styles.codeRow}>
-                                    <Text style={styles.codeNum}>{index + 1}.</Text>
-                                    <Text style={styles.codeText}>{code}</Text>
-                                </View>
-                            ))}
-                        </ScrollView>
-                    </View>
-                </SafeAreaView>
-            </Modal>
         </SafeAreaView>
     );
 }
@@ -434,6 +439,17 @@ const styles = StyleSheet.create({
     statusTitle: { fontSize: 18, fontWeight: 'bold', color: Colors.textPrimary, marginBottom: 4 },
     statusText: { fontSize: 13, color: Colors.textSecondary, textAlign: 'center' },
 
+    migrationCard: {
+        backgroundColor: 'rgba(245,158,11,0.1)',
+        borderWidth: 1,
+        borderColor: Colors.warning,
+        borderRadius: Radius.md,
+        padding: Spacing.lg,
+        marginBottom: Spacing.xl,
+    },
+    migrationTitle: { fontSize: 15, fontWeight: 'bold', color: Colors.textPrimary },
+    migrationText: { fontSize: 13, color: Colors.textSecondary, lineHeight: 18, marginTop: Spacing.sm },
+
     infoCard: {
         backgroundColor: Colors.surface,
         borderRadius: Radius.md,
@@ -446,6 +462,21 @@ const styles = StyleSheet.create({
     infoLabel: { fontSize: 12, color: Colors.textMuted, marginBottom: Spacing.sm },
     infoValue: { fontSize: 28, fontWeight: 'bold', color: Colors.primary, marginBottom: Spacing.sm },
     infoText: { fontSize: 13, color: Colors.textSecondary, lineHeight: 18 },
+
+    factorRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.sm,
+        backgroundColor: Colors.surface,
+        borderRadius: 10,
+        padding: Spacing.md,
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        ...Shadow.sm,
+    },
+    factorLabel: { flex: 1, fontSize: 14, fontWeight: '600', color: Colors.textPrimary },
+    factorRemove: { fontSize: 13, color: Colors.expense, fontWeight: '600' },
 
     benefitsCard: {
         backgroundColor: Colors.surface,
@@ -542,34 +573,13 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
 
-    warningCard: {
-        backgroundColor: 'rgba(245,158,11,0.1)',
-        borderWidth: 1,
-        borderColor: Colors.warning,
-        borderRadius: Radius.md,
-        padding: Spacing.lg,
-        marginBottom: Spacing.xl,
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: Spacing.md,
-    },
-    warningText: { flex: 1, fontSize: 13, color: Colors.textSecondary, lineHeight: 18 },
-
-    codeRow: {
-        flexDirection: 'row',
-        padding: Spacing.md,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.border,
-    },
-    codeNum: { fontSize: 14, color: Colors.textMuted, minWidth: 30 },
-    codeText: { fontSize: 14, fontFamily: 'monospace', color: Colors.textPrimary, flex: 1 },
-
     completedRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: Spacing.sm,
         marginTop: Spacing.xl,
+        marginBottom: Spacing.xl,
     },
     completedLabel: {
         fontSize: 18,
@@ -590,19 +600,4 @@ const styles = StyleSheet.create({
     btnText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
     dangerBtn: { backgroundColor: Colors.expense },
     primaryBtn: { backgroundColor: Colors.primary },
-
-    modalSafe: { flex: 1, backgroundColor: Colors.bg },
-    // Matches App.tsx's centeredAppColumn width.
-    modalConstrainedColumn: { maxWidth: 1040, alignSelf: 'center' },
-    modalHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: Spacing.lg,
-        paddingVertical: Spacing.md,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.border,
-    },
-    modalTitle: { fontSize: 18, fontWeight: 'bold', color: Colors.textPrimary },
-    modalContent: { flex: 1, padding: Spacing.lg },
 });
