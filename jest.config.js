@@ -8,7 +8,11 @@
 // the config the framework itself is built to need.
 module.exports = {
     preset: 'jest-expo',
-    testMatch: ['**/__tests__/**/*.test.ts'],
+    // .tsx added alongside the original .ts-only pattern so a component
+    // render test (which needs JSX) is actually discovered -- previously
+    // @testing-library/react-native was an installed, unused dependency in
+    // part because a .test.tsx file here would have been silently skipped.
+    testMatch: ['**/__tests__/**/*.test.ts', '**/__tests__/**/*.test.tsx'],
     transform: {
         '^.+\\.tsx?$': ['babel-jest', { presets: ['babel-preset-expo'] }],
     },
