@@ -21,7 +21,7 @@ import { Loan, LoanStatus, Transaction, ReadinessSnapshot, PipelineListing, Invo
 import { loadMyPipelineListings, linkListingToLoan } from '../utils/financingPipeline';
 import DateInput from '../components/DateInput';
 import MerchantFinancingSection from './MerchantFinancingSection';
-import { computeDebtOptimiser, computeDSCR, computeInterestRateShock, DSCRResult, computeUnlinkedLoanRepayments, computeLoanPaymentSplit, latestTransactionDate, computeWorkingCapitalMetrics } from '../utils/finance';
+import { computeDebtOptimiser, computeDSCR, computeInterestRateShock, DSCRResult, computeUnlinkedLoanRepayments, computeLoanPaymentSplit, latestTransactionDate, computeWorkingCapitalMetrics, formatCurrency } from '../utils/finance';
 import LoansAndDebt from '../components/LoansAndDebt';
 import { computeInventoryValue } from '../utils/stockVelocity';
 import { computeFinancialRatiosDashboard } from '../utils/financialRatiosEngine';
@@ -470,8 +470,8 @@ export default function LoansScreen() {
 
                     {/* Summary */}
                     <View style={s.summaryRow}>
-                        <SummaryCard label={t(language, 'totalOutstandingLabel')} value={`${currency}${totalDebt.toLocaleString(undefined, { maximumFractionDigits: 0 })}`} color={Colors.expense} />
-                        <SummaryCard label={t(language, 'monthlyRepaymentLabel')} value={`${currency}${totalMonthly.toLocaleString(undefined, { maximumFractionDigits: 0 })}`} color={Colors.warning} />
+                        <SummaryCard label={t(language, 'totalOutstandingLabel')} value={formatCurrency(totalDebt, currency)} color={Colors.expense} />
+                        <SummaryCard label={t(language, 'monthlyRepaymentLabel')} value={formatCurrency(totalMonthly, currency)} color={Colors.warning} />
                         <SummaryCard label={t(language, 'activeLoansLabel')} value={String(activeLoans.length)} color={Colors.textPrimary} />
                     </View>
 
@@ -1024,10 +1024,10 @@ export default function LoansScreen() {
                                                     <Icon name={!affordable || tight ? 'alert-triangle' : 'check-circle'} size={14} color={verdictColor} />
                                                     <Text style={[s.verdictText, { color: verdictColor }]}>
                                                         {!affordable
-                                                            ? `This repayment (${currency}${mPay.toFixed(0)}/mo) exceeds your current monthly profit — it would push you into a monthly loss. Consider a longer term or smaller amount.`
+                                                            ? `This repayment (${formatCurrency(mPay, currency)}/mo) exceeds your current monthly profit — it would push you into a monthly loss. Consider a longer term or smaller amount.`
                                                             : tight
                                                                 ? `Manageable but heavy: it consumes ${profitShare.toFixed(0)}% of monthly profit, leaving little buffer. A longer term lowers the monthly payment.`
-                                                                : `Affordable: leaves ${currency}${profitAfter.toLocaleString(undefined, { maximumFractionDigits: 0 })}/mo in profit after repayment.`}
+                                                                : `Affordable: leaves ${formatCurrency(profitAfter, currency)}/mo in profit after repayment.`}
                                                     </Text>
                                                 </View>
                                             );
@@ -1388,9 +1388,9 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
 
                 {/* Key metrics row */}
                 <View style={s.metricsRow}>
-                    <Metric label={t(language, 'monthlyMetricLabel')} value={`${currency}${monthly.toFixed(0)}`} />
+                    <Metric label={t(language, 'monthlyMetricLabel')} value={formatCurrency(monthly, currency)} />
                     <Metric label={t(language, 'rateMetricLabel')} value={`${loan.interestRate ?? 0}% p.a.`} />
-                    <Metric label={t(language, 'totalInterestMetricLabel')} value={`${currency}${interest.toFixed(0)}`} color={Colors.expense} />
+                    <Metric label={t(language, 'totalInterestMetricLabel')} value={formatCurrency(interest, currency)} color={Colors.expense} />
                     <Metric label={t(language, 'payoffDateMetricLabel')} value={payoffDate(loan)} />
                 </View>
                 {feeOffer && (
