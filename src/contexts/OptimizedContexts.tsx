@@ -2592,6 +2592,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (!rotateError) await saveAuthSecret(newSecret).catch(() => {});
           }
         }
+        // signInWithPassword resolves { error } instead of rejecting on bad
+        // credentials, and both branches above discard even that result --
+        // so a stale/rotated authSecret, a dropped request, or Supabase's
+        // own auth rate limit can silently leave this device's live session
+        // on whatever account (or no account) it already had, even though
+        // the PIN just typed was genuinely correct. Every financial query
+        // from here on is scoped to THAT live session, not to profile.email,
+        // so granting access without checking would be the exact same
+        // cross-account/stale-session leak finishAccountSwitch's own fix
+        // closes for the in-app account switcher (see its comment) -- just
+        // reachable through the far more common ordinary PIN unlock instead.
+        const sessionMatchesProfile = async () => {
+          const { data: { session } } = await supabase.auth.getSession().catch(() => ({ data: { session: null } } as any));
+          return !!session && session.user?.email?.trim().toLowerCase() === profile.email.trim().toLowerCase();
+        };
+        if (!(await sessionMatchesProfile()) && authSecret) {
+          // One retry before giving up -- the most common real-world cause
+          // here is a dropped request, not a genuinely wrong credential (a
+          // wrong credential comes back as a rejected/error-bearing result
+          // either way, so retrying it changes nothing for that case).
+          await supabase.auth.signInWithPassword({ email: profile.email, password: authSecret }).catch(() => {});
+        }
+        if (!(await sessionMatchesProfile())) {
+          // Correct PIN, but no safe session to grant access under --
+          // fail closed rather than silently serve whichever account
+          // happens to still be live.
+          auditEvents.loginFailed('Could not establish a secure session');
+          return false;
+        }
         // PIN was correct, but don't grant access yet if there's a 2FA
         // check still outstanding -- beginTwoFactorIfNeeded holds the
         // profile and routes to the code-entry screen instead of the
