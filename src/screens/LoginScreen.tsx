@@ -13,6 +13,7 @@ import { trackUserLoggedIn, identifyUser } from '../utils/analytics';
 import { supabase, createEphemeralAuthClient } from '../utils/supabase';
 import { savePin, saveProfile, generateAuthSecret, saveAuthSecret, loadAuthSecret, loadProfile, localProfileMatchesEmail, syncFieldEncryptionKey, registerLocalAccount, usernameToLoginEmail, loginIdentifierToEmail, isUsernameAccountEmail, accountDisplayName, enableBiometricLogin, disableBiometricLogin, isBiometricLoginEnabled, tryBiometricPin, shouldOfferBiometricLogin, markBiometricLoginPromptShown } from '../utils/storage';
 import { verifyBackupPassword, setBackupPassword } from '../utils/backupPassword';
+import { pushWebAlert } from '../components/AlertHost';
 import { Industry, BusinessSettings } from '../types';
 import { buildQuickCheckSeedTransactions } from '../utils/quickHealthCheck';
 
@@ -420,22 +421,27 @@ export default function LoginScreen() {
 
     // Alert.alert doesn't render on Expo web — every call site in this screen
     // used it unguarded, so PIN/email validation errors and reset/join-team
-    // outcomes silently no-opped on web with zero visible feedback. This
-    // mirrors the window.alert/window.confirm fallback already used in the
-    // "email already registered" branch below.
+    // outcomes silently no-opped on web with zero visible feedback.
+    //
+    // The web branch used to fall back to window.confirm/window.alert, which
+    // webAlert.ts's own showAlert deliberately avoids (see its header
+    // comment): those browser dialogs can only ever show generic "OK"/
+    // "Cancel" text, never a button's real label ("Verify Email", "Try
+    // Again"), and are silently suppressed entirely in a standalone
+    // (home-screen-installed) PWA on iOS and several in-app webview
+    // wrappers -- a real user hit exactly the mislabeled-button version of
+    // this on their phone (generic "Cancel"/"OK" instead of "Try Again"/
+    // "Verify Email" on the new-device sign-in prompt). Routing through the
+    // same AlertHost modal every other screen's showAlert/confirmAction
+    // already uses fixes both: real button text, and a dialog that can't be
+    // silently eaten by the host.
     const showAlert = (
         title: string,
         message: string,
         buttons?: { text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }[],
     ) => {
         if (Platform.OS === 'web') {
-            const actionable = buttons?.filter(b => b.style !== 'cancel') ?? [];
-            if (buttons && buttons.length > 1 && actionable.length >= 1) {
-                if (window.confirm(`${title}\n\n${message}`)) actionable[0].onPress?.();
-            } else {
-                window.alert(`${title}\n\n${message}`);
-                buttons?.[0]?.onPress?.();
-            }
+            pushWebAlert({ title, message, buttons: buttons ?? [{ text: 'OK' }] });
             return;
         }
         Alert.alert(title, message, buttons);
