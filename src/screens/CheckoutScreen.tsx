@@ -38,8 +38,20 @@ const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
 const RECENT_SALES_LOOKBACK = 60;
 
 export default function CheckoutScreen() {
-    const { inventory, services, transactions, staff, stockAdjustments, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId, openTabs, addOpenTab, updateOpenTabLines, closeOpenTab, isDemoMode } = useApp();
+    const { inventory: allInventoryItems, services, transactions, staff, stockAdjustments, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId, openTabs, addOpenTab, updateOpenTabLines, closeOpenTab, isDemoMode } = useApp();
     const hydrated = useAppReady();
+    // Stock is genuinely separate per location (same SKU at two shops is two
+    // real piles, not one record two locations happened to touch -- see
+    // InventoryScreen's own `inventory` memo for the full reasoning this
+    // mirrors). Without this filter, a sale rung up at Location A could
+    // scan/add/sell a product whose single shared InventoryItem row is
+    // physically Location B's stock, decrementing B while the Transaction is
+    // tagged A. With "All Locations" selected (selectedLocationId is null),
+    // nothing changes from before this feature shipped.
+    const inventory = useMemo(
+        () => selectedLocationId ? allInventoryItems.filter(i => i.locationId === selectedLocationId) : allInventoryItems,
+        [allInventoryItems, selectedLocationId],
+    );
     // A service-only business starts on Services, a product-only one on
     // Products -- 'both' (the common case: a salon that also sells retail
     // product) starts on Products but either tab is always reachable.
@@ -257,10 +269,17 @@ export default function CheckoutScreen() {
             return;
         }
         recordingReturnRef.current = true;
+        // Refund at the price actually charged on this sale (tx.amount is
+        // already net of any line discount -- see buildCheckoutResult's
+        // lineAmounts), not today's catalog sellingPrice, which may have
+        // moved since. Falls back to undefined (today's price) only if this
+        // sale somehow has no units/amount to derive a per-unit price from.
+        const actualUnitPrice = tx.unitsSold ? tx.amount / tx.unitsSold : undefined;
         addStockAdjustment(tx.inventoryItemId!, 'return', qty, localDateStr(), {
             refundIssued: returnRefund,
             note: returnNote.trim() || undefined,
             saleTransactionId: tx.id,
+            actualUnitPrice,
         });
         setReturningTxId(null);
         showAlert('Return recorded', `${qty} unit${qty === 1 ? '' : 's'} added back to stock.${returnRefund ? ' Refund logged as an expense.' : ''}`);

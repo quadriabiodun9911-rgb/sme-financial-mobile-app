@@ -598,7 +598,7 @@ export default function InventoryScreen() {
     const submitForm = () => {
         if (savingItemRef.current) return;
         const qty = parseFloat(form.quantity);
-        const cost = parseFloat(form.costPrice);
+        const costRaw = parseFloat(form.costPrice);
         const sell = parseFloat(form.sellingPrice);
         // Not `|| 5` -- that silently overwrote an explicit, meaningful "0"
         // (only alert when this item is completely out of stock) back to 5
@@ -609,7 +609,17 @@ export default function InventoryScreen() {
 
         if (!form.name.trim()) { showAlert('Validation', 'Item name is required.'); return; }
         if (isNaN(qty) || qty < 0) { showAlert('Validation', 'Enter a valid quantity.'); return; }
-        if (isNaN(cost) || cost < 0) { showAlert('Validation', 'Enter a valid cost price.'); return; }
+        // A role without canSeeMargins never sees the cost-price field above
+        // (it's hidden, not just blanked), so it can't be validated the same
+        // way: editing an existing item still carries its real cost through
+        // untouched (form.costPrice was prefilled by openEdit before this
+        // modal ever rendered for them), but a brand-new item has nothing
+        // to prefill, and blocking the add over a field they have no way to
+        // fill in would lock staff out of adding stock entirely. Falls back
+        // to 0 in that case -- the owner/accountant can set the real cost
+        // later from their own view of this same screen.
+        if (canSeeMargins && (isNaN(costRaw) || costRaw < 0)) { showAlert('Validation', 'Enter a valid cost price.'); return; }
+        const cost = !isNaN(costRaw) && costRaw >= 0 ? costRaw : 0;
         if (isNaN(sell) || sell < 0) { showAlert('Validation', 'Enter a valid selling price.'); return; }
         savingItemRef.current = true;
 
@@ -1708,14 +1718,28 @@ export default function InventoryScreen() {
                                 onChangeText={v => setForm(f => ({ ...f, unit: v }))}
                             />
                         </View>
-                        <TextInput
-                            style={styles.input}
-                            placeholder={`Cost price per unit (${currency})`}
-                            placeholderTextColor={Colors.textMuted}
-                            keyboardType="decimal-pad"
-                            value={form.costPrice}
-                            onChangeText={v => setForm(f => ({ ...f, costPrice: v }))}
-                        />
+                        {/* Cost price is P&L data (same canSeeMargins this screen
+                            already gates Cost/unit, Margin and Stock Value behind
+                            in the list view) -- a 'staff' role is documented
+                            app-wide as having no visibility into P&L, so this
+                            field is hidden from them rather than just display-only
+                            elsewhere while staying freely editable here. Hiding it
+                            leaves `form.costPrice` itself untouched, so editing an
+                            existing item preserves its real cost unchanged
+                            (openEdit already prefilled it before this ever
+                            renders) -- submitForm's own validation is relaxed to
+                            match, for the new-item case where there's nothing to
+                            prefill. */}
+                        {canSeeMargins && (
+                            <TextInput
+                                style={styles.input}
+                                placeholder={`Cost price per unit (${currency})`}
+                                placeholderTextColor={Colors.textMuted}
+                                keyboardType="decimal-pad"
+                                value={form.costPrice}
+                                onChangeText={v => setForm(f => ({ ...f, costPrice: v }))}
+                            />
+                        )}
                         <TextInput
                             style={styles.input}
                             placeholder={`Selling price per unit (${currency})`}
@@ -1804,8 +1828,13 @@ export default function InventoryScreen() {
                         )}
 
                         {/* Margin preview — same "harmful gets a fix" pattern as the
-                            rest of the app, applied to what this item actually earns. */}
-                        {(() => {
+                            rest of the app, applied to what this item actually earns.
+                            Gated behind canSeeMargins same as the cost-price field
+                            above: without it, editing an existing item would still
+                            compute and show this from the item's real cost that was
+                            prefilled into form.costPrice by openEdit before the
+                            field was hidden, even though the input itself is gone. */}
+                        {canSeeMargins && (() => {
                             const cost = parseFloat(form.costPrice);
                             const sell = parseFloat(form.sellingPrice);
                             if (isNaN(cost) || isNaN(sell) || sell <= 0) return null;
@@ -1921,24 +1950,37 @@ export default function InventoryScreen() {
                                             </Text>
                                             <Text style={[styles.previewVal, { fontWeight: '700', color: Colors.income }]}>{currency}{revenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
                                         </View>
-                                        <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>Cost of goods sold</Text>
-                                            <Text style={[styles.previewVal, { color: Colors.expense }]}>−{currency}{cogs.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
-                                        </View>
-                                        <View style={styles.previewRow}>
-                                            <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Gross profit</Text>
-                                            <Text style={[styles.previewVal, { fontWeight: '700', color: grossProfit >= 0 ? Colors.income : Colors.expense }]}>
-                                                {currency}{grossProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                                            </Text>
-                                        </View>
-                                        <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>Margin</Text>
-                                            <Text style={[styles.previewVal, { color: marginColor(marginPct) }]}>{marginPct.toFixed(1)}%</Text>
-                                        </View>
+                                        {/* COGS/Gross profit/Margin are P&L data derived from
+                                            cost price -- same canSeeMargins gate the list view
+                                            already applies to Cost/unit, Margin and Stock Value,
+                                            applied here too. Subtotal/Discount/Revenue above stay
+                                            visible to every role: that's just the sale amount the
+                                            customer is charged, not cost-derived. */}
+                                        {canSeeMargins && (
+                                            <>
+                                                <View style={styles.previewRow}>
+                                                    <Text style={styles.previewLabel}>Cost of goods sold</Text>
+                                                    <Text style={[styles.previewVal, { color: Colors.expense }]}>−{currency}{cogs.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+                                                </View>
+                                                <View style={styles.previewRow}>
+                                                    <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Gross profit</Text>
+                                                    <Text style={[styles.previewVal, { fontWeight: '700', color: grossProfit >= 0 ? Colors.income : Colors.expense }]}>
+                                                        {currency}{grossProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.previewRow}>
+                                                    <Text style={styles.previewLabel}>Margin</Text>
+                                                    <Text style={[styles.previewVal, { color: marginColor(marginPct) }]}>{marginPct.toFixed(1)}%</Text>
+                                                </View>
+                                            </>
+                                        )}
                                     </View>
                                 )}
 
-                                {discAmount > 0 && normalGrossProfit > 0 && !belowCost && (
+                                {/* Both warnings below quote gross-profit/cost figures directly
+                                    in their text, so they're gated the same as the rows above
+                                    rather than just display-only everywhere else. */}
+                                {canSeeMargins && discAmount > 0 && normalGrossProfit > 0 && !belowCost && (
                                     <View style={[styles.marginPreview, { borderColor: Colors.warning }]}>
                                         <View style={styles.marginPreviewNoteRow}>
                                             <Icon name="alert-triangle" size={12} color={Colors.warning} />
@@ -1948,7 +1990,7 @@ export default function InventoryScreen() {
                                         </View>
                                     </View>
                                 )}
-                                {belowCost && (
+                                {canSeeMargins && belowCost && (
                                     <View style={[styles.marginPreview, { borderColor: Colors.expense }]}>
                                         <View style={styles.marginPreviewNoteRow}>
                                             <Icon name="alert-triangle" size={12} color={Colors.expense} />
