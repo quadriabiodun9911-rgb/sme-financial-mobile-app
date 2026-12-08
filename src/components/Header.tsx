@@ -14,6 +14,7 @@ import { ForecastAlert } from '../types/forecast';
 import { sendCashFlowAlert, sendOverdueInvoiceAlert } from '../utils/whatsappIntegration';
 import { ROLE_DISPLAY_LABEL } from '../utils/rolePermissions';
 import { accountDisplayName, createBusiness, getAuthUserId, getWorkspaceOwnerId, getBusinessNameForOwner } from '../utils/storage';
+import { showAlert } from '../utils/webAlert';
 import { t } from '../utils/i18n';
 
 const DISMISSED_ALERTS_KEY = '@quad360/dismissed_alerts';
@@ -43,7 +44,18 @@ export default function Header() {
         setSwitchingTo(email);
         try {
             const result = await switchAccountDirect(email);
-            if (result === 'ok') setSwitcherOpen(false);
+            if (result === 'ok') {
+                setSwitcherOpen(false);
+            } else {
+                // switchAccountDirect now aborts (rather than silently
+                // continuing under the wrong account's cloud session) when
+                // its own re-sign-in doesn't land -- a stale/rotated device
+                // secret, a dropped request, or Supabase's own rate limit
+                // after a few quick switches. Without this, the switcher
+                // just sat there with no feedback, indistinguishable from a
+                // successful switch that happened to leave the sheet open.
+                showAlert('Could Not Switch Accounts', 'Please try again in a moment.');
+            }
         } finally {
             setSwitchingTo(null);
         }

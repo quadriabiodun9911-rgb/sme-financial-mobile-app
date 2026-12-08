@@ -2277,6 +2277,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (secret) {
       await supabase.auth.signInWithPassword({ email, password: secret }).catch(() => {});
     }
+    // signInWithPassword resolves { error } instead of rejecting on bad
+    // credentials, and the call above discards even that -- so a transient
+    // failure (a stale/rotated authSecret, a dropped request, Supabase's
+    // own auth rate limit after a few quick switches) silently leaves this
+    // browser's live Supabase session on the OUTGOING account instead of
+    // the target. Nothing past this point would ever notice: getWorkspaceOwnerId()
+    // (storage.ts) derives every single financial query's user_id from
+    // supabase.auth.getSession(), not from the email we're trying to switch
+    // to, so every load below would keep fetching, decrypting and
+    // displaying the PREVIOUS account's real Profit/Cash/Health-Score data
+    // under the new account's name in the header -- exactly the
+    // same-numbers-different-email cross-account leak this guards against.
+    // The profile.email check further down can't catch this: it only reads
+    // the LOCAL profile switchLocalAccount/switchLocalAccountDirect already
+    // mirrored into the active slot before this function ever ran, which is
+    // true regardless of whether the cloud session actually moved.
+    const { data: { session: switchedSession } } = await supabase.auth.getSession().catch(() => ({ data: { session: null } } as any));
+    if (!switchedSession || switchedSession.user?.email?.trim().toLowerCase() !== email.trim().toLowerCase()) {
+      return 'not-found';
+    }
     await syncFieldEncryptionKey().catch(() => {});
     const profile = await loadProfile();
     // storage.ts's switchLocalAccount/switchLocalAccountDirect are expected
