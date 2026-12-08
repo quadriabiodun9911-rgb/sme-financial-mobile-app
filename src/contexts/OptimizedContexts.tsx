@@ -330,7 +330,15 @@ interface FinanceContextValue {
     kind: 'return' | 'damaged',
     quantity: number,
     date: string,
-    options?: { refundIssued?: boolean; note?: string; saleTransactionId?: string },
+    // actualUnitPrice: the per-unit amount actually collected on the
+    // original sale (after any line discount), used instead of the item's
+    // CURRENT sellingPrice when computing a 'return' refund -- a return
+    // must refund what the customer actually paid, not today's catalog
+    // price, which may have changed since the sale. Omit it for a return
+    // raised with no originating sale (e.g. a plain stock-count correction
+    // from Inventory), where "value at current price" is the only price
+    // there is.
+    options?: { refundIssued?: boolean; note?: string; saleTransactionId?: string; actualUnitPrice?: number },
   ) => void;
 
   // True once this provider's own async load (AsyncStorage + Supabase) has
@@ -952,9 +960,16 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           // property on this same object literal, not a locally named
           // function, so it isn't callable from here.
           refundTransactionId = genId();
+          // Refund what was actually collected on the original sale
+          // (options.actualUnitPrice, threaded in by the caller from that
+          // sale's own recorded amount), not today's catalog sellingPrice --
+          // the two can diverge any time the price has since changed. Falls
+          // back to the current sellingPrice only when there's no
+          // originating sale to read a real price from.
+          const refundUnitPrice = options?.actualUnitPrice ?? (item.sellingPrice || 0);
           const refundTx: Transaction = {
             id: refundTransactionId, type: 'expense', category: 'Sales Returns & Refunds',
-            amount: quantity * (item.sellingPrice || 0), description: `Refund — ${item.name}`,
+            amount: quantity * refundUnitPrice, description: `Refund — ${item.name}`,
             date, status: 'paid', locationId: item.locationId,
           };
           if (!isDemoMode) trackTransactionAdded(refundTx.type, refundTx.amount, settingsForFinance?.settings?.currency ?? '₦');
