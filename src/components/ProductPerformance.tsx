@@ -5,6 +5,7 @@ import { Shadow } from '../theme/tokens';
 import { Transaction, InventoryItem } from '../types';
 import { computeInventoryValue, computeStockVelocity } from '../utils/stockVelocity';
 import { computeMarginPct } from '../utils/priceHistory';
+import { latestTransactionDate } from '../utils/finance';
 import BarList from './BarList';
 import NextStepLink from './NextStepLink';
 import { useApp } from '../contexts/AppContext';
@@ -91,6 +92,10 @@ export default function ProductPerformance({ transactions, inventory, currency }
             categoryMap.get(category)!.inventoryItems.push(item);
         }
 
+        // Anchored to the business's own data timeline, not the real
+        // device clock -- see latestTransactionDate's own comment.
+        const velocityReferenceDate = latestTransactionDate(transactions) ?? new Date();
+
         // Calculate metrics for each category
         const metrics: ProductMetrics[] = Array.from(categoryMap.entries()).map(([category, data]) => {
             const revenue = data.revenue;
@@ -103,7 +108,7 @@ export default function ProductPerformance({ transactions, inventory, currency }
             // own velocity badges and the Pricing tab's scenarios use, summed
             // across every item in this category.
             const unitsPerDay = data.inventoryItems.reduce(
-                (sum, item) => sum + computeStockVelocity(item, transactions).avgDailyUnitsSold, 0
+                (sum, item) => sum + computeStockVelocity(item, transactions, 30, velocityReferenceDate).avgDailyUnitsSold, 0
             );
 
             return {

@@ -35,7 +35,7 @@ import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import Icon, { IconName } from '../components/ui/Icon';
-import { getMonthlyExpenseAverage, formatCurrency } from '../utils/finance';
+import { getMonthlyExpenseAverage, formatCurrency, latestTransactionDate } from '../utils/finance';
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
 import { computeProductPriceTrends, ProductPriceTrendPattern } from '../utils/productPriceTrend';
 import { computeExternalFactorsPanel } from '../utils/externalFactorsPanel';
@@ -195,7 +195,7 @@ export default function BusinessResilienceScreen() {
 
     const monthlyUnitsSold = useMemo(() => {
         if (!selectedItem) return 0;
-        const velocity = computeStockVelocity(selectedItem, transactions, 30);
+        const velocity = computeStockVelocity(selectedItem, transactions, 30, latestTransactionDate(transactions) ?? new Date());
         return velocity.tier === 'no-data' ? 0 : Math.round(velocity.avgDailyUnitsSold * 30);
     }, [selectedItem, transactions]);
 

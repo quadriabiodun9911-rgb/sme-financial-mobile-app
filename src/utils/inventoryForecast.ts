@@ -8,6 +8,7 @@
 
 import { InventoryItem, Transaction } from '../types';
 import { computeInventoryValue, computeStockVelocity } from './stockVelocity';
+import { latestTransactionDate } from './finance';
 
 export interface InventoryForecast {
     currentInventoryValue: number;
@@ -54,8 +55,9 @@ export function computeInventoryForecast(
     // 'no-data' items (nothing sold recently through Sell) are excluded --
     // there's no honest velocity to project a stock-out date from, so they
     // shouldn't silently count as "at risk" or "not at risk" either way.
+    const velocityReferenceDate = latestTransactionDate(transactions) ?? new Date();
     const atRiskItemCount = inventory.filter(item => {
-        const v = computeStockVelocity(item, transactions);
+        const v = computeStockVelocity(item, transactions, 30, velocityReferenceDate);
         return v.tier !== 'no-data' && v.daysOfStockLeft <= LOW_STOCK_WINDOW_DAYS;
     }).length;
 

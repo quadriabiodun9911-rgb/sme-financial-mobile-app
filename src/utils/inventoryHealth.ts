@@ -13,6 +13,7 @@
 
 import { InventoryItem, Transaction } from '../types';
 import { computeInventoryValue, computeStockVelocity } from './stockVelocity';
+import { latestTransactionDate } from './finance';
 import {
     computeInventoryDecisions,
     summarizeInventoryDecisions,
@@ -63,8 +64,9 @@ export function computeInventoryHealth(
     }
 
     const totalValue = computeInventoryValue(inventory);
+    const velocityReferenceDate = latestTransactionDate(transactions) ?? new Date();
     const slowMovingValue = inventory
-        .filter(item => computeStockVelocity(item, transactions).tier === 'slow')
+        .filter(item => computeStockVelocity(item, transactions, 30, velocityReferenceDate).tier === 'slow')
         .reduce((sum, item) => sum + item.quantity * (item.costPrice ?? 0), 0);
     const slowMovingPct = totalValue > 0 ? (slowMovingValue / totalValue) * 100 : 0;
 

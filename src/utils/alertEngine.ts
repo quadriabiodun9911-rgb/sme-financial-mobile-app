@@ -837,9 +837,10 @@ export class AlertEngine {
    */
   private detectStockoutRiskAlerts(): ForecastAlert[] {
     const alerts: ForecastAlert[] = [];
+    const referenceDate = latestTransactionDate(this.transactions) ?? new Date();
 
     for (const item of this.inventory) {
-      const velocity = computeStockVelocity(item, this.transactions);
+      const velocity = computeStockVelocity(item, this.transactions, 30, referenceDate);
       if (velocity.tier !== 'fast') continue;
 
       const daysLeft = Math.round(velocity.daysOfStockLeft);
@@ -872,9 +873,10 @@ export class AlertEngine {
    */
   private detectSlowMovingInventoryAlerts(): ForecastAlert[] {
     const alerts: ForecastAlert[] = [];
+    const referenceDate = latestTransactionDate(this.transactions) ?? new Date();
 
     for (const item of this.inventory) {
-      const velocity = computeStockVelocity(item, this.transactions);
+      const velocity = computeStockVelocity(item, this.transactions, 30, referenceDate);
       if (velocity.tier !== 'slow') continue;
 
       alerts.push({

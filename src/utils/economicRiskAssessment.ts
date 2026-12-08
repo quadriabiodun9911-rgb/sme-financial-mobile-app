@@ -300,7 +300,7 @@ function computeInventoryRiskCategory(inventory: InventoryItem[], transactions: 
         return unavailableCategory('inventory', 'Inventory Exposure', 'No inventory recorded.');
     }
 
-    const slowValue = computeSlowMovingValue(inventory, transactions);
+    const slowValue = computeSlowMovingValue(inventory, transactions, latestTransactionDate(transactions) ?? new Date());
     const slowPct = (slowValue / totalValue) * 100;
     const exposureScore = clamp100(slowPct >= 60 ? 100 : (slowPct / 60) * 100);
     const impactScore = clamp100(cashBalance > 0 ? (slowValue / cashBalance) * 100 : (slowValue > 0 ? 100 : 0));

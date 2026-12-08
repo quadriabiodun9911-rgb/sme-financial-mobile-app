@@ -35,7 +35,7 @@
  */
 
 import { Transaction, InventoryItem } from '../types';
-import { computeSupplierConcentration, computeWorkingCapitalMetrics } from './finance';
+import { computeSupplierConcentration, computeWorkingCapitalMetrics, latestTransactionDate } from './finance';
 import { computeExpenseLeaks } from './expenseLeakDetection';
 import { computeCostExposure } from './costExposure';
 import { computeStockVelocity } from './stockVelocity';
@@ -200,7 +200,7 @@ export function computeSupplierIntelligence(
     }
     const inventoryTurnover: SupplierInventoryTurnover[] = Array.from(bySupplierInventory.entries())
         .map(([supplier, items]) => {
-            const velocities = items.map(i => computeStockVelocity(i, transactions));
+            const velocities = items.map(i => computeStockVelocity(i, transactions, 30, latestTransactionDate(transactions) ?? new Date()));
             const fastMovingCount = velocities.filter(v => v.tier === 'fast').length;
             const slowMovingCount = velocities.filter(v => v.tier === 'slow').length;
             return {

@@ -33,7 +33,7 @@
  */
 
 import { Transaction, Asset, InventoryItem, StaffMember, Loan, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown } from '../types';
-import { computeEnhancedPnL, scoreProfitabilityMargin, scoreCashConversionCycle, scoreSlowMovingInventoryPct, computeWorkingCapitalMetrics, RiskScore } from './finance';
+import { computeEnhancedPnL, scoreProfitabilityMargin, scoreCashConversionCycle, scoreSlowMovingInventoryPct, computeWorkingCapitalMetrics, RiskScore, latestTransactionDate } from './finance';
 import { computeStockVelocity, computeInventoryValue } from './stockVelocity';
 import { computeLaborProductivity } from './laborProductivity';
 import { computeQualityOfGrowth } from './qualityOfGrowth';
@@ -179,7 +179,7 @@ export function computeProductivityAssessment(
     } else {
         const totalValue = computeInventoryValue(inventory);
         const slowValue = inventory
-            .filter(i => computeStockVelocity(i, transactions).tier === 'slow')
+            .filter(i => computeStockVelocity(i, transactions, 30, latestTransactionDate(transactions) ?? new Date()).tier === 'slow')
             .reduce((s, i) => s + i.quantity * (i.costPrice ?? 0), 0);
         const slowPct = totalValue > 0 ? (slowValue / totalValue) * 100 : 0;
         inventoryFactor = {

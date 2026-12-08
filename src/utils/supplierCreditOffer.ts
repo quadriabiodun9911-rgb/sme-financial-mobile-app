@@ -80,7 +80,7 @@ export function computeSupplierCreditOfferAssessment(
     let marginPct: number | undefined;
 
     if (item) {
-        const velocity = computeStockVelocity(item, transactions);
+        const velocity = computeStockVelocity(item, transactions, 30, now);
         if (velocity.avgDailyUnitsSold > 0 && item.costPrice > 0) {
             const estimatedUnits = offer.amount / item.costPrice;
             daysToSellThrough = estimatedUnits / velocity.avgDailyUnitsSold;

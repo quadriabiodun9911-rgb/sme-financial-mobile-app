@@ -1011,9 +1011,18 @@ export function computeAgingBuckets(
     transactions: Transaction[],
     type: 'income' | 'expense',
     invoices: Invoice[] = [],
-    writeOffs: ReceivableWriteOff[] = []
+    writeOffs: ReceivableWriteOff[] = [],
+    // Same now/reference-date pattern every sibling trailing-window
+    // function in this codebase uses (see latestTransactionDate's own
+    // comment) -- defaults to the real device clock so existing callers
+    // that haven't been threaded yet keep their current behaviour, but lets
+    // a caller that's already anchored to a consistent reference date
+    // (e.g. computeDiscretionaryCash, computeFundingGapDiagnosis) judge
+    // "how overdue is this" against that SAME date, not a second,
+    // independently-ticking real clock that can silently disagree with it.
+    now: Date = new Date()
 ): AgingBucket[] {
-    const today = new Date();
+    const today = new Date(now);
     today.setHours(0, 0, 0, 0);
 
     const pending = type === 'income'
@@ -2141,7 +2150,7 @@ export function computeRiskScore(
     if (inventory.length > 0) {
         const totalValue = inventory.reduce((s, i) => s + i.quantity * (i.costPrice ?? 0), 0);
         const slowValue = inventory
-            .filter(i => computeStockVelocity(i, transactions).tier === 'slow')
+            .filter(i => computeStockVelocity(i, transactions, 30, riskScoreReferenceDate).tier === 'slow')
             .reduce((s, i) => s + i.quantity * (i.costPrice ?? 0), 0);
         const slowPct = totalValue > 0 ? (slowValue / totalValue) * 100 : 0;
         inventoryScore = scoreSlowMovingInventoryPct(slowPct);

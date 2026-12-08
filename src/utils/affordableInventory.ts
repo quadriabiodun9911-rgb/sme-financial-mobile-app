@@ -60,6 +60,6 @@ export function computeAffordableInventoryLevel(
         maxAffordableSpend,
         alreadyTightRunway: Number.isFinite(runway.runwayDays) && runway.runwayDays < safeRunwayDays,
         currentInventoryValue: computeInventoryValue(items),
-        slowMovingValue: computeSlowMovingValue(items, transactions),
+        slowMovingValue: computeSlowMovingValue(items, transactions, now),
     };
 }

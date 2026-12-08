@@ -17,6 +17,7 @@
 
 import { InventoryItem, Transaction } from '../types';
 import { computeStockVelocity } from './stockVelocity';
+import { latestTransactionDate } from './finance';
 
 export interface ProductPricingRow {
     itemId: string;
@@ -60,9 +61,10 @@ export function computeInventoryPricingScenario(
 ): InventoryPricingScenarioResult {
     const activeItems = items.filter(i => i.quantity >= 0);
     const clampedVolumeLoss = Math.max(0, Math.min(99, volumeLossPct || 0));
+    const velocityReferenceDate = latestTransactionDate(transactions) ?? new Date();
 
     const rows: ProductPricingRow[] = activeItems.map(item => {
-        const velocity = computeStockVelocity(item, transactions, windowDays);
+        const velocity = computeStockVelocity(item, transactions, windowDays, velocityReferenceDate);
         const hasSalesData = velocity.tier !== 'no-data';
         const monthlyUnits = velocity.avgDailyUnitsSold * DAYS_PER_MONTH;
 
@@ -139,9 +141,10 @@ export function computeRequiredUniformPriceChange(
     windowDays: number = 30,
 ): RequiredPriceChangeResult {
     const clampedVolumeLoss = Math.max(0, Math.min(99, volumeLossPct || 0));
+    const velocityReferenceDate = latestTransactionDate(transactions) ?? new Date();
     const tracked = items
         .map(item => {
-            const velocity = computeStockVelocity(item, transactions, windowDays);
+            const velocity = computeStockVelocity(item, transactions, windowDays, velocityReferenceDate);
             return { item, monthlyUnits: velocity.avgDailyUnitsSold * DAYS_PER_MONTH, hasSalesData: velocity.tier !== 'no-data' };
         })
         .filter(t => t.hasSalesData && t.monthlyUnits > 0);

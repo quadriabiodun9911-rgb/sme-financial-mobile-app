@@ -121,7 +121,7 @@ export function computeFundingGapDiagnosis(
 
     const fmt = (n: number) => `${currency}${Math.round(n).toLocaleString()}`;
 
-    const slowMovingValue = computeSlowMovingValue(inventory, transactions);
+    const slowMovingValue = computeSlowMovingValue(inventory, transactions, now);
     const inventoryPctOfGap = (slowMovingValue / gapAmount) * 100;
     const inventorySignal: FundingGapCauseSignal = {
         cause: 'inventory', label: 'Cash trapped in slow-moving stock',
@@ -130,7 +130,7 @@ export function computeFundingGapDiagnosis(
         detail: `${fmt(slowMovingValue)} sitting in slow-moving inventory -- ${inventoryPctOfGap.toFixed(0)}% of the ${fmt(gapAmount)} gap.`,
     };
 
-    const receivablesBuckets = computeAgingBuckets(transactions, 'income', invoices);
+    const receivablesBuckets = computeAgingBuckets(transactions, 'income', invoices, [], now);
     const slowReceivables = receivablesBuckets.filter(b => b.label === '61–90 days' || b.label === '90+ days').reduce((s, b) => s + b.total, 0);
     const receivablesPctOfGap = (slowReceivables / gapAmount) * 100;
     const receivablesSignal: FundingGapCauseSignal = {

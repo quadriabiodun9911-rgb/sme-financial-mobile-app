@@ -18,7 +18,7 @@
 
 import { Asset, FinancingProductType, Invoice, Transaction, InventoryItem } from '../types';
 import { FinancingFitInput } from './financingFit';
-import { computeAssetsNearingReplacement } from './finance';
+import { computeAssetsNearingReplacement, latestTransactionDate } from './finance';
 import { ReadinessTrend } from './readinessHistory';
 import { computeStockVelocity } from './stockVelocity';
 import { computeSeasonalityPattern } from './seasonality';
@@ -110,7 +110,7 @@ export function recommendFinancingTypes(input: FinancingRecommendationInput, cur
     // position": the textbook PO-financing scenario, whether the next
     // order is a confirmed customer commitment or just clearly needed to
     // keep shelves full.
-    const fastMovingItems = inventory.filter(i => computeStockVelocity(i, transactions).tier === 'fast');
+    const fastMovingItems = inventory.filter(i => computeStockVelocity(i, transactions, 30, latestTransactionDate(transactions) ?? new Date()).tier === 'fast');
     if (fastMovingItems.length > 0) {
         recs.push({
             productType: 'trade_finance',
