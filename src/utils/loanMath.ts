@@ -79,10 +79,23 @@ export function nextLoanPaymentDueDate(loan: LoanScheduleInput): Date {
   return addMonthsClamped(start, paid + 1);
 }
 
-/** Whole days between now and the next due date -- negative once overdue. */
+/**
+ * Whole days between today and the next due date -- negative once overdue.
+ *
+ * `nextLoanPaymentDueDate` always returns local midnight of the due date, so
+ * this must diff it against today's local midnight, not the live `now`
+ * timestamp -- otherwise, at any time after midnight on the due date itself,
+ * `due - now` is a small negative fraction of a day and `Math.floor` rounds
+ * it down to -1, flagging the payment "1 day overdue" hours after it became
+ * due but before the due date has actually elapsed. Same fix already applied
+ * to invoice aging in getInvoicesDueForReminder (invoiceReminders.ts): anchor
+ * both sides to local midnight so a payment only goes overdue starting the
+ * day after it was due.
+ */
 export function daysUntilLoanPaymentDue(loan: LoanScheduleInput, now: Date = new Date()): number {
   const due = nextLoanPaymentDueDate(loan);
-  return Math.floor((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 export function isLoanPaymentOverdue(loan: { status: string } & LoanScheduleInput, now: Date = new Date()): boolean {

@@ -60,6 +60,23 @@ describe('daysUntilLoanPaymentDue', () => {
         const loan = { startDate: isoMonthsAgo(0) }; // due in ~1 month
         expect(daysUntilLoanPaymentDue(loan)).toBeGreaterThan(0);
     });
+
+    it('is 0, not negative, at any time of day on the due date itself', () => {
+        // Regression: nextLoanPaymentDueDate returns local midnight of the
+        // due date, but this used to diff it against the live `now`
+        // timestamp instead of today's local midnight. Due 2026-02-05,
+        // checked at 2026-02-05T10:00 -- `due - now` is a small negative
+        // fraction of a day, and Math.floor used to round that down to -1,
+        // flagging the payment overdue hours after it became due but before
+        // the due date had actually elapsed.
+        const loan = { startDate: '2026-01-05' }; // due 2026-02-05, no payments logged
+        expect(daysUntilLoanPaymentDue(loan, new Date(2026, 1, 5, 0, 0, 0))).toBe(0);
+        expect(daysUntilLoanPaymentDue(loan, new Date(2026, 1, 5, 10, 0, 0))).toBe(0);
+        expect(daysUntilLoanPaymentDue(loan, new Date(2026, 1, 5, 23, 59, 59))).toBe(0);
+        // The day before is still +1; the day after is -1 (genuinely overdue).
+        expect(daysUntilLoanPaymentDue(loan, new Date(2026, 1, 4, 23, 59, 59))).toBe(1);
+        expect(daysUntilLoanPaymentDue(loan, new Date(2026, 1, 6, 0, 0, 1))).toBe(-1);
+    });
 });
 
 describe('isLoanPaymentOverdue', () => {
@@ -76,5 +93,11 @@ describe('isLoanPaymentOverdue', () => {
     it('is false before the due date arrives', () => {
         const loan = { status: 'active', startDate: isoMonthsAgo(0) };
         expect(isLoanPaymentOverdue(loan)).toBe(false);
+    });
+
+    it('is false on the due date itself, even late in the day -- only true once the day after begins', () => {
+        const loan = { status: 'active', startDate: '2026-01-05' }; // due 2026-02-05
+        expect(isLoanPaymentOverdue(loan, new Date(2026, 1, 5, 23, 59, 59))).toBe(false);
+        expect(isLoanPaymentOverdue(loan, new Date(2026, 1, 6, 0, 0, 1))).toBe(true);
     });
 });
