@@ -1261,6 +1261,39 @@ export default function LoginScreen() {
         }
     };
 
+    // Manual fallback for the 'verify' step below, for the case this user
+    // just reported: the verification email gets opened on a DIFFERENT
+    // device (e.g. checked on a laptop while trying to verify a phone).
+    // Tapping the link there creates a session on THAT browser, not this
+    // one -- this device's 'verify' screen has no way to know that ever
+    // happened and just sits waiting forever. Typing the same email's
+    // 6-digit code back in here works no matter which device opened the
+    // email, since it never depends on this browser having followed the
+    // link at all -- same verifyOtp(type:'email') mechanism
+    // handlePasswordLoginOtpSubmit above already uses, landing in the same
+    // confirm-device / handleDeviceVerifyComplete pipeline the clicked link
+    // itself leads to.
+    const handleDeviceVerifyOtp = async () => {
+        if (!/^\d{4,8}$/.test(resetOtp.trim())) { showAlert('Error', 'Enter the 6-digit code from the email.'); return; }
+        setResetSubmitting(true);
+        try {
+            const ephemeral = createEphemeralAuthClient();
+            const { data, error } = await ephemeral.auth.verifyOtp({ email: resetEmail.trim(), token: resetOtp.trim(), type: 'email' });
+            if (error || !data.session) {
+                showAlert('Invalid Code', error?.message ?? 'That code is incorrect or has expired. Please request a new one.');
+                return;
+            }
+            setRecoveryTokens({ accessToken: data.session.access_token, refreshToken: data.session.refresh_token });
+            setResetNewPin(generateRandomPin());
+            setResetStep('confirm-device');
+            setResetOtp('');
+        } catch (e: any) {
+            showAlert('Error', e?.message ?? 'That code didn\'t work. Please try again.');
+        } finally {
+            setResetSubmitting(false);
+        }
+    };
+
     // Step 1: just checks the password is right, then sends the email code.
     // Still calls signInWithOtp with emailRedirectTo set (same as
     // handleResetRequest) so the email's link keeps working too as a
@@ -1644,6 +1677,22 @@ export default function LoginScreen() {
                                     </View>
                                     <Text style={styles.infoNote}>Link expires in 1 hour. Check your spam folder if you don't see it.</Text>
                                 </View>
+                                <View style={styles.stepsBox}>
+                                    <Text style={styles.stepsTitle}>Reading that email on a different device, like a laptop?</Text>
+                                    <Text style={styles.stepsItem}>Tapping the link there won't verify THIS device. Type the 6-digit code from the same email below instead — it works no matter where you read the email.</Text>
+                                </View>
+                                <Field label="6-Digit Code From The Email">
+                                    <TextInput style={styles.input} value={resetOtp} onChangeText={setResetOtp}
+                                        placeholder="123456" placeholderTextColor={Colors.muted}
+                                        keyboardType="number-pad" maxLength={8}
+                                        onSubmitEditing={resetIntent === 'verify-device' ? handleDeviceVerifyOtp : handleResetVerify} />
+                                </Field>
+                                <TouchableOpacity style={[styles.btn, resetSubmitting && styles.btnDisabled]}
+                                    onPress={resetIntent === 'verify-device' ? handleDeviceVerifyOtp : handleResetVerify} disabled={resetSubmitting}>
+                                    {resetSubmitting
+                                        ? <ActivityIndicator color="#fff" />
+                                        : <Text style={styles.btnText}>Verify Code</Text>}
+                                </TouchableOpacity>
                                 <TouchableOpacity style={styles.switchBtn} onPress={() => { setResetStep('request'); setResetOtp(''); }}>
                                     <Text style={styles.switchText}>Didn't get the email? Try again →</Text>
                                 </TouchableOpacity>
