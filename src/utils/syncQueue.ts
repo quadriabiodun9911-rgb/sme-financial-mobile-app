@@ -145,10 +145,64 @@ export async function flushQueue(
                     .upsert(rowsToUpsert, { onConflict: TABLE_ONCONFLICT[op.table] ?? 'id' });
                 if (error) throw new Error(error.message);
             } else if (op.op === 'delete') {
+                // Same LWW guard as the upsert branch above, mirrored for deletes:
+                // without it, a delete queued offline on device A would blow away
+                // an edit device B made (and successfully synced) to the same row
+                // *after* A queued the delete but *before* A came back online --
+                // silently, with no error and no conflict signal anywhere.
+                // `queuedAt`/`updatedAt` are set once, at enqueue time (see
+                // enqueue() above), and never touched again by retries, so they
+                // reliably mark "when the local delete decision was made".
+                const localQueuedAt = op.updatedAt ?? op.queuedAt;
+                const idsToDelete: string[] = (op.rows as any[]).filter(Boolean);
+                let finalIds = idsToDelete;
+                if (idsToDelete.length > 0) {
+                    const { data: remoteRows } = await supabase
+                        .from(op.table)
+                        .select('id, updated_at')
+                        .in('id', idsToDelete);
+                    if (remoteRows && remoteRows.length > 0) {
+                        const remoteMap = new Map<string, string>(
+                            remoteRows.map((r: { id: string; updated_at: string }) => [r.id, r.updated_at])
+                        );
+                        // Same epoch-ms comparison as the upsert branch -- see the
+                        // comment above about raw-string comparison being unsafe.
+                        const localQueuedAtMs = new Date(localQueuedAt).getTime();
+                        finalIds = idsToDelete.filter((id: string) => {
+                            const remoteUpdatedAt = remoteMap.get(id);
+                            // No remote row (never synced, or already gone) →
+                            // nothing to protect, delete goes through.
+                            if (!remoteUpdatedAt) return true;
+                            // Local queued-at is newer or equal → delete goes
+                            // through; remote is newer → remote wins, skip it.
+                            return localQueuedAtMs >= new Date(remoteUpdatedAt).getTime();
+                        });
+                        const skipped = idsToDelete.filter(id => !finalIds.includes(id));
+                        if (skipped.length > 0) {
+                            // Same visibility convention as a skipped upsert
+                            // (neither surfaces as a `failed` op — both are a
+                            // resolved conflict, not an error) but logged, since
+                            // "a delete silently didn't happen" is otherwise
+                            // invisible anywhere, including in the sync-error path.
+                            console.warn(
+                                `[Quad360] sync conflict: skipped delete on "${op.table}" for row(s) ${skipped.join(', ')} -- remote was updated after the local delete was queued`
+                            );
+                        }
+                    }
+                }
+                if (finalIds.length === 0) {
+                    // Every target row was superseded by a newer remote edit --
+                    // dequeue the op without deleting anything, same as the
+                    // "all rows superseded" upsert case above.
+                    await dequeue(op.id);
+                    synced++;
+                    onProgress?.(synced, q.length);
+                    continue;
+                }
                 const { error } = await supabase
                     .from(op.table)
                     .delete()
-                    .in('id', op.rows);
+                    .in('id', finalIds);
                 if (error) throw new Error(error.message);
             }
             await dequeue(op.id);

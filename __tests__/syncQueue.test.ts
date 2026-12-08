@@ -196,7 +196,10 @@ describe('flushQueue', () => {
             from: () => ({
                 upsert: jest.fn(async () => ({ error: null })),
                 delete: () => ({ in: inFn }),
-                select: () => ({ eq: () => ({ single: async () => ({ data: null }) }) }),
+                // select().in() is now also used by the delete branch's LWW
+                // lookup -- empty result means "no remote row found", so the
+                // delete proceeds unblocked.
+                select: () => ({ in: jest.fn(async () => ({ data: [] })), eq: () => ({ single: async () => ({ data: null }) }) }),
             }),
         };
 
@@ -269,6 +272,95 @@ describe('flushQueue', () => {
 
             const result = await flushQueue(sb);
             expect(upsertSpy).toHaveBeenCalledTimes(1);
+            expect(result.synced).toBe(1);
+        });
+
+        // Regression: queued deletes used to run unconditionally, with no
+        // timestamp check at all -- a stale offline delete (device A) could
+        // destroy a newer edit another device (B) had already synced to the
+        // same row, silently (no error, no conflict signal).
+        it('skips a queued delete when the remote row was updated after the delete was queued', async () => {
+            await enqueue(makeOp({ table: 'transactions', userId: 'u1', op: 'delete', rows: ['row1'] }));
+            // Simulate device B's edit landing on the server *after* device A
+            // queued its offline delete of the same row.
+            const remoteNewer = new Date(Date.now() + 60 * 60 * 1000).toISOString().replace('Z', '+00:00');
+
+            const deleteInFn = jest.fn(async () => ({ error: null }));
+            const sb = {
+                from: jest.fn().mockReturnValue({
+                    delete: () => ({ in: deleteInFn }),
+                    select: jest.fn().mockReturnValue({
+                        in: jest.fn().mockResolvedValue({ data: [{ id: 'row1', updated_at: remoteNewer }] }),
+                    }),
+                }),
+            };
+
+            const result = await flushQueue(sb);
+            // The delete must never be sent -- the row (and B's newer edit) survives.
+            expect(deleteInFn).not.toHaveBeenCalled();
+            expect(result.synced).toBe(1);
+            expect(result.failed).toBe(0);
+            expect(await queueSize()).toBe(0);
+        });
+
+        it('proceeds with a queued delete when the remote row is older than when the delete was queued', async () => {
+            await enqueue(makeOp({ table: 'transactions', userId: 'u1', op: 'delete', rows: ['row1'] }));
+            const remoteOlder = new Date(Date.now() - 60 * 60 * 1000).toISOString().replace('Z', '+00:00');
+
+            const deleteInFn = jest.fn(async () => ({ error: null }));
+            const sb = {
+                from: jest.fn().mockReturnValue({
+                    delete: () => ({ in: deleteInFn }),
+                    select: jest.fn().mockReturnValue({
+                        in: jest.fn().mockResolvedValue({ data: [{ id: 'row1', updated_at: remoteOlder }] }),
+                    }),
+                }),
+            };
+
+            const result = await flushQueue(sb);
+            expect(deleteInFn).toHaveBeenCalledWith('id', ['row1']);
+            expect(result.synced).toBe(1);
+        });
+
+        it('proceeds with a queued delete when the row no longer exists remotely (created+deleted entirely offline)', async () => {
+            await enqueue(makeOp({ table: 'transactions', userId: 'u1', op: 'delete', rows: ['row-never-synced'] }));
+
+            const deleteInFn = jest.fn(async () => ({ error: null }));
+            const sb = {
+                from: jest.fn().mockReturnValue({
+                    delete: () => ({ in: deleteInFn }),
+                    // No remote row found -- nothing to protect against.
+                    select: jest.fn().mockReturnValue({ in: jest.fn().mockResolvedValue({ data: [] }) }),
+                }),
+            };
+
+            const result = await flushQueue(sb);
+            expect(deleteInFn).toHaveBeenCalledWith('id', ['row-never-synced']);
+            expect(result.synced).toBe(1);
+        });
+
+        it('only skips the specific rows superseded by a newer remote edit, deleting the rest', async () => {
+            await enqueue(makeOp({ table: 'transactions', userId: 'u1', op: 'delete', rows: ['stale-row', 'fresh-row'] }));
+            const remoteNewer = new Date(Date.now() + 60 * 60 * 1000).toISOString().replace('Z', '+00:00');
+            const remoteOlder = new Date(Date.now() - 60 * 60 * 1000).toISOString().replace('Z', '+00:00');
+
+            const deleteInFn = jest.fn(async () => ({ error: null }));
+            const sb = {
+                from: jest.fn().mockReturnValue({
+                    delete: () => ({ in: deleteInFn }),
+                    select: jest.fn().mockReturnValue({
+                        in: jest.fn().mockResolvedValue({
+                            data: [
+                                { id: 'stale-row', updated_at: remoteNewer },
+                                { id: 'fresh-row', updated_at: remoteOlder },
+                            ],
+                        }),
+                    }),
+                }),
+            };
+
+            const result = await flushQueue(sb);
+            expect(deleteInFn).toHaveBeenCalledWith('id', ['fresh-row']);
             expect(result.synced).toBe(1);
         });
     });
