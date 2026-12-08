@@ -73,7 +73,7 @@ function CollectPaymentForm({ item, currency, onConfirm, onCancel }: {
     );
 }
 
-function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onStartCollect, onCancelCollect, onConfirmCollect, canCollect }: {
+function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onStartCollect, onCancelCollect, onConfirmCollect, canCollect, canViewFinancials }: {
     entry: CustomerLedgerEntry;
     currency: string;
     expanded: boolean;
@@ -83,6 +83,17 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
     onCancelCollect: () => void;
     onConfirmCollect: (item: CustomerLedgerItem, amount: number, paymentMethod: CheckoutPaymentMethod) => void;
     canCollect: boolean;
+    // 'staff' has no P&L/financial visibility (rolePermissions.ts's
+    // canViewFinancials) -- the three summary cards above already gate on
+    // this, but this card's own amounts/due dates/overdue counts rendered
+    // unconditionally regardless, so a staff account could still expand
+    // every customer here and read exact amounts owed, due dates and days
+    // overdue per invoice. Same per-field gating pattern InventoryScreen's
+    // canSeeMargins already uses (hide the figure, not the row it's in) --
+    // the customer's name and contact info stay visible either way, since
+    // staff legitimately needs those to do the job (e.g. "call this
+    // customer"), just never the money figures.
+    canViewFinancials: boolean;
 }) {
     const hasOverdue = entry.overdueTotal > 0;
     return (
@@ -91,19 +102,21 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
                 <View style={{ flex: 1 }}>
                     <Text style={s.customerName}>{entry.displayName}</Text>
                     <View style={s.metaRow}>
-                        {hasOverdue ? (
-                            <Text style={s.overdueText}>
-                                {currency}{entry.overdueTotal.toLocaleString()} overdue
-                                {entry.oldestDaysOutstanding > 0 ? ` · ${entry.oldestDaysOutstanding}d` : ''}
-                            </Text>
-                        ) : (
-                            <Text style={s.currentText}>Not yet due</Text>
+                        {canViewFinancials && (
+                            hasOverdue ? (
+                                <Text style={s.overdueText}>
+                                    {currency}{entry.overdueTotal.toLocaleString()} overdue
+                                    {entry.oldestDaysOutstanding > 0 ? ` · ${entry.oldestDaysOutstanding}d` : ''}
+                                </Text>
+                            ) : (
+                                <Text style={s.currentText}>Not yet due</Text>
+                            )
                         )}
-                        <Text style={s.itemCount}>· {entry.items.length} item{entry.items.length === 1 ? '' : 's'}</Text>
+                        <Text style={s.itemCount}>{canViewFinancials ? '· ' : ''}{entry.items.length} item{entry.items.length === 1 ? '' : 's'}</Text>
                     </View>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={s.owedAmount}>{currency}{entry.totalOwed.toLocaleString()}</Text>
+                    {canViewFinancials && <Text style={s.owedAmount}>{currency}{entry.totalOwed.toLocaleString()}</Text>}
                     <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={Colors.textMuted} />
                 </View>
             </TouchableOpacity>
@@ -127,12 +140,12 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
                                         <Text style={s.itemLabel} numberOfLines={1}>{item.label}</Text>
                                         <Text style={s.itemMeta}>
                                             {item.source === 'invoice' ? 'Invoice' : 'Sale on credit'} · since {item.sinceDate}
-                                            {item.dueDate ? ` · due ${item.dueDate}` : ''}
+                                            {canViewFinancials && item.dueDate ? ` · due ${item.dueDate}` : ''}
                                         </Text>
                                     </View>
                                     <View style={{ alignItems: 'flex-end' }}>
-                                        <Text style={s.itemAmount}>{currency}{item.amount.toLocaleString()}</Text>
-                                        {item.isOverdue && <Text style={s.itemOverdueTag}>{item.daysOverdue}d overdue</Text>}
+                                        {canViewFinancials && <Text style={s.itemAmount}>{currency}{item.amount.toLocaleString()}</Text>}
+                                        {canViewFinancials && item.isOverdue && <Text style={s.itemOverdueTag}>{item.daysOverdue}d overdue</Text>}
                                         {canCollect && item.source === 'sale' && collectingId !== item.id && (
                                             <TouchableOpacity style={s.collectBtn} onPress={() => onStartCollect(item)}>
                                                 <Text style={s.collectBtnText}>Collect Payment</Text>
@@ -256,6 +269,7 @@ export default function CustomerLedgerScreen() {
                         onCancelCollect={() => setCollectingId(null)}
                         onConfirmCollect={handleConfirmCollect}
                         canCollect={canCollect}
+                        canViewFinancials={canViewFinancials}
                     />
                 ))}
             </ScrollView>

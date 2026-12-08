@@ -82,25 +82,42 @@ export async function claimIncomingPayments(
         // timezone ahead of UTC.
         const paidAt = p.created_at ? new Date(p.created_at) : new Date();
 
-        const matchingPending = (pendingTransactions ?? []).filter(
-            t => t.type === 'income' && t.reference === p.tx_ref && t.status !== 'paid'
-        );
-        if (matchingPending.length > 0 && updateTransaction) {
-            for (const tx of matchingPending) {
-                updateTransaction(tx.id, { status: 'paid', paidAt: paidAt.toISOString() });
+        // An invoice payment (p.invoice_id set) is settled below via
+        // markInvoiceStatus, against the invoice's OWN linked transaction
+        // (reference === the invoice's invoiceNumber -- see addInvoice/
+        // updateInvoice in OptimizedContexts.tsx), which is a DIFFERENT
+        // string than this gateway's own p.tx_ref. So matchingPending below
+        // (keyed on p.tx_ref) can never find that transaction for an
+        // invoice payment -- it would always fall into the addTransaction
+        // branch and create a brand-new "paid" income transaction for the
+        // same payment, on top of markInvoiceStatus separately flipping the
+        // real invoice-linked transaction to "paid" too, double-booking
+        // revenue by the payment amount. Skipping this whole tx_ref-based
+        // branch for an invoice payment is what stops that: markInvoiceStatus
+        // already updates (or, for an invoice that predates transaction-
+        // linking, backfills) that one real transaction by itself.
+        const isInvoicePayment = !!(p.invoice_id && markInvoiceStatus);
+        if (!isInvoicePayment) {
+            const matchingPending = (pendingTransactions ?? []).filter(
+                t => t.type === 'income' && t.reference === p.tx_ref && t.status !== 'paid'
+            );
+            if (matchingPending.length > 0 && updateTransaction) {
+                for (const tx of matchingPending) {
+                    updateTransaction(tx.id, { status: 'paid', paidAt: paidAt.toISOString() });
+                }
+            } else {
+                addTransaction({
+                    type: 'income',
+                    amount: p.amount,
+                    description: p.description || `Payment via ${PROVIDER_LABEL[p.provider] || p.provider}`,
+                    category: 'Sales',
+                    date: localDateStr(paidAt),
+                    vendorCustomer: p.customer_name || undefined,
+                    status: 'paid',
+                    reference: p.tx_ref,
+                    paidAt: paidAt.toISOString(),
+                });
             }
-        } else {
-            addTransaction({
-                type: 'income',
-                amount: p.amount,
-                description: p.description || `Payment via ${PROVIDER_LABEL[p.provider] || p.provider}`,
-                category: 'Sales',
-                date: localDateStr(paidAt),
-                vendorCustomer: p.customer_name || undefined,
-                status: 'paid',
-                reference: p.tx_ref,
-                paidAt: paidAt.toISOString(),
-            });
         }
         if (p.invoice_id && markInvoiceStatus) markInvoiceStatus(p.invoice_id, 'paid');
         existingReferences.add(p.tx_ref);

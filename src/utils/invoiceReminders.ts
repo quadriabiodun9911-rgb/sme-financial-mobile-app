@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Invoice } from '../types';
 import { DEFAULT_THRESHOLDS } from './alertEngine';
+import { startOfLocalDay } from './localDate';
 
 // Escalating follow-up points -- 1x/2x/4x the same overdue threshold the
 // alert bell already uses (7/14/28 days by default) -- so a reminder is
@@ -68,9 +69,11 @@ export function getInvoicesDueForReminder(
         // together they could under-count how many days an invoice has
         // been overdue by a full day, most visibly in the early morning.
         // Verified: an invoice due 4 calendar days ago computed as "3 days
-        // overdue" at 3am in UTC+4. Both sides now anchor to local midnight.
+        // overdue" at 3am in UTC+4. Both sides now anchor to local midnight
+        // (see localDate.ts's startOfLocalDay, shared with
+        // overdueTransactions.ts and customerLedger.ts for the same fix).
         const dueDate = new Date(invoice.dueDate + 'T00:00:00');
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const today = startOfLocalDay(now);
         const daysOverdue = Math.floor((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
         if (daysOverdue < milestones[0]) continue;
 
