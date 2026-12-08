@@ -1,4 +1,5 @@
 import { Transaction, Invoice, InvoiceStatus } from '../types';
+import { startOfLocalDay } from './localDate';
 
 export interface OverdueTransactionInfo {
     transaction: Transaction;
@@ -9,11 +10,18 @@ export interface OverdueTransactionInfo {
 // receivable) rather than through the Invoices subsystem -- 'overdue' is
 // set explicitly, or 'pending' with a dueDate that has already passed.
 // Matches the filter TransactionsScreen's own "Collect" tab has always used.
+//
+// Comparing against `now` itself (the live, time-of-day-bearing clock)
+// rather than today's own local midnight flags something due "today" as
+// overdue the instant local midnight passes, hours before the due date has
+// actually elapsed -- see localDate.ts's startOfLocalDay (the same fix
+// invoiceReminders.ts's getInvoicesDueForReminder already applies) for why
+// both sides need to anchor to local midnight, not just the due date's own.
 export function isOverdueIncomeTransaction(t: Transaction, now: Date = new Date()): boolean {
     if (t.type !== 'income') return false;
     if (t.status === 'overdue') return true;
     if (t.status === 'pending' && t.dueDate) {
-        return new Date(t.dueDate + 'T00:00:00') < now;
+        return new Date(t.dueDate + 'T00:00:00') < startOfLocalDay(now);
     }
     return false;
 }
@@ -21,7 +29,7 @@ export function isOverdueIncomeTransaction(t: Transaction, now: Date = new Date(
 function daysOverdueFor(t: Transaction, now: Date): number {
     if (!t.dueDate) return 0;
     const due = new Date(t.dueDate + 'T00:00:00');
-    return Math.max(0, Math.floor((now.getTime() - due.getTime()) / (1000 * 60 * 60 * 24)));
+    return Math.max(0, Math.floor((startOfLocalDay(now).getTime() - due.getTime()) / (1000 * 60 * 60 * 24)));
 }
 
 export function getOverdueIncomeTransactions(transactions: Transaction[], now: Date = new Date()): OverdueTransactionInfo[] {
@@ -43,7 +51,9 @@ export function getOverdueIncomeTransactions(transactions: Transaction[], now: D
 export function isInvoiceOverdue(inv: Invoice, now: Date = new Date()): boolean {
     if (inv.status === 'overdue') return true;
     if (inv.status === 'sent' && inv.dueDate) {
-        return new Date(inv.dueDate + 'T00:00:00') < now;
+        // See isOverdueIncomeTransaction's comment above -- same local-
+        // midnight anchoring on both sides, not a live-clock comparison.
+        return new Date(inv.dueDate + 'T00:00:00') < startOfLocalDay(now);
     }
     return false;
 }

@@ -1,6 +1,7 @@
 import { Transaction, Invoice } from '../types';
 import { entityKey, entityDisplayName, entityPhone } from './entityName';
 import { effectiveInvoiceStatus, isOverdueIncomeTransaction } from './overdueTransactions';
+import { startOfLocalDay } from './localDate';
 
 /**
  * "Who owes the business money" — the one view neither Invoices nor
@@ -50,10 +51,15 @@ export interface CustomerLedger {
     customerCount: number;
 }
 
+// Anchored to today's own local midnight, not the live clock -- see
+// overdueTransactions.ts's isOverdueIncomeTransaction (and localDate.ts's
+// startOfLocalDay) for why comparing a bare "YYYY-MM-DD" due date against
+// `now` itself flags something due "today" as overdue, and under-counts
+// days overdue, until the two sides are anchored the same way.
 function daysOverdueFromDueDate(dueDate: string | undefined, now: Date): number {
     if (!dueDate) return 0;
     const due = new Date(dueDate + 'T00:00:00');
-    return Math.max(0, Math.floor((now.getTime() - due.getTime()) / (1000 * 60 * 60 * 24)));
+    return Math.max(0, Math.floor((startOfLocalDay(now).getTime() - due.getTime()) / (1000 * 60 * 60 * 24)));
 }
 
 export function computeCustomerLedger(

@@ -14,6 +14,21 @@ export function localMonthStr(now: Date = new Date()): string {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
+// Local midnight for `now` -- the anchor an "is this overdue yet" check
+// needs on BOTH sides of its comparison, not just the due date's own side.
+// `new Date(dueDate + 'T00:00:00')` (a bare "YYYY-MM-DD") already parses at
+// the due date's own local midnight, but diffing that straight against the
+// live, time-of-day-bearing `now` makes something due "today" read as
+// overdue the instant local midnight passes, hours before the due date has
+// actually elapsed -- and, combined with a UTC-parsed date elsewhere, can
+// also under-count how many days something has been overdue by a full day.
+// See invoiceReminders.ts's getInvoicesDueForReminder, which anchored this
+// way first; shared here so overdueTransactions.ts and customerLedger.ts
+// apply the identical fix instead of a second, independently-written one.
+export function startOfLocalDay(now: Date = new Date()): Date {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
 // Adds `months` to `date`, clamping the day to the target month's last day
 // instead of letting it overflow into the month after -- `Date.setMonth`'s
 // default behavior for a day that doesn't exist in the target month. For a

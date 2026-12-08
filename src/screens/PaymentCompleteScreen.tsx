@@ -143,16 +143,29 @@ export default function PaymentCompleteScreen() {
         if (recordingManuallyRef.current) return;
         if (!pending) return;
         recordingManuallyRef.current = true;
-        addTransaction({
-            type: 'income', amount: pending.amount,
-            description: pending.description,
-            category: 'Sales', date: localDateStr(),
-            vendorCustomer: pending.customerName,
-            status: 'paid',
-            reference: pending.reference,
-            paidAt: new Date().toISOString(),
-        });
-        if (pending.invoiceId && markInvoiceStatus) markInvoiceStatus(pending.invoiceId, 'paid');
+        // Invoice payment: settle the invoice's own linked transaction via
+        // markInvoiceStatus instead of ALSO recording a brand-new "paid"
+        // income transaction here -- same double-booking fix as
+        // claimIncomingPayments (see incomingPayments.ts's own comment).
+        // The invoice-linked transaction already carries reference ===
+        // the invoice's invoiceNumber, a different string than
+        // pending.reference (the gateway's own tx_ref), so recording a
+        // second transaction under that reference would double-count the
+        // same payment as revenue on top of markInvoiceStatus flipping the
+        // real invoice transaction to paid.
+        if (pending.invoiceId && markInvoiceStatus) {
+            markInvoiceStatus(pending.invoiceId, 'paid');
+        } else {
+            addTransaction({
+                type: 'income', amount: pending.amount,
+                description: pending.description,
+                category: 'Sales', date: localDateStr(),
+                vendorCustomer: pending.customerName,
+                status: 'paid',
+                reference: pending.reference,
+                paidAt: new Date().toISOString(),
+            });
+        }
         await clearPendingPayment();
         setPhase('recorded');
     };
