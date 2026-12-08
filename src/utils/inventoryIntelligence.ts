@@ -66,9 +66,9 @@ export function computeInventoryPace(transactions: Transaction[], now: Date = ne
 // Stock value (at cost) sitting in items whose recent sales pace classifies
 // them as 'slow' movers (see stockVelocity.ts) -- cash that's tied up
 // longer than it needs to be.
-export function computeSlowMovingValue(items: InventoryItem[], transactions: Transaction[]): number {
+export function computeSlowMovingValue(items: InventoryItem[], transactions: Transaction[], now: Date = new Date()): number {
     return items.reduce((sum, item) => {
-        const velocity = computeStockVelocity(item, transactions);
+        const velocity = computeStockVelocity(item, transactions, 30, now);
         return velocity.tier === 'slow' ? sum + (item.quantity || 0) * (item.costPrice || 0) : sum;
     }, 0);
 }

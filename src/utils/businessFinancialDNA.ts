@@ -16,7 +16,7 @@
 
 import { Transaction, Loan, InventoryItem, BusinessSettings, User } from '../types';
 import { FinanceData } from '../types';
-import { computeCustomerConcentration, computeSupplierConcentration, SupplierConcentration, computeSeasonalRisk, computeRiskScore, computeWorkingCapitalMetrics, RiskScore } from './finance';
+import { computeCustomerConcentration, computeSupplierConcentration, SupplierConcentration, computeSeasonalRisk, computeRiskScore, computeWorkingCapitalMetrics, RiskScore, latestTransactionDate } from './finance';
 import { analyzeTrend, TrendAnalysis, computeAllTimeMonthlyBuckets, computeMarginTrendDirection } from './trendAnalysis';
 import { computeInventoryValue, computeStockVelocity } from './stockVelocity';
 import { totalMonthlyLoanBurden } from './loanMath';
@@ -120,8 +120,9 @@ function buildOperationalBehaviour(transactions: Transaction[], inventory: Inven
     const suppliers = computeSupplierConcentration(transactions);
     const wc = computeWorkingCapitalMetrics(transactions);
 
+    const velocityReferenceDate = latestTransactionDate(transactions) ?? new Date();
     const slowMovingItemCount = inventory.filter(item =>
-        computeStockVelocity(item, transactions).tier === 'slow',
+        computeStockVelocity(item, transactions, 30, velocityReferenceDate).tier === 'slow',
     ).length;
 
     return {

@@ -28,7 +28,7 @@ import { appendPriceChange, computeMarginPct } from '../utils/priceHistory';
 import { appendStockCount, describeStockCount } from '../utils/stockCount';
 import { computeInventoryPace, computeSlowMovingValue } from '../utils/inventoryIntelligence';
 import { computeInventoryHealth } from '../utils/inventoryHealth';
-import { computeWorkingCapitalMetrics, computeUnlinkedInventoryCostPurchases, formatCurrency } from '../utils/finance';
+import { computeWorkingCapitalMetrics, computeUnlinkedInventoryCostPurchases, formatCurrency, latestTransactionDate } from '../utils/finance';
 import { computeStockReconciliation } from '../utils/stockReconciliation';
 import { computeDeliveryTracking } from '../utils/deliveryTracking';
 import { buildBuyerFulfillmentSnapshotExport, BuyerFulfillmentItem } from '../utils/partnerSnapshotExport';
@@ -349,13 +349,18 @@ export default function InventoryScreen() {
         });
     }, [inventory]);
 
+    // Anchored to the business's own data timeline, not the real device
+    // clock -- see latestTransactionDate's own comment. Shared by every
+    // stock-velocity read on this screen so they all agree.
+    const velocityReferenceDate = useMemo(() => latestTransactionDate(transactions) ?? new Date(), [transactions]);
+
     // Per-item stock velocity — computed once per inventory/transactions
     // change rather than inline in the render loop (computeStockVelocity
     // itself scans transactions per item, so leaving it unmemoized redid
     // that scan for every item on every render).
     const velocityByItemId = useMemo(
-        () => new Map(inventory.map(item => [item.id, computeStockVelocity(item, transactions)])),
-        [inventory, transactions],
+        () => new Map(inventory.map(item => [item.id, computeStockVelocity(item, transactions, 30, velocityReferenceDate)])),
+        [inventory, transactions, velocityReferenceDate],
     );
 
     // Latest active (non-reversed) write-down per item -- an item can only
@@ -378,7 +383,7 @@ export default function InventoryScreen() {
     // Inventory Intelligence: how much cash is tied up, and whether it's
     // becoming a problem (slow-moving stock, purchases outpacing sales).
     const inventoryPace = useMemo(() => computeInventoryPace(transactions), [transactions]);
-    const slowMovingValue = useMemo(() => computeSlowMovingValue(inventory, transactions), [inventory, transactions]);
+    const slowMovingValue = useMemo(() => computeSlowMovingValue(inventory, transactions, velocityReferenceDate), [inventory, transactions, velocityReferenceDate]);
     const inventoryHealth = useMemo(
         () => computeInventoryHealth(inventory, transactions, finance?.cashBalance ?? 0, currency),
         [inventory, transactions, finance?.cashBalance, currency],
@@ -822,7 +827,7 @@ export default function InventoryScreen() {
         if (picked.length === 0) { showAlert('Validation', 'Select at least one item to share.'); return; }
         try {
             const items: BuyerFulfillmentItem[] = picked.map(item => {
-                const velocity = computeStockVelocity(item, transactions);
+                const velocity = computeStockVelocity(item, transactions, 30, velocityReferenceDate);
                 const saleDescription = `Sale: ${item.name}`;
                 const totalUnitsSoldAllTime = transactions
                     .filter(t => t.type === 'income' && t.transactionCategory === 'sale'

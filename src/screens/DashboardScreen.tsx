@@ -695,7 +695,7 @@ export default function DashboardScreen() {
     // for the same function, halving the O(items × transactions) work this
     // effect used to do on every dashboard load/transaction change.
     const velocityByItemId = useMemo(
-        () => new Map(inventory.map(item => [item.id, computeStockVelocity(item, transactions)])),
+        () => new Map(inventory.map(item => [item.id, computeStockVelocity(item, transactions, 30, latestTransactionDate(transactions) ?? new Date())])),
         [inventory, transactions]
     );
 

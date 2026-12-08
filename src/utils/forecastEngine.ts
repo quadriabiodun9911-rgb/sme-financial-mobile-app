@@ -8,7 +8,6 @@ import {
   ScenarioType,
 } from '../types/forecast';
 import { localDateStr, addMonthsClamped } from './localDate';
-import { latestTransactionDate } from './finance';
 
 /**
  * Cash Flow Forecasting Engine
@@ -22,6 +21,54 @@ import { latestTransactionDate } from './finance';
  * 6. Calculate confidence intervals based on historical volatility
  * 7. Identify risk periods and generate recommendations
  */
+
+// How far back of a transaction's own date still counts as "nearby" when
+// checking whether it has real company -- another transaction (any type,
+// status or recurring flag) close enough in time to look like part of the
+// business's ongoing rhythm rather than a one-off. Deliberately generous
+// (two weeks) so normal day-to-day logging gaps don't get mistaken for
+// isolation, while still being far short of the 90-day baseline window
+// itself.
+const ANCHOR_SUPPORT_WINDOW_DAYS = 14;
+
+// getHistoricalMonthlyBaseline anchors its trailing-90-day window to the
+// latest transaction's own date rather than the real device clock (see that
+// method's own comment for why -- a dormant/imported dataset shouldn't read
+// as zero burn just because real-world "today" has moved on). But anchoring
+// to the single latest transaction unconditionally has its own failure
+// mode: if THAT transaction is itself an isolated, non-recurring one-off
+// (e.g. a large one-time asset sale that happens to be the last thing ever
+// logged), the cutoff becomes (that transaction's own date) - 90 days, so
+// it always falls 0 days "old" inside its own window and gets divided by 3
+// into a recurring-looking monthly baseline -- even though nothing else
+// happened in the real 90+ days around it.
+//
+// This walks back through the dataset's distinct transaction dates, latest
+// first, and anchors to the first one that has real company -- at least one
+// other transaction within ANCHOR_SUPPORT_WINDOW_DAYS of it (counting every
+// transaction, not just paid/non-recurring ones, since even an unpaid or
+// recurring sibling nearby is evidence the latest date is part of normal
+// activity, not an isolated blip). A date with no other transaction that
+// close is skipped in favor of the next-most-recent one that DOES have
+// support -- e.g. a single recent outlier sitting on top of an otherwise
+// normal, older cluster of activity correctly anchors to that older
+// cluster instead of the outlier. Returns null only when nothing in the
+// whole dataset has any support at all (including the "exactly one
+// transaction, ever" case), in which case the caller falls back to the
+// real device clock -- there's no real historical rhythm to anchor to.
+function findSupportedAnchorDate(transactions: { date: string }[]): Date | null {
+  const distinctDates = Array.from(new Set(transactions.map(t => t.date))).sort().reverse();
+  for (const candidate of distinctDates) {
+    const candidateDate = new Date(candidate + 'T00:00:00');
+    if (isNaN(candidateDate.getTime())) continue;
+    const windowStart = new Date(candidateDate);
+    windowStart.setDate(windowStart.getDate() - ANCHOR_SUPPORT_WINDOW_DAYS);
+    const windowStartStr = localDateStr(windowStart);
+    const supportCount = transactions.filter(t => t.date >= windowStartStr && t.date <= candidate).length;
+    if (supportCount >= 2) return candidateDate;
+  }
+  return null;
+}
 
 const DEFAULT_ASSUMPTIONS: ForecastAssumptions = {
   recurringTransactionGrowth: 1.0,
@@ -157,17 +204,23 @@ export class ForecastEngine {
   // cash-vs-accrual discipline elsewhere (e.g. cashFlowTrend.ts) -- an
   // unpaid pending/overdue transaction hasn't actually moved cash yet.
   private getHistoricalMonthlyBaseline(): { income: number; expense: number } {
-    // Anchored to the latest date actually present in the transaction
-    // data, not the real device clock -- a trailing-90-day window measured
-    // from real "today" reads as zero income/expense (and therefore a
-    // flat, risk-free forecast with a 100 health score) for any account
-    // whose data isn't current with real-world today, exactly the
+    // Anchored to the latest SUPPORTED date actually present in the
+    // transaction data, not the real device clock -- a trailing-90-day
+    // window measured from real "today" reads as zero income/expense (and
+    // therefore a flat, risk-free forecast with a 100 health score) for any
+    // account whose data isn't current with real-world today, exactly the
     // anchoring bug already fixed once for this same engine's
     // currentRevenue/currentExpenses fields (see buildForecastInput in
     // alertEngine.ts and __tests__/forecastBaselineAnchor.test.ts) but
     // never applied to the baseline the scenario projections actually run
-    // on.
-    const cutoff = latestTransactionDate(this.input.transactions) ?? new Date();
+    // on. "Supported" (findSupportedAnchorDate, above) rather than simply
+    // the single latest transaction -- otherwise one isolated, non-recurring
+    // one-off that happens to be the last thing ever logged becomes its own
+    // window's cutoff and gets divided by 3 into a recurring-looking
+    // monthly baseline on its own. Falls back to the real clock only when
+    // NOTHING in the dataset has any real support (including having no
+    // transactions at all) -- there's no historical rhythm to anchor to.
+    const cutoff = findSupportedAnchorDate(this.input.transactions) ?? new Date();
     cutoff.setDate(cutoff.getDate() - 90);
     const cutoffStr = localDateStr(cutoff);
     const recent = this.input.transactions.filter(

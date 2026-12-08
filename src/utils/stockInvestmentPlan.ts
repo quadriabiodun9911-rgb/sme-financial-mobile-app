@@ -27,6 +27,7 @@
 import { InventoryItem, Transaction } from '../types';
 import { computeProductCashContribution, ProductCashContribution } from './productCashContribution';
 import { computeStockVelocity } from './stockVelocity';
+import { latestTransactionDate } from './finance';
 
 export interface StockInvestmentCandidate extends ProductCashContribution {
     avgDailyUnitsSold: number;
@@ -43,10 +44,11 @@ export function rankInvestmentCandidates(
 ): StockInvestmentCandidate[] {
     const base = computeProductCashContribution(items, transactions);
     const byId = new Map(items.map(i => [i.id, i]));
+    const velocityReferenceDate = latestTransactionDate(transactions) ?? new Date();
     return base
         .map(p => {
             const item = byId.get(p.itemId);
-            const velocity = item ? computeStockVelocity(item, transactions) : null;
+            const velocity = item ? computeStockVelocity(item, transactions, 30, velocityReferenceDate) : null;
             return {
                 ...p,
                 avgDailyUnitsSold: velocity?.avgDailyUnitsSold ?? 0,
@@ -92,6 +94,7 @@ export function computeStockInvestmentPlan(
     horizonDays: number = 30,
 ): StockInvestmentPlanResult {
     const byId = new Map(items.map(i => [i.id, i]));
+    const velocityReferenceDate = latestTransactionDate(transactions) ?? new Date();
 
     const projections: StockInvestmentProjection[] = selections
         .filter(s => s.addQty > 0)
@@ -102,7 +105,7 @@ export function computeStockInvestmentPlan(
             const sellingPrice = item?.sellingPrice ?? 0;
             const capitalRequired = sel.addQty * costPrice;
 
-            const velocity = item ? computeStockVelocity(item, transactions) : null;
+            const velocity = item ? computeStockVelocity(item, transactions, 30, velocityReferenceDate) : null;
             const projectedUnitsSold = Math.min(sel.addQty, (velocity?.avgDailyUnitsSold ?? 0) * horizonDays);
             const projectedRevenue = projectedUnitsSold * sellingPrice;
             const projectedGrossProfit = projectedUnitsSold * (sellingPrice - costPrice);

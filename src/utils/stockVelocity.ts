@@ -79,8 +79,20 @@ export function computeStockVelocity(
     item: InventoryItem,
     transactions: Transaction[],
     windowDays: number = 30,
+    // Anchored to the business's own data timeline (the caller's
+    // latestTransactionDate(transactions) ?? new Date(), the same pattern
+    // every sibling trailing-window function in this codebase uses -- see
+    // computeCashRunway/computeDiscretionaryCash and friends), not the real
+    // device clock. Without this, an item whose only sale happened 31+ REAL
+    // days before today gets reclassified from 'slow' to 'no-data' the
+    // moment that sale ages past the window -- regardless of how recent it
+    // is relative to the rest of a dormant/imported dataset's own timeline.
+    // Defaults to real `new Date()` only so existing call sites that
+    // haven't been threaded yet keep compiling; real callers should pass
+    // their own anchored reference date.
+    now: Date = new Date(),
 ): StockVelocity {
-    const cutoff = new Date();
+    const cutoff = new Date(now);
     cutoff.setDate(cutoff.getDate() - windowDays);
     const cutoffStr = localDateStr(cutoff);
 

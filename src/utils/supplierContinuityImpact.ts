@@ -19,7 +19,7 @@
  */
 import { InventoryItem, Transaction } from '../types';
 import { computeStockVelocity, computeInventoryValue, StockVelocityTier } from './stockVelocity';
-import { computeSupplierConcentration } from './finance';
+import { computeSupplierConcentration, latestTransactionDate } from './finance';
 import { entityKey } from './entityName';
 
 export interface SupplierItemRunway {
@@ -62,8 +62,9 @@ export function computeSupplierContinuityImpact(
         return EMPTY(`No inventory items are tagged with "${top.supplier}" as their supplier yet — tag items in Inventory to see what's at risk.`);
     }
 
+    const velocityReferenceDate = latestTransactionDate(transactions) ?? new Date();
     const itemsSupplied: SupplierItemRunway[] = supplierItems.map(item => {
-        const v = computeStockVelocity(item, transactions);
+        const v = computeStockVelocity(item, transactions, 30, velocityReferenceDate);
         return { itemId: item.id, itemName: item.name, quantity: item.quantity, daysOfStockLeft: v.daysOfStockLeft, tier: v.tier };
     });
 

@@ -58,6 +58,10 @@ export function computeBusinessExposure(
 ): BusinessExposure {
     const factors: ExposureFactor[] = [];
     const panel = computeExternalFactorsPanel(transactions, macroAssumptions);
+    // Anchored to the business's own data timeline, not the real device
+    // clock -- see latestTransactionDate's own comment; reused below for
+    // both the cash-runway and inventory-exposure factors so they agree.
+    const referenceDate = latestTransactionDate(transactions) ?? new Date();
 
     // 1. FX exposure -- only counted when the owner has actually entered an
     // FX assumption AND it's corroborated against the business's own spending.
@@ -97,7 +101,7 @@ export function computeBusinessExposure(
     // 5. Inventory exposure -- how much of recorded stock value is slow-moving
     const totalInventoryValue = computeInventoryValue(inventory);
     if (totalInventoryValue > 0) {
-        const slowValue = computeSlowMovingValue(inventory, transactions);
+        const slowValue = computeSlowMovingValue(inventory, transactions, referenceDate);
         const slowPct = (slowValue / totalInventoryValue) * 100;
         const level: ExposureLevel = slowPct >= 40 ? 'high' : slowPct >= 15 ? 'medium' : 'low';
         factors.push({ key: 'inventory', label: 'Inventory Exposure', level, detail: `${slowPct.toFixed(0)}% of stock value (${currency}${Math.round(slowValue).toLocaleString()}) is moving slowly.` });
@@ -121,7 +125,7 @@ export function computeBusinessExposure(
     // the Dashboard's alert bell separately flags as a critical low-cash
     // warning -- this factor was calling it "low" exposure at the same
     // time).
-    const runway = computeCashRunway(transactions, finance.cashBalance, latestTransactionDate(transactions) ?? new Date());
+    const runway = computeCashRunway(transactions, finance.cashBalance, referenceDate);
     const runwayLevel: ExposureLevel = !Number.isFinite(runway.runwayDays)
         ? (finance.cashBalance > 0 ? 'low' : 'high')
         : runway.runwayDays < 30 ? 'high' : runway.runwayDays < 60 ? 'medium' : 'low';

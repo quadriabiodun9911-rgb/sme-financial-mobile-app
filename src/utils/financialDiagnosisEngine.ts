@@ -4,7 +4,7 @@
  */
 
 import { Transaction, Invoice, Loan, InventoryItem, Asset, GoalType, Industry } from '../types';
-import { computeDSCR, computeWorkingCapitalMetrics, computeCustomerConcentration, computeSupplierConcentration, computeRiskScore, computeImprovementProjection, computeProperCashFlow, RiskScore, DSCRResult } from './finance';
+import { computeDSCR, computeWorkingCapitalMetrics, computeCustomerConcentration, computeSupplierConcentration, computeRiskScore, computeImprovementProjection, computeProperCashFlow, RiskScore, DSCRResult, latestTransactionDate } from './finance';
 import { computeStockVelocity } from './stockVelocity';
 import { computeBalanceSheetTrend } from './balanceSheetTrend';
 import { computeCustomerMetrics, computeCustomerFrequencyTrend } from './customerMetrics';
@@ -549,7 +549,7 @@ export function calculateFinancialMetrics(
   // Inventory — share of stock value sitting in slow-moving items.
   const inventoryValue = inventory.reduce((sum, i) => sum + i.quantity * (i.costPrice ?? 0), 0);
   const slowMovingValue = inventory
-    .filter(i => computeStockVelocity(i, transactions).tier === 'slow')
+    .filter(i => computeStockVelocity(i, transactions, 30, latestTransactionDate(transactions) ?? new Date()).tier === 'slow')
     .reduce((sum, i) => sum + i.quantity * (i.costPrice ?? 0), 0);
   const slowMovingValuePct = inventoryValue > 0 ? (slowMovingValue / inventoryValue) * 100 : 0;
 

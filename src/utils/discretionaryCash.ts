@@ -81,7 +81,7 @@ export function computeDiscretionaryCash(
         .filter(b => b.status === 'needs_review')
         .reduce((s, b) => s + (b.total || 0), 0);
 
-    const receivablesBuckets = computeAgingBuckets(transactions, 'income', invoices);
+    const receivablesBuckets = computeAgingBuckets(transactions, 'income', invoices, [], now);
     const expectedNearTermReceivables = receivablesBuckets
         .filter(b => b.label === 'Current (0–30 days)')
         .reduce((s, b) => s + b.total, 0);

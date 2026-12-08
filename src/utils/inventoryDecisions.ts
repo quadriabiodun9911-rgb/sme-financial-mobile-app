@@ -58,11 +58,12 @@ export function computeInventoryDecisions(
     // not a second, independently-tuned estimate. null (not 0) when there's
     // no measurable burn, so a reorder's runway impact is only ever shown
     // when it's a real, dividable number.
-    const { dailyBurn } = computeCashRunway(transactions, cashBalance, latestTransactionDate(transactions) ?? new Date());
+    const referenceDate = latestTransactionDate(transactions) ?? new Date();
+    const { dailyBurn } = computeCashRunway(transactions, cashBalance, referenceDate);
     const runwayBeforeDays = dailyBurn > 0 ? cashBalance / dailyBurn : null;
 
     for (const item of inventory) {
-        const velocity = computeStockVelocity(item, transactions);
+        const velocity = computeStockVelocity(item, transactions, 30, referenceDate);
         if (velocity.tier === 'no-data') continue;
 
         if (velocity.tier === 'fast' && item.quantity <= item.lowStockThreshold) {
