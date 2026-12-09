@@ -2823,6 +2823,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       recoverAccount: async (email, pin) => {
+        // Defense in depth, not a currently-live fix: every call site today
+        // already verifies its own sign-in succeeded before calling this
+        // (see the 2FA-check comment below, and each caller's own
+        // resignError/verifyError guard) -- but this function has no safety
+        // net of its own, unlike finishAccountSwitch/login(), which both
+        // learned the hard way that a caller's OWN check can have a gap
+        // (see their matching comments: signInWithPassword resolves {error}
+        // instead of rejecting, so a silently-discarded result lets a
+        // stale/rotated secret, a dropped request, or a rate limit leave
+        // the live session on the wrong account, or none, while the caller
+        // believes it succeeded). Adding the same check here closes that
+        // single point of failure for good, rather than relying on every
+        // present and future call site remembering to check first.
+        const { data: { session: recoverySession } } = await supabase.auth.getSession().catch(() => ({ data: { session: null } } as any));
+        if (!recoverySession || recoverySession.user?.email?.trim().toLowerCase() !== email.trim().toLowerCase()) {
+          throw new Error('Could not establish a secure session for this account.');
+        }
         // Called after a successful Supabase sign-in — pull this user's profile
         // (or create a local one) so their data (synced by email/session) loads.
         // Idempotent safety net: the PIN-reset call sites already sync this
