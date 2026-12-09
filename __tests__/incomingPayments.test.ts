@@ -157,4 +157,81 @@ describe('claimIncomingPayments -- invoice-linked payments', () => {
         expect(updateTransaction).not.toHaveBeenCalled();
         expect(markInvoiceStatus).not.toHaveBeenCalled();
     });
+
+    it('does NOT mark an invoice paid when the payment is short of its total -- records the amount received instead, leaving the invoice outstanding', async () => {
+        const invoiceLinkedTx: Transaction = {
+            id: 'tx-invoice-2',
+            date: '2026-01-01',
+            description: 'Invoice INV-200: Jane Doe',
+            type: 'income',
+            category: 'Sales',
+            amount: 10000,
+            status: 'pending',
+            reference: 'INV-200',
+            vendorCustomer: 'Jane Doe',
+        };
+
+        // Invoice totals 10000, but only 6000 actually came in.
+        mockRows = [makeRow({ invoice_id: 'inv-200', tx_ref: 'QD360-1700000003', amount: 6000 })];
+
+        const addTransaction = jest.fn();
+        const updateTransaction = jest.fn();
+        const markInvoiceStatus = jest.fn();
+
+        const claimed = await claimIncomingPayments(
+            'owner-1',
+            new Set<string>(),
+            addTransaction,
+            markInvoiceStatus,
+            [invoiceLinkedTx],
+            updateTransaction,
+            [{ id: 'inv-200', total: 10000 }],
+        );
+
+        expect(claimed).toBe(1);
+        // The core of the fix: never silently close out an invoice for
+        // less than it's actually owed.
+        expect(markInvoiceStatus).not.toHaveBeenCalled();
+        // The money that DID come in is still recorded, not lost.
+        expect(addTransaction).toHaveBeenCalledTimes(1);
+        expect(addTransaction).toHaveBeenCalledWith(expect.objectContaining({
+            type: 'income', amount: 6000, status: 'paid', reference: 'QD360-1700000003',
+        }));
+        expect(updateTransaction).not.toHaveBeenCalled();
+    });
+
+    it('still marks an invoice paid when the payment matches its total within float rounding', async () => {
+        const invoiceLinkedTx: Transaction = {
+            id: 'tx-invoice-3',
+            date: '2026-01-01',
+            description: 'Invoice INV-300: Jane Doe',
+            type: 'income',
+            category: 'Sales',
+            amount: 9999.995,
+            status: 'pending',
+            reference: 'INV-300',
+            vendorCustomer: 'Jane Doe',
+        };
+
+        // Off by half a kobo -- ordinary currency-math slop, not a real shortfall.
+        mockRows = [makeRow({ invoice_id: 'inv-300', tx_ref: 'QD360-1700000004', amount: 9999.995 })];
+
+        const addTransaction = jest.fn();
+        const updateTransaction = jest.fn();
+        const markInvoiceStatus = jest.fn();
+
+        const claimed = await claimIncomingPayments(
+            'owner-1',
+            new Set<string>(),
+            addTransaction,
+            markInvoiceStatus,
+            [invoiceLinkedTx],
+            updateTransaction,
+            [{ id: 'inv-300', total: 10000 }],
+        );
+
+        expect(claimed).toBe(1);
+        expect(markInvoiceStatus).toHaveBeenCalledWith('inv-300', 'paid');
+        expect(addTransaction).not.toHaveBeenCalled();
+    });
 });

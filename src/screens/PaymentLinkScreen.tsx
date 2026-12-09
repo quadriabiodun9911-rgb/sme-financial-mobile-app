@@ -16,7 +16,7 @@ import { invokePaymentInit } from '../utils/paymentGateway';
 import { formatCurrency } from '../utils/finance';
 
 export default function PaymentLinkScreen() {
-    const { settings, user, navigate, goBack, navParams, addTransaction, updateTransaction, markInvoiceStatus, transactions } = useApp() as any;
+    const { settings, user, navigate, goBack, navParams, addTransaction, updateTransaction, markInvoiceStatus, transactions, invoices } = useApp() as any;
     // Always the latest `transactions`, read inside the claim effect below --
     // that effect's own closure is fixed at mount (empty deps), so reading
     // `transactions` directly there would use whatever snapshot existed
@@ -24,6 +24,9 @@ export default function PaymentLinkScreen() {
     // that's actually already recorded look unclaimed and get double-booked.
     const transactionsRef = useRef(transactions);
     useEffect(() => { transactionsRef.current = transactions; }, [transactions]);
+    // Same reasoning, for claimIncomingPayments' short-payment check.
+    const invoicesRef = useRef(invoices);
+    useEffect(() => { invoicesRef.current = invoices; }, [invoices]);
     const params = (navParams ?? {}) as {
         amount?: number; description?: string;
         customerName?: string; customerEmail?: string;
@@ -92,7 +95,8 @@ export default function PaymentLinkScreen() {
             const existingRefs = new Set<string>(
                 liveTransactions.filter((t: any) => t.status === 'paid').map((t: any) => t.reference).filter(Boolean)
             );
-            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction);
+            const liveInvoiceTotals = (invoicesRef.current || []).map((inv: any) => ({ id: inv.id, total: inv.total }));
+            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction, liveInvoiceTotals);
         })();
         return () => { cancelled = true; };
     }, []);

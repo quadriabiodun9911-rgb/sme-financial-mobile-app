@@ -20,7 +20,7 @@ const POLL_MAX_ATTEMPTS = 18; // ~90s total before offering the manual fallback
 // webhook hasn't recorded it yet, keeps checking rather than leaving the
 // user to wonder or duplicate it themselves.
 export default function PaymentCompleteScreen() {
-    const { navParams, navigate, addTransaction, updateTransaction, markInvoiceStatus, transactions } = useApp() as any;
+    const { navParams, navigate, addTransaction, updateTransaction, markInvoiceStatus, transactions, invoices } = useApp() as any;
     const status = (navParams?.status || '').toLowerCase();
     const txRef = navParams?.txRef as string | undefined;
     const failed = status === 'cancelled' || status === 'failed';
@@ -36,6 +36,9 @@ export default function PaymentCompleteScreen() {
     // stale snapshot on every later poll too.
     const transactionsRef = useRef(transactions);
     useEffect(() => { transactionsRef.current = transactions; }, [transactions]);
+    // Same reasoning, for claimIncomingPayments' short-payment check.
+    const invoicesRef = useRef(invoices);
+    useEffect(() => { invoicesRef.current = invoices; }, [invoices]);
 
     useEffect(() => {
         let cancelled = false;
@@ -54,7 +57,8 @@ export default function PaymentCompleteScreen() {
             const existingRefs = new Set<string>(
                 liveTransactions.filter((t: any) => t.status === 'paid').map((t: any) => t.reference).filter(Boolean)
             );
-            const count = await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction);
+            const liveInvoiceTotals = (invoicesRef.current || []).map((inv: any) => ({ id: inv.id, total: inv.total }));
+            const count = await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction, liveInvoiceTotals);
             return count > 0;
         };
 
@@ -153,12 +157,23 @@ export default function PaymentCompleteScreen() {
         // second transaction under that reference would double-count the
         // same payment as revenue on top of markInvoiceStatus flipping the
         // real invoice transaction to paid.
-        if (pending.invoiceId && markInvoiceStatus) {
+        // Same short-payment guard as claimIncomingPayments (see its own
+        // comment): don't silently mark an invoice fully 'paid' for less
+        // than its real total -- there's no partial-payment status/tracking
+        // to fall back on, so a shortfall would otherwise vanish.
+        const invoice = pending.invoiceId
+            ? (invoicesRef.current || []).find((inv: any) => inv.id === pending.invoiceId)
+            : undefined;
+        const isShortPayment = !!invoice && pending.amount < invoice.total - 0.01;
+        if (pending.invoiceId && markInvoiceStatus && !isShortPayment) {
             markInvoiceStatus(pending.invoiceId, 'paid');
         } else {
+            if (isShortPayment) {
+                console.warn(`[Quad360] Manually-recorded payment of ${pending.amount} for invoice ${pending.invoiceId} is short of its total ${invoice!.total} -- recording the amount received, but NOT marking the invoice paid.`);
+            }
             addTransaction({
                 type: 'income', amount: pending.amount,
-                description: pending.description,
+                description: isShortPayment ? `${pending.description} (partial)` : pending.description,
                 category: 'Sales', date: localDateStr(),
                 vendorCustomer: pending.customerName,
                 status: 'paid',

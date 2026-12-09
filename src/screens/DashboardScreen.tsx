@@ -165,6 +165,14 @@ export default function DashboardScreen() {
     // double-booked.
     const transactionsRef = useRef(transactions);
     useEffect(() => { transactionsRef.current = transactions; }, [transactions]);
+    // Same staleness reasoning as transactionsRef above, for
+    // claimIncomingPayments' new short-payment check below -- the webhook-
+    // pickup effect only depends on [isDemoMode] (runs effectively once per
+    // mount), so a direct closure over `invoices` could compare against
+    // whatever list happened to exist at that first render, not the real
+    // current one.
+    const invoicesRef = useRef(invoices);
+    useEffect(() => { invoicesRef.current = invoices; }, [invoices]);
 
     // When a specific Location is selected, the headline Profit/Cash/
     // Runway cards switch to that location's own numbers -- recomputed
@@ -230,7 +238,8 @@ export default function DashboardScreen() {
             const existingRefs = new Set<string>(
                 liveTransactions.filter((t: any) => t.status === 'paid').map((t: any) => t.reference).filter(Boolean)
             );
-            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction);
+            const liveInvoiceTotals = (invoicesRef.current || []).map((inv: any) => ({ id: inv.id, total: inv.total }));
+            await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction, liveInvoiceTotals);
             // Same staging-table claim pattern, for transactions logged over
             // WhatsApp instead of a payment webhook -- see
             // whatsappTransactions.ts and whatsapp-webhook/index.ts. Shares

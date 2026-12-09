@@ -59,6 +59,18 @@ export async function claimIncomingPayments(
     // this behaves exactly as it always has.
     pendingTransactions?: Transaction[],
     updateTransaction?: (id: string, patch: Partial<Transaction>) => void,
+    // Guards against silently marking an invoice fully 'paid' for LESS than
+    // its real total -- there's no 'partially_paid' InvoiceStatus and no
+    // running-balance tracking anywhere in this codebase, so without this
+    // check, any payment short of the full amount (a gateway that lets the
+    // payer edit the amount, a manually-adjusted payment link, a future
+    // integration) would still flip the invoice to 'paid' via
+    // markInvoiceStatus below, with the shortfall never recorded anywhere
+    // and the business owner having no way to know they were underpaid.
+    // Optional and additive: omitted entirely, this behaves exactly as it
+    // always has (no live caller today can actually produce a short
+    // payment, since Collect Payment always pre-fills the full total).
+    invoices?: { id: string; total: number }[],
 ): Promise<number> {
     const { data, error } = await supabase
         .from('incoming_payments')
@@ -119,7 +131,28 @@ export async function claimIncomingPayments(
                 });
             }
         }
-        if (p.invoice_id && markInvoiceStatus) markInvoiceStatus(p.invoice_id, 'paid');
+        if (p.invoice_id && markInvoiceStatus) {
+            const invoice = invoices?.find(inv => inv.id === p.invoice_id);
+            // A cent or two of float slop is normal (currency math isn't
+            // exact); only a REAL shortfall should block this.
+            const isShortPayment = !!invoice && p.amount < invoice.total - 0.01;
+            if (isShortPayment) {
+                console.warn(`[Quad360] Payment of ${p.amount} for invoice ${p.invoice_id} is short of its total ${invoice!.total} -- recording the amount received, but NOT marking the invoice paid (no partial-payment tracking exists yet; the remaining balance needs manual follow-up).`);
+                addTransaction({
+                    type: 'income',
+                    amount: p.amount,
+                    description: (p.description || `Payment via ${PROVIDER_LABEL[p.provider] || p.provider}`) + ' (partial)',
+                    category: 'Sales',
+                    date: localDateStr(paidAt),
+                    vendorCustomer: p.customer_name || undefined,
+                    status: 'paid',
+                    reference: p.tx_ref,
+                    paidAt: paidAt.toISOString(),
+                });
+            } else {
+                markInvoiceStatus(p.invoice_id, 'paid');
+            }
+        }
         existingReferences.add(p.tx_ref);
         claimed++;
     }
