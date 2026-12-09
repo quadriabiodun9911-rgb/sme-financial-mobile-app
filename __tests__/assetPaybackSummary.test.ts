@@ -60,4 +60,31 @@ describe('computeAssetPaybackSummary', () => {
         expect(r.items[0].monthsRemaining).toBeGreaterThan(0);
         expect(r.items[0].monthsRemaining).toBeLessThanOrEqual(7);
     });
+
+    // Regression test: "3 calendar months ago, same day" is NOT always
+    // 3 x 30.44 days -- the real day count varies with which months are
+    // crossed (28-31 days each), so a fixed average-day-length divisor can
+    // read as slightly under 3.0 depending purely on the calendar, not on
+    // how much time actually passed. This exact mismatch made the test
+    // above flip from passing to failing the moment "today" rolled into
+    // December (Sep-Oct-Nov spans only 91 days, 91/30.44 ≈ 2.99). Fixed
+    // dates here (not "now", via the injectable `now` param) so this stays
+    // deterministic regardless of which day it's actually run on.
+    it('computes exactly 3 months elapsed for 3 calendar months, same day-of-month, regardless of which months are crossed', () => {
+        // Nov 9 -> Feb 9: spans Nov (30) + Dec (31) + Jan (31) = 92 real
+        // days -- the OLD 30.44-day divisor gives 92/30.44 ≈ 3.022 (reads
+        // as slightly OVER 3, the opposite skew from the Sep-Oct-Nov case
+        // above, proving this isn't a one-direction rounding fluke).
+        const asset = makeAsset({ purchaseCost: 1000000, purchaseDate: '2025-11-09' });
+        const r = computeAssetPaybackSummary([asset], 100000, new Date('2026-02-09'));
+        expect(r.items[0].monthsElapsed).toBe(3);
+        expect(r.items[0].monthsRemaining).toBe(7); // 10-month payback - 3 elapsed
+
+        // Sep 9 -> Dec 9 (the exact span that broke before this fix): 91
+        // real days, 91/30.44 ≈ 2.989 -- reads as slightly UNDER 3.
+        const asset2 = makeAsset({ purchaseCost: 1000000, purchaseDate: '2025-09-09' });
+        const r2 = computeAssetPaybackSummary([asset2], 100000, new Date('2025-12-09'));
+        expect(r2.items[0].monthsElapsed).toBe(3);
+        expect(r2.items[0].monthsRemaining).toBe(7);
+    });
 });

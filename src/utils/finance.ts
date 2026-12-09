@@ -611,6 +611,35 @@ export interface AssetPaybackSummary {
     items: AssetPaybackInfo[];
 }
 
+// Calendar-based "months elapsed," not a fixed average-day-length divisor
+// (that approach -- (to - from) / (30.44 days) -- used to live directly in
+// computeAssetPaybackSummary below). The two disagree right at whole-month
+// boundaries: "3 calendar months ago, same day" spans a real day count that
+// varies with which months it crosses (28-31 days each), so dividing by a
+// constant 30.44 can read as slightly under or over 3.0 depending on the
+// calendar, not on how much time has actually passed -- the exact mismatch
+// that made __tests__/assetPaybackSummary.test.ts flip from passing to
+// failing on a plain date rollover, and the same inconsistency a real
+// owner could notice between two assets bought the same number of days
+// apart in different months. Whole months come from a year/month
+// difference (immune to day-count variation by construction); the
+// remaining partial month is the day-of-month gap as a fraction of
+// whichever month it actually falls in, so a partial month is sized by its
+// own real length, not an average.
+function calendarMonthsElapsed(from: Date, to: Date): number {
+    let months = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+    const dayDiff = to.getDate() - from.getDate();
+    if (dayDiff < 0) {
+        months -= 1;
+        const daysInPartialMonth = new Date(to.getFullYear(), to.getMonth(), 0).getDate();
+        months += (daysInPartialMonth + dayDiff) / daysInPartialMonth;
+    } else {
+        const daysInPartialMonth = new Date(to.getFullYear(), to.getMonth() + 1, 0).getDate();
+        months += dayDiff / daysInPartialMonth;
+    }
+    return Math.max(0, months);
+}
+
 // "How long before this purchase pays for itself" -- the app has no way to
 // attribute revenue to one specific piece of equipment (a delivery van and
 // a laptop both just show up as a purchase transaction), so this
@@ -619,18 +648,15 @@ export interface AssetPaybackSummary {
 // the business is actually earning overall, this purchase represents N
 // months of that." Honest about being a business-wide estimate, not a
 // claim that this specific asset generated that profit.
-export function computeAssetPaybackSummary(assets: Asset[], averageMonthlyProfit: number): AssetPaybackSummary {
+export function computeAssetPaybackSummary(assets: Asset[], averageMonthlyProfit: number, now: Date = new Date()): AssetPaybackSummary {
     const active = assets.filter(a => a.status === 'active' && a.purchaseCost > 0);
     if (active.length === 0) {
         return { available: false, reason: 'No active assets on record yet.', averageMonthlyProfit, items: [] };
     }
 
-    const now = new Date();
-    const MS_PER_MONTH = 30.44 * 24 * 3600 * 1000;
-
     const items: AssetPaybackInfo[] = active.map(a => {
         const purchaseDate = new Date(a.purchaseDate);
-        const monthsElapsed = Math.max(0, (now.getTime() - purchaseDate.getTime()) / MS_PER_MONTH);
+        const monthsElapsed = calendarMonthsElapsed(purchaseDate, now);
         const paybackMonths = averageMonthlyProfit > 0 ? a.purchaseCost / averageMonthlyProfit : null;
         const recovered = paybackMonths !== null && monthsElapsed >= paybackMonths;
         const monthsRemaining = paybackMonths !== null && !recovered ? Math.ceil(paybackMonths - monthsElapsed) : null;
