@@ -2040,7 +2040,8 @@ export default function InventoryScreen() {
                         return (
                             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                                 <Text style={{ color: Colors.textSecondary, marginBottom: 8 }}>
-                                    {item.name} — {item.quantity} {item.unit} in stock at {currency}{(item.costPrice ?? 0).toLocaleString()}/unit
+                                    {item.name} — {item.quantity} {item.unit} in stock
+                                    {canSeeMargins ? ` at ${currency}${(item.costPrice ?? 0).toLocaleString()}/unit` : ''}
                                 </Text>
                                 <TextInput
                                     style={styles.input}
@@ -2112,16 +2113,20 @@ export default function InventoryScreen() {
                                             <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>New stock</Text>
                                             <Text style={[styles.previewVal, { fontWeight: '700' }]}>{preview.quantity} {item.unit}</Text>
                                         </View>
-                                        <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>New avg. cost/unit</Text>
-                                            <Text style={styles.previewVal}>{currency}{preview.costPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}</Text>
-                                        </View>
-                                        <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>New stock value</Text>
-                                            <Text style={[styles.previewVal, { color: Colors.asset }]}>
-                                                {currency}{(preview.quantity * preview.costPrice).toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                                            </Text>
-                                        </View>
+                                        {canSeeMargins && (
+                                            <>
+                                                <View style={styles.previewRow}>
+                                                    <Text style={styles.previewLabel}>New avg. cost/unit</Text>
+                                                    <Text style={styles.previewVal}>{currency}{preview.costPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}</Text>
+                                                </View>
+                                                <View style={styles.previewRow}>
+                                                    <Text style={styles.previewLabel}>New stock value</Text>
+                                                    <Text style={[styles.previewVal, { color: Colors.asset }]}>
+                                                        {currency}{(preview.quantity * preview.costPrice).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                                    </Text>
+                                                </View>
+                                            </>
+                                        )}
                                     </View>
                                 )}
 
@@ -2341,7 +2346,14 @@ export default function InventoryScreen() {
                                     ))}
                                 </View>
 
-                                {hasNewPrice && (
+                                {/* Margin %, cost price and the Cost/Margin history columns
+                                    below are P&L data -- same canSeeMargins gate the rest of
+                                    this screen already applies (Sell modal, list view). The
+                                    price itself (what a customer actually pays, same as a
+                                    receipt/price tag) and its history stay visible to every
+                                    role; only what it costs to make and the resulting margin
+                                    are restricted. */}
+                                {hasNewPrice && canSeeMargins && (
                                     <View style={styles.previewCard}>
                                         <View style={styles.previewRow}>
                                             <Text style={styles.previewLabel}>Current margin</Text>
@@ -2354,7 +2366,7 @@ export default function InventoryScreen() {
                                     </View>
                                 )}
 
-                                {belowCost && (
+                                {belowCost && canSeeMargins && (
                                     <View style={[styles.marginPreview, { borderColor: Colors.expense }]}>
                                         <View style={styles.marginPreviewNoteRow}>
                                             <Icon name="alert-triangle" size={12} color={Colors.expense} />
@@ -2371,17 +2383,19 @@ export default function InventoryScreen() {
                                         <View style={styles.historyHeaderRow}>
                                             <Text style={[styles.historyCell, styles.historyHeaderText, { flex: 1.2 }]}>Date</Text>
                                             <Text style={[styles.historyCell, styles.historyHeaderText]}>Price</Text>
-                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>Cost</Text>
-                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>Margin</Text>
+                                            {canSeeMargins && <Text style={[styles.historyCell, styles.historyHeaderText]}>Cost</Text>}
+                                            {canSeeMargins && <Text style={[styles.historyCell, styles.historyHeaderText]}>Margin</Text>}
                                         </View>
                                         {history.map((h, i) => (
                                             <View key={`${h.date}-${i}`} style={styles.historyRow}>
                                                 <Text style={[styles.historyCell, { flex: 1.2, color: Colors.textSecondary }]}>{h.date}</Text>
                                                 <Text style={styles.historyCell}>{currency}{h.sellingPrice.toLocaleString()}</Text>
-                                                <Text style={styles.historyCell}>{currency}{h.costPrice.toLocaleString()}</Text>
-                                                <Text style={[styles.historyCell, { color: marginColor(computeMarginPct(h.sellingPrice, h.costPrice)) }]}>
-                                                    {computeMarginPct(h.sellingPrice, h.costPrice).toFixed(1)}%
-                                                </Text>
+                                                {canSeeMargins && <Text style={styles.historyCell}>{currency}{h.costPrice.toLocaleString()}</Text>}
+                                                {canSeeMargins && (
+                                                    <Text style={[styles.historyCell, { color: marginColor(computeMarginPct(h.sellingPrice, h.costPrice)) }]}>
+                                                        {computeMarginPct(h.sellingPrice, h.costPrice).toFixed(1)}%
+                                                    </Text>
+                                                )}
                                             </View>
                                         ))}
                                     </View>
