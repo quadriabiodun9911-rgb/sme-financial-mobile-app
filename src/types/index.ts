@@ -567,6 +567,28 @@ export interface InsurancePolicy {
     createdAt: string;
 }
 
+// A foreign-exchange rate the business has already locked in elsewhere --
+// a forward contract or rate guarantee arranged with their own bank or FX
+// provider. Quad360 never executes or offers FX trades itself; this is
+// purely a record of an arrangement made outside the app, the same
+// "owner-logged, manually maintained" reasoning as InsurancePolicy and
+// CurrencyAccount above. Its only job inside the app is letting
+// fxPurchaseImpact.ts show "you already locked this purchase in at X" next
+// to the unhedged rate-scenario spread, instead of only ever showing
+// exposure with no way to record that some of it is already covered.
+export interface FxHedge {
+    id: string;
+    label: string;               // e.g. "Q1 fabric import" or a user-defined label
+    currencyCode: string;        // foreign currency code, e.g. 'USD' -- see FOREIGN_CURRENCY_CODES in foreignCurrency.ts
+    amountForeign: number;       // the foreign-currency amount this hedge covers
+    lockedRate: number;          // base-currency cost per 1 unit of currencyCode, guaranteed regardless of market movement
+    maturityDate: string;        // ISO date -- when this locked rate expires / the covered purchase is expected
+    counterparty?: string;       // e.g. "GTBank forward desk" -- owner-entered, never verified
+    note?: string;
+    createdAt: string;
+    settled?: boolean;           // true once the covered purchase has actually happened and this hedge is done
+}
+
 export interface BusinessSettings {
     businessName?: string;
     businessType: 'product' | 'service' | 'both';
@@ -608,6 +630,7 @@ export interface BusinessSettings {
     savedProductionBatches?: SavedProductionBatch[]; // owner-saved batch costings, see SavedProductionBatch
     taxDeductions?: TaxDeduction[]; // owner-logged tax deductions by quarter, see TaxDeduction
     insurancePolicies?: InsurancePolicy[]; // owner-logged insurance policies, see InsurancePolicy
+    fxHedges?: FxHedge[]; // owner-logged FX forward/hedge arrangements, see FxHedge
     // Asked once at onboarding (editable later in Settings) — the one thing
     // the owner said matters most right now. Only the values the app can
     // genuinely act on today are offered (see OnboardingChoiceScreen):

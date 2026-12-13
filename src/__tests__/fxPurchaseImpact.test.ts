@@ -66,4 +66,17 @@ describe('computeFxPurchaseImpact', () => {
         });
         expect(result.scenarios[0].runwayDaysAfter).toBe(0);
     });
+
+    it('leaves hedgedCost null when no hedge rate is given', () => {
+        const result = computeFxPurchaseImpact(10000, 1330);
+        expect(result.hedgedCost).toBeNull();
+    });
+
+    it('computes hedgedCost from a locked-in rate, independent of the scenario spread', () => {
+        const result = computeFxPurchaseImpact(10000, 1330, { hedgeRate: 1250 });
+        expect(result.hedgedCost).toBe(12_500_000);
+        // The hedge doesn't change the unhedged scenarios -- it's a separate
+        // comparison point, not a substitute baseline.
+        expect(result.baseCost).toBe(13_300_000);
+    });
 });

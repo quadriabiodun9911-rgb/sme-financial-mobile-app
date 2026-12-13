@@ -33,6 +33,12 @@ export interface FxPurchaseImpactResult {
     baseRate: number;
     baseCost: number;
     scenarios: FxScenario[];
+    // Set only when a matching FxHedge's lockedRate was passed in -- what
+    // this purchase costs at the rate the business already locked in
+    // elsewhere, shown alongside the unhedged scenario spread so a hedge
+    // reads as "this much of the swing is already covered," not just
+    // another data point. See FxHedge in types/index.ts.
+    hedgedCost: number | null;
 }
 
 // Conservative / base / adverse / severe -- a spread wide enough to show a
@@ -47,10 +53,12 @@ export function computeFxPurchaseImpact(
         transactions?: Transaction[];
         cashBalance?: number;
         now?: Date;
+        hedgeRate?: number;
     } = {},
 ): FxPurchaseImpactResult {
     const scenarioPcts = options.scenarioPcts ?? DEFAULT_FX_SCENARIO_PCTS;
     const baseCost = purchaseAmountForeign * baseRate;
+    const hedgedCost = options.hedgeRate != null ? purchaseAmountForeign * options.hedgeRate : null;
 
     const canComputeRunway = options.transactions != null && options.cashBalance != null;
 
@@ -74,5 +82,5 @@ export function computeFxPurchaseImpact(
         };
     });
 
-    return { purchaseAmountForeign, baseRate, baseCost, scenarios };
+    return { purchaseAmountForeign, baseRate, baseCost, scenarios, hedgedCost };
 }

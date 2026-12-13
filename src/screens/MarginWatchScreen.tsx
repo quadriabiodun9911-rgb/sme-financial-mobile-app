@@ -23,7 +23,15 @@
  *    what paying it today would do to runway -- deliberately narrower
  *    than MacroShield's whole-business inflation/FX shock, for the
  *    concrete "I need $X, what if the rate moves" question an owner
- *    staring at one import actually has.
+ *    staring at one import actually has. Below it, FX Hedges lets the
+ *    owner log a rate already locked in elsewhere (their bank's forward
+ *    contract) so a selected hedge's cost shows next to the unhedged
+ *    scenario spread -- Quad360 never executes FX trades itself.
+ * 4b. Tariff / Import Duty Impact (tariffImpact.ts) -- the same
+ *    single-shipment scenario modeling as FX Purchase Impact, but for
+ *    import duty: what one shipment costs landed if the duty rate rises,
+ *    and whether it can still be sold at a profit at the sale price
+ *    entered.
  * 5. Product Cash Contribution (productCashContribution.ts) -- which
  *    products convert to real cash fastest vs which ones just tie
  *    working capital up in stock.
@@ -49,10 +57,13 @@ import { computeSupplierCreditOfferAssessment } from '../utils/supplierCreditOff
 import { computeProductCashContribution, ProductCashContribution } from '../utils/productCashContribution';
 import { computeDiscretionaryCash } from '../utils/discretionaryCash';
 import { computeFxPurchaseImpact } from '../utils/fxPurchaseImpact';
+import { computeTariffImpact } from '../utils/tariffImpact';
 import { computeHiddenGrowthRisk } from '../utils/hiddenGrowthRisk';
 import { computeCashRunway } from '../utils/cashRunway';
 import { loanMonthlyPayment, latestTransactionDate, formatCurrency } from '../utils/finance';
 import { localDateStr } from '../utils/localDate';
+import { FOREIGN_CURRENCY_CODES } from '../utils/foreignCurrency';
+import { FxHedge } from '../types';
 import StockInvestmentPlanner from '../components/StockInvestmentPlanner';
 
 function fmt(currency: string, value: number): string {
@@ -79,14 +90,28 @@ function SectionCard({ icon, title, subtitle, children }: { icon: string; title:
 }
 
 export default function MarginWatchScreen() {
-    const { inventory, transactions, finance, settings, loans, bills, invoices, cashPockets } = useApp();
+    const { inventory, transactions, finance, settings, updateSettings, loans, bills, invoices, cashPockets } = useApp();
     const cur = settings.currency || '';
     const [sortBy, setSortBy] = useState<'efficiency' | 'revenue' | 'tiedUp' | 'profit'>('efficiency');
     const [fxAmount, setFxAmount] = useState('');
     const [fxRate, setFxRate] = useState('');
+    const [selectedHedgeId, setSelectedHedgeId] = useState<string | null>(null);
     const [offerAmount, setOfferAmount] = useState('');
     const [offerDueDays, setOfferDueDays] = useState('');
     const [offerItemId, setOfferItemId] = useState<string | null>(null);
+
+    // FX Hedge form (add a new locked-in rate record)
+    const [hedgeLabel, setHedgeLabel] = useState('');
+    const [hedgeCurrency, setHedgeCurrency] = useState(FOREIGN_CURRENCY_CODES[0]);
+    const [hedgeAmount, setHedgeAmount] = useState('');
+    const [hedgeRateInput, setHedgeRateInput] = useState('');
+    const [hedgeMaturity, setHedgeMaturity] = useState('');
+    const [showHedgeForm, setShowHedgeForm] = useState(false);
+
+    // Tariff / Import Duty Impact calculator
+    const [tariffCost, setTariffCost] = useState('');
+    const [tariffRate, setTariffRate] = useState('');
+    const [tariffSalePrice, setTariffSalePrice] = useState('');
 
     const pressureFlags = useMemo(() => detectSupplierPricePressure(inventory), [inventory]);
 
@@ -114,13 +139,33 @@ export default function MarginWatchScreen() {
         [offerAmountNum, offerDueDaysNum, offerItemId, transactions, finance.cashBalance, inventory]
     );
 
+    const fxHedges = settings.fxHedges ?? [];
+    const activeFxHedges = useMemo(() => fxHedges.filter(h => !h.settled), [fxHedges]);
+    const selectedHedge = useMemo(() => activeFxHedges.find(h => h.id === selectedHedgeId) ?? null, [activeFxHedges, selectedHedgeId]);
+
     const fxAmountNum = parseFloat(fxAmount) || 0;
     const fxRateNum = parseFloat(fxRate) || 0;
     const fxImpact = useMemo(
         () => (fxAmountNum > 0 && fxRateNum > 0)
-            ? computeFxPurchaseImpact(fxAmountNum, fxRateNum, { transactions, cashBalance: finance.cashBalance })
+            ? computeFxPurchaseImpact(fxAmountNum, fxRateNum, {
+                transactions, cashBalance: finance.cashBalance,
+                hedgeRate: selectedHedge?.lockedRate,
+            })
             : null,
-        [fxAmountNum, fxRateNum, transactions, finance.cashBalance]
+        [fxAmountNum, fxRateNum, transactions, finance.cashBalance, selectedHedge]
+    );
+
+    const tariffCostNum = parseFloat(tariffCost) || 0;
+    const tariffRateNum = parseFloat(tariffRate) || 0;
+    const tariffSalePriceNum = parseFloat(tariffSalePrice) || 0;
+    const tariffImpact = useMemo(
+        () => (tariffCostNum > 0 && tariffRateNum >= 0)
+            ? computeTariffImpact(tariffCostNum, tariffRateNum, {
+                salePrice: tariffSalePriceNum > 0 ? tariffSalePriceNum : null,
+                transactions, cashBalance: finance.cashBalance,
+            })
+            : null,
+        [tariffCostNum, tariffRateNum, tariffSalePriceNum, transactions, finance.cashBalance]
     );
 
     // A purchase actively being sized in the FX calculator above counts as
@@ -190,6 +235,33 @@ export default function MarginWatchScreen() {
     const existingMonthlyDebtService = (loans ?? [])
         .filter(l => l.status === 'active')
         .reduce((s, l) => s + loanMonthlyPayment(l.principal, l.interestRate, l.termMonths), 0);
+
+    const addHedge = () => {
+        const amountForeign = parseFloat(hedgeAmount) || 0;
+        const lockedRate = parseFloat(hedgeRateInput) || 0;
+        if (!hedgeLabel.trim() || amountForeign <= 0 || lockedRate <= 0 || !hedgeMaturity) return;
+        const newHedge: FxHedge = {
+            id: `hedge-${Date.now()}`,
+            label: hedgeLabel.trim(),
+            currencyCode: hedgeCurrency,
+            amountForeign,
+            lockedRate,
+            maturityDate: hedgeMaturity,
+            createdAt: new Date().toISOString(),
+        };
+        updateSettings({ fxHedges: [...fxHedges, newHedge] });
+        setHedgeLabel(''); setHedgeAmount(''); setHedgeRateInput(''); setHedgeMaturity('');
+        setShowHedgeForm(false);
+    };
+
+    const deleteHedge = (id: string) => {
+        updateSettings({ fxHedges: fxHedges.filter(h => h.id !== id) });
+        if (selectedHedgeId === id) setSelectedHedgeId(null);
+    };
+
+    const toggleHedgeSettled = (id: string) => {
+        updateSettings({ fxHedges: fxHedges.map(h => h.id === id ? { ...h, settled: !h.settled } : h) });
+    };
 
     return (
         <SafeAreaView style={s.safe}>
@@ -435,6 +507,24 @@ export default function MarginWatchScreen() {
                             </View>
                         </View>
 
+                        {activeFxHedges.length > 0 && (
+                            <>
+                                <Text style={s.fieldLabel}>Compare against a locked-in hedge (optional)</Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.sm }}>
+                                    <View style={s.sortRow}>
+                                        <TouchableOpacity onPress={() => setSelectedHedgeId(null)} style={[s.sortChip, selectedHedgeId === null && s.sortChipActive]}>
+                                            <Text style={[s.sortChipText, selectedHedgeId === null && s.sortChipTextActive]}>None</Text>
+                                        </TouchableOpacity>
+                                        {activeFxHedges.map(h => (
+                                            <TouchableOpacity key={h.id} onPress={() => setSelectedHedgeId(h.id)} style={[s.sortChip, selectedHedgeId === h.id && s.sortChipActive]}>
+                                                <Text style={[s.sortChipText, selectedHedgeId === h.id && s.sortChipTextActive]}>{h.label} ({h.currencyCode} @ {h.lockedRate})</Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </ScrollView>
+                            </>
+                        )}
+
                         {!fxImpact ? (
                             <View style={s.emptyBox}>
                                 <Icon name="repeat" size={18} color={Colors.textMuted} />
@@ -442,6 +532,14 @@ export default function MarginWatchScreen() {
                             </View>
                         ) : (
                             <>
+                                {fxImpact.hedgedCost != null && (
+                                    <View style={s.hedgeCompareRow}>
+                                        <Icon name="lock" size={14} color={Colors.primary} />
+                                        <Text style={s.hedgeCompareText}>
+                                            Locked at {selectedHedge?.lockedRate}: {fmt(cur, fxImpact.hedgedCost)} — {fxImpact.hedgedCost < fxImpact.baseCost ? `${fmt(cur, fxImpact.baseCost - fxImpact.hedgedCost)} cheaper` : `${fmt(cur, fxImpact.hedgedCost - fxImpact.baseCost)} more`} than today's rate
+                                        </Text>
+                                    </View>
+                                )}
                                 {fxImpact.scenarios.map(sc => (
                                     <View key={sc.ratePct} style={s.fxScenarioRow}>
                                         <View style={{ flex: 1 }}>
@@ -465,6 +563,142 @@ export default function MarginWatchScreen() {
                                     </View>
                                 ))}
                             </>
+                        )}
+                    </SectionCard>
+
+                    {/* 4a. FX Hedges */}
+                    <SectionCard
+                        icon="lock"
+                        title="FX Hedges"
+                        subtitle="Rates you've already locked in elsewhere (a bank forward or rate guarantee) — Quad360 only tracks these, it never executes FX trades"
+                    >
+                        {fxHedges.length === 0 && !showHedgeForm ? (
+                            <View style={s.emptyBox}>
+                                <Icon name="lock" size={18} color={Colors.textMuted} />
+                                <Text style={s.emptyText}>No hedges logged yet. If your bank has already guaranteed a rate for an upcoming purchase, log it here so you can compare it against the market rate above.</Text>
+                            </View>
+                        ) : (
+                            fxHedges.map(h => (
+                                <View key={h.id} style={s.hedgeRow}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={[s.flagItemName, h.settled && { color: Colors.textMuted, textDecorationLine: 'line-through' }]}>{h.label}</Text>
+                                        <Text style={s.flagSupplier}>
+                                            {h.currencyCode} {h.amountForeign.toLocaleString()} @ {h.lockedRate} · matures {h.maturityDate}
+                                        </Text>
+                                    </View>
+                                    <TouchableOpacity onPress={() => toggleHedgeSettled(h.id)} style={s.hedgeActionBtn}>
+                                        <Text style={s.hedgeActionText}>{h.settled ? 'Reopen' : 'Settle'}</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity onPress={() => deleteHedge(h.id)} style={s.hedgeActionBtn}>
+                                        <Icon name="trash-2" size={14} color={Colors.danger} />
+                                    </TouchableOpacity>
+                                </View>
+                            ))
+                        )}
+
+                        {!showHedgeForm ? (
+                            <TouchableOpacity style={s.addHedgeBtn} onPress={() => setShowHedgeForm(true)}>
+                                <Icon name="plus" size={14} color={Colors.primary} />
+                                <Text style={s.addHedgeBtnText}>Log a hedge</Text>
+                            </TouchableOpacity>
+                        ) : (
+                            <View style={{ marginTop: Spacing.sm }}>
+                                <Text style={s.fieldLabel}>Label</Text>
+                                <TextInput style={[s.input, { marginBottom: Spacing.sm }]} value={hedgeLabel} onChangeText={setHedgeLabel} placeholder="e.g. Q1 fabric import" placeholderTextColor={Colors.textMuted} />
+
+                                <Text style={s.fieldLabel}>Currency</Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.sm }}>
+                                    <View style={s.sortRow}>
+                                        {FOREIGN_CURRENCY_CODES.map(code => (
+                                            <TouchableOpacity key={code} onPress={() => setHedgeCurrency(code)} style={[s.sortChip, hedgeCurrency === code && s.sortChipActive]}>
+                                                <Text style={[s.sortChipText, hedgeCurrency === code && s.sortChipTextActive]}>{code}</Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </ScrollView>
+
+                                <View style={s.fxInputRow}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={s.fieldLabel}>Amount ({hedgeCurrency})</Text>
+                                        <TextInput style={s.input} value={hedgeAmount} onChangeText={setHedgeAmount} keyboardType="numeric" placeholder="e.g. 10000" placeholderTextColor={Colors.textMuted} />
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={s.fieldLabel}>Locked rate (1 {hedgeCurrency} = ? {cur})</Text>
+                                        <TextInput style={s.input} value={hedgeRateInput} onChangeText={setHedgeRateInput} keyboardType="numeric" placeholder="e.g. 1250" placeholderTextColor={Colors.textMuted} />
+                                    </View>
+                                </View>
+                                <View style={{ marginTop: Spacing.sm }}>
+                                    <Text style={s.fieldLabel}>Maturity date (YYYY-MM-DD)</Text>
+                                    <TextInput style={s.input} value={hedgeMaturity} onChangeText={setHedgeMaturity} placeholder="e.g. 2026-12-31" placeholderTextColor={Colors.textMuted} />
+                                </View>
+                                <View style={{ flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md }}>
+                                    <TouchableOpacity style={s.hedgeCancelBtn} onPress={() => setShowHedgeForm(false)}>
+                                        <Text style={s.hedgeCancelText}>Cancel</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={s.hedgeSaveBtn} onPress={addHedge}>
+                                        <Text style={s.hedgeSaveText}>Save hedge</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        )}
+                    </SectionCard>
+
+                    {/* 4b. Tariff / Import Duty Impact */}
+                    <SectionCard
+                        icon="flag"
+                        title="Tariff / Import Duty Impact"
+                        subtitle="What one shipment costs landed if import duty rises, and whether you can still sell it at a profit"
+                    >
+                        <View style={s.fxInputRow}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={s.fieldLabel}>Pre-duty cost ({cur})</Text>
+                                <TextInput style={s.input} value={tariffCost} onChangeText={setTariffCost} keyboardType="numeric" placeholder="e.g. 1000000" placeholderTextColor={Colors.textMuted} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={s.fieldLabel}>Current duty rate (%)</Text>
+                                <TextInput style={s.input} value={tariffRate} onChangeText={setTariffRate} keyboardType="numeric" placeholder="e.g. 10" placeholderTextColor={Colors.textMuted} />
+                            </View>
+                        </View>
+                        <View style={{ marginTop: Spacing.sm }}>
+                            <Text style={s.fieldLabel}>Expected sale price ({cur}) — optional, shows margin impact</Text>
+                            <TextInput style={s.input} value={tariffSalePrice} onChangeText={setTariffSalePrice} keyboardType="numeric" placeholder="e.g. 1300000" placeholderTextColor={Colors.textMuted} />
+                        </View>
+
+                        {!tariffImpact ? (
+                            <View style={[s.emptyBox, { marginTop: Spacing.sm }]}>
+                                <Icon name="flag" size={18} color={Colors.textMuted} />
+                                <Text style={s.emptyText}>Enter the shipment's pre-duty cost and today's duty rate to see what it costs landed if the rate rises.</Text>
+                            </View>
+                        ) : (
+                            <View style={{ marginTop: Spacing.sm }}>
+                                {tariffImpact.scenarios.map(sc => (
+                                    <View key={sc.dutyRatePct} style={s.fxScenarioRow}>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={s.fxScenarioLabel}>
+                                                {sc.dutyRatePct === tariffImpact.baseDutyRatePct ? 'At today\'s duty rate' : `${sc.dutyRatePct}% duty`}
+                                            </Text>
+                                            {sc.marginPctAfter != null && (
+                                                <Text style={[s.fxScenarioDetail, sc.marginPctAfter < 0 && { color: Colors.danger }]}>
+                                                    Margin: {sc.marginPctAfter.toFixed(0)}%
+                                                </Text>
+                                            )}
+                                            {sc.runwayDaysAfter != null && (
+                                                <Text style={s.fxScenarioDetail}>
+                                                    Runway after: {Number.isFinite(sc.runwayDaysAfter) ? `${sc.runwayDaysAfter}d` : '∞'}
+                                                </Text>
+                                            )}
+                                        </View>
+                                        <View style={{ alignItems: 'flex-end' }}>
+                                            <Text style={s.fxScenarioCost}>{fmt(cur, sc.landedCost)}</Text>
+                                            {sc.deltaVsBase !== 0 && (
+                                                <Text style={[s.fxScenarioDelta, sc.deltaVsBase > 0 && { color: Colors.danger }]}>
+                                                    {sc.deltaVsBase > 0 ? '+' : ''}{fmt(cur, sc.deltaVsBase)}
+                                                </Text>
+                                            )}
+                                        </View>
+                                    </View>
+                                ))}
+                            </View>
                         )}
                     </SectionCard>
 
@@ -628,4 +862,26 @@ const s = StyleSheet.create({
     productDetail: { fontSize: 11, color: Colors.textMuted, marginTop: 1 },
     productEfficiency: { fontSize: 14, fontWeight: '700', color: Colors.primary, marginLeft: Spacing.sm },
     footnote: { fontSize: 10.5, color: Colors.textMuted, marginTop: Spacing.sm, lineHeight: 14 },
+
+    hedgeCompareRow: {
+        flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primary + '12',
+        borderRadius: Radius.sm, padding: Spacing.sm, marginBottom: Spacing.xs,
+    },
+    hedgeCompareText: { flex: 1, fontSize: 11.5, fontWeight: '600', color: Colors.primary, lineHeight: 15 },
+    hedgeRow: {
+        flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm,
+        borderTopWidth: 1, borderTopColor: Colors.border,
+    },
+    hedgeActionBtn: { paddingHorizontal: 8, paddingVertical: 6 },
+    hedgeActionText: { fontSize: 11.5, fontWeight: '700', color: Colors.primary },
+    addHedgeBtn: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+        marginTop: Spacing.sm, paddingVertical: 10, borderRadius: Radius.sm,
+        borderWidth: 1, borderColor: Colors.border, borderStyle: 'dashed',
+    },
+    addHedgeBtnText: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
+    hedgeCancelBtn: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: Radius.sm, backgroundColor: Colors.bg, borderWidth: 1, borderColor: Colors.border },
+    hedgeCancelText: { fontSize: 12.5, fontWeight: '700', color: Colors.textMuted },
+    hedgeSaveBtn: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: Radius.sm, backgroundColor: Colors.primary },
+    hedgeSaveText: { fontSize: 12.5, fontWeight: '700', color: '#fff' },
 });
