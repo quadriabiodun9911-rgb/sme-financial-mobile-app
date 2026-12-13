@@ -28,8 +28,8 @@
  */
 
 import { Loan, Transaction, Invoice, InventoryItem } from '../types';
-import { nextLoanPaymentDueDate } from './loanMath';
-import { computeDSCR, loanMonthlyPayment } from './finance';
+import { nextLoanPaymentDueDate, scheduledInstallmentAmount } from './loanMath';
+import { computeDSCR } from './finance';
 import { computeFundingGapDiagnosis, FundingGapDiagnosis } from './fundingGapDiagnosis';
 
 // Beyond this, a flat historical daily cash-generation rate is too
@@ -75,14 +75,19 @@ export function computeUpcomingLoanPaymentRisk(
     // a projection); beyond the horizon is too speculative to claim.
     if (daysUntilDue < 0 || daysUntilDue > UPCOMING_PAYMENT_HORIZON_DAYS) return null;
 
-    const paymentAmount = loanMonthlyPayment(loan.principal, loan.interestRate, loan.termMonths);
+    // The actual lump sum due on this specific date -- for a seasonal/custom
+    // schedule that's larger than the monthly-equivalent amortization figure
+    // (see scheduledInstallmentAmount), and that's exactly the number this
+    // cash-on-the-day projection needs, not the smoothed monthly average
+    // computeDSCR/totalMonthlyLoanBurden use elsewhere for capacity.
+    const paymentAmount = scheduledInstallmentAmount(loan);
 
     const otherObligationsDueFirst = allLoans
         .filter(l => l.id !== loan.id && l.status === 'active')
         .reduce((sum, l) => {
             const otherDue = nextLoanPaymentDueDate(l);
             if (otherDue.getTime() > due.getTime()) return sum; // lands after this one -- doesn't compete for the same cash
-            return sum + loanMonthlyPayment(l.principal, l.interestRate, l.termMonths);
+            return sum + scheduledInstallmentAmount(l);
         }, 0);
 
     // Same definition computeDSCR's own denominator check uses: income

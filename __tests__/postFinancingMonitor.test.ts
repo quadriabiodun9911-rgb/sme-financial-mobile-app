@@ -91,6 +91,37 @@ describe('computePostFinancingMonitor', () => {
         expect(paceSignal?.tripped).toBe(false);
     });
 
+    it('does not flag repayment pace while still within an agreed grace period', () => {
+        // 3 months elapsed, 6-month grace period, nothing repaid -- a
+        // straight-line check that ignored the grace period would see
+        // 3/12 = 25% of the term elapsed against 0% repaid and trip
+        // "behind," even though no payment is due yet under the agreed terms.
+        const loan = makeLoan({ startDate: '2026-05-01', termMonths: 12, graceMonths: 6, payments: [] });
+        const monitor = computePostFinancingMonitor(loan, [], [], healthyDscr(), now);
+        const paceSignal = monitor.signals.find(s => s.label === 'Repayment pace');
+        expect(paceSignal?.tripped).toBe(false);
+        expect(paceSignal?.detail).toMatch(/grace period/);
+    });
+
+    it('still flags being behind on pace once the grace period has ended, measured from when it ended', () => {
+        // 9 months elapsed, 3-month grace -- 6 effective months into a
+        // 12-month repayment period (50% expected), but almost nothing repaid.
+        const loan = makeLoan({ startDate: '2025-11-01', termMonths: 12, graceMonths: 3, principal: 1_000_000, payments: [{ id: 'p1', date: '2026-07-01', amount: 10_000 }] });
+        const monitor = computePostFinancingMonitor(loan, [], [], healthyDscr(), now);
+        const paceSignal = monitor.signals.find(s => s.label === 'Repayment pace');
+        expect(paceSignal?.tripped).toBe(true);
+    });
+
+    it('does not flag pace when on track once the grace period is accounted for', () => {
+        // Same 9 elapsed / 3-month grace / 12-month term as above (50%
+        // expected from the grace-adjusted clock), but repaid roughly in
+        // line with that expectation.
+        const loan = makeLoan({ startDate: '2025-11-01', termMonths: 12, graceMonths: 3, principal: 1_000_000, payments: [{ id: 'p1', date: '2026-07-01', amount: 500_000 }] });
+        const monitor = computePostFinancingMonitor(loan, [], [], healthyDscr(), now);
+        const paceSignal = monitor.signals.find(s => s.label === 'Repayment pace');
+        expect(paceSignal?.tripped).toBe(false);
+    });
+
     it('computes a readiness delta scoped to snapshots since the loan was funded', () => {
         const loan = makeLoan({ startDate: '2026-05-01' });
         const history: ReadinessSnapshot[] = [
