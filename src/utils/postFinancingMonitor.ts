@@ -133,20 +133,35 @@ export function computePostFinancingMonitor(
                     : 'No sustained revenue decline since this loan was funded.',
     });
 
-    // Signal 3: repayment pace vs. a straight-line expectation.
+    // Signal 3: repayment pace vs. a straight-line expectation. A
+    // graceMonths-bearing loan (see Loan.graceMonths, types/index.ts) isn't
+    // expected to have paid anything during its grace window -- the
+    // straight-line clock below starts counting only once grace ends,
+    // matching loanMath.ts's nextLoanPaymentDueDate (first installment due
+    // at startDate + graceMonths + 1), so a business honoring an agreed
+    // grace period is never flagged "behind" for doing exactly that.
     const elapsedMonths = monthsBetween(loan.startDate, now);
+    const graceMonths = loan.graceMonths ?? 0;
+    const effectiveElapsedMonths = Math.max(0, elapsedMonths - graceMonths);
     const principalPaid = (loan.payments ?? []).reduce((s, p) => s + p.amount, 0);
-    const expectedPct = loan.termMonths > 0 ? Math.min(1, Math.max(0, elapsedMonths / loan.termMonths)) : 0;
+    const expectedPct = loan.termMonths > 0 ? Math.min(1, Math.max(0, effectiveElapsedMonths / loan.termMonths)) : 0;
     const actualPct = loan.principal > 0 ? principalPaid / loan.principal : 0;
-    const behindOnPace = elapsedMonths >= 2 && expectedPct > 0 && actualPct < expectedPct * REPAYMENT_PACE_TOLERANCE;
+    // <= , not < -- the month grace ends is still within it (no installment
+    // has become due yet even in that exact month; see nextLoanPaymentDueDate,
+    // whose first due date is startDate + graceMonths + 1), so it should
+    // read as "still in grace," not fall through to "too soon since funding."
+    const withinGracePeriod = graceMonths > 0 && elapsedMonths <= graceMonths;
+    const behindOnPace = !withinGracePeriod && effectiveElapsedMonths >= 2 && expectedPct > 0 && actualPct < expectedPct * REPAYMENT_PACE_TOLERANCE;
     signals.push({
         label: 'Repayment pace',
         tripped: behindOnPace,
         detail: behindOnPace
-            ? `About ${(expectedPct * 100).toFixed(0)}% of the term has elapsed but only ${(actualPct * 100).toFixed(0)}% of principal is repaid (illustrative straight-line comparison, not this loan's real amortization schedule).`
-            : elapsedMonths < 2
-                ? 'Too soon since funding to read repayment pace.'
-                : 'Roughly on pace with an illustrative straight-line schedule.',
+            ? `About ${(expectedPct * 100).toFixed(0)}% of the repayment period has elapsed but only ${(actualPct * 100).toFixed(0)}% of principal is repaid (illustrative straight-line comparison, not this loan's real amortization schedule).`
+            : withinGracePeriod
+                ? `Still within the agreed ${graceMonths}-month grace period — no repayment pace to assess yet.`
+                : effectiveElapsedMonths < 2
+                    ? 'Too soon since funding to read repayment pace.'
+                    : 'Roughly on pace with an illustrative straight-line schedule.',
     });
 
     const trippedCount = signals.filter(s => s.tripped).length;

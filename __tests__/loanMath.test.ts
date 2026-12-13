@@ -1,4 +1,4 @@
-import { nextLoanPaymentDueDate, daysUntilLoanPaymentDue, isLoanPaymentOverdue } from '../src/utils/loanMath';
+import { nextLoanPaymentDueDate, daysUntilLoanPaymentDue, isLoanPaymentOverdue, isFullMonthlySchedule, scheduledInstallmentAmount, monthlyPayment, loanPayoffDate } from '../src/utils/loanMath';
 
 function isoMonthsAgo(months: number): string {
     const d = new Date();
@@ -99,5 +99,112 @@ describe('isLoanPaymentOverdue', () => {
         const loan = { status: 'active', startDate: '2026-01-05' }; // due 2026-02-05
         expect(isLoanPaymentOverdue(loan, new Date(2026, 1, 5, 23, 59, 59))).toBe(false);
         expect(isLoanPaymentOverdue(loan, new Date(2026, 1, 6, 0, 0, 1))).toBe(true);
+    });
+
+    it('is false during an unexpired grace period even though a plain monthly schedule would say overdue', () => {
+        // Started 2 months ago with a 3-month grace period -- a plain
+        // monthly schedule (no grace) would already consider this overdue
+        // (isoMonthsAgo(2) regression case above), but the grace period
+        // pushes the first due date a further 3 months out.
+        const loan = { status: 'active', startDate: isoMonthsAgo(2), graceMonths: 3 };
+        expect(isLoanPaymentOverdue(loan)).toBe(false);
+    });
+});
+
+describe('isFullMonthlySchedule', () => {
+    it('is true when scheduleMonths is unset', () => {
+        expect(isFullMonthlySchedule(undefined)).toBe(true);
+    });
+
+    it('is true when scheduleMonths is empty', () => {
+        expect(isFullMonthlySchedule([])).toBe(true);
+    });
+
+    it('is true when scheduleMonths lists all twelve months, in any order', () => {
+        expect(isFullMonthlySchedule([12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])).toBe(true);
+    });
+
+    it('is false for a seasonal subset of months', () => {
+        expect(isFullMonthlySchedule([3, 9])).toBe(false);
+    });
+});
+
+describe('nextLoanPaymentDueDate with graceMonths', () => {
+    it('pushes the first due date out by the grace period, then proceeds monthly', () => {
+        const loan = { startDate: '2025-01-15', graceMonths: 3 };
+        expect(nextLoanPaymentDueDate(loan).toISOString().split('T')[0]).toBe('2025-05-15'); // Jan + 3 grace + 1
+        const afterOnePayment = { ...loan, payments: [{ amount: 1 }] };
+        expect(nextLoanPaymentDueDate(afterOnePayment).toISOString().split('T')[0]).toBe('2025-06-15');
+    });
+
+    it('with graceMonths unset behaves exactly as a loan with no grace period at all', () => {
+        const withGraceZero = nextLoanPaymentDueDate({ startDate: '2025-01-15', graceMonths: 0 });
+        const withoutGraceField = nextLoanPaymentDueDate({ startDate: '2025-01-15' });
+        expect(withGraceZero.toISOString()).toBe(withoutGraceField.toISOString());
+    });
+});
+
+describe('nextLoanPaymentDueDate with scheduleMonths (seasonal/custom)', () => {
+    it('only counts the listed calendar months, skipping the rest of the year', () => {
+        // Scheduled for March and September only, starting January.
+        const loan = { startDate: '2025-01-10', scheduleMonths: [3, 9] };
+        expect(nextLoanPaymentDueDate(loan).toISOString().split('T')[0]).toBe('2025-03-10');
+        const afterOne = { ...loan, payments: [{ amount: 1 }] };
+        expect(nextLoanPaymentDueDate(afterOne).toISOString().split('T')[0]).toBe('2025-09-10');
+        const afterTwo = { ...loan, payments: [{ amount: 1 }, { amount: 1 }] };
+        // Wraps into the following year once the listed months in the
+        // current year are exhausted.
+        expect(nextLoanPaymentDueDate(afterTwo).toISOString().split('T')[0]).toBe('2026-03-10');
+    });
+
+    it('combines with graceMonths -- grace delays which scheduled month counts as first', () => {
+        // Grace period runs through April; the next scheduled month after
+        // that is September, not March (which falls inside the grace
+        // window and so doesn't count as the first installment).
+        const loan = { startDate: '2025-01-10', scheduleMonths: [3, 9], graceMonths: 3 };
+        expect(nextLoanPaymentDueDate(loan).toISOString().split('T')[0]).toBe('2025-09-10');
+    });
+
+    it('one payment logged means one scheduled installment satisfied, not one calendar month', () => {
+        // Matches the existing monthly-schedule regression test's
+        // invariant ("advances one month per payment logged, regardless
+        // of payment amount") for the seasonal case: the payment amount
+        // never matters, and "paid" counts installments, not months.
+        const loan = { startDate: '2025-01-10', scheduleMonths: [6] };
+        const withOnePayment = nextLoanPaymentDueDate({ ...loan, payments: [{ amount: 999999 }] });
+        expect(withOnePayment.toISOString().split('T')[0]).toBe('2026-06-10');
+    });
+});
+
+describe('loanPayoffDate', () => {
+    it('is startDate + termMonths when there is no grace period', () => {
+        expect(loanPayoffDate({ startDate: '2025-01-15', termMonths: 12 }).toISOString().split('T')[0]).toBe('2026-01-15');
+    });
+
+    it('with graceMonths unset behaves exactly as a loan with no grace period at all', () => {
+        const withGraceZero = loanPayoffDate({ startDate: '2025-01-15', termMonths: 12, graceMonths: 0 });
+        const withoutGraceField = loanPayoffDate({ startDate: '2025-01-15', termMonths: 12 });
+        expect(withGraceZero.toISOString()).toBe(withoutGraceField.toISOString());
+    });
+
+    it('pushes the payoff date out by the grace period -- the term runs after grace, not including it', () => {
+        expect(loanPayoffDate({ startDate: '2025-01-15', termMonths: 12, graceMonths: 3 }).toISOString().split('T')[0]).toBe('2026-04-15');
+    });
+});
+
+describe('scheduledInstallmentAmount', () => {
+    const loan = { principal: 120000, interestRate: 12, termMonths: 12 };
+
+    it('equals monthlyPayment for an unset/full-month schedule', () => {
+        expect(scheduledInstallmentAmount(loan)).toBeCloseTo(monthlyPayment(loan.principal, loan.interestRate, loan.termMonths));
+        expect(scheduledInstallmentAmount({ ...loan, scheduleMonths: [1,2,3,4,5,6,7,8,9,10,11,12] }))
+            .toBeCloseTo(monthlyPayment(loan.principal, loan.interestRate, loan.termMonths));
+    });
+
+    it('is proportionally larger for a seasonal schedule, same total cost per year', () => {
+        const base = monthlyPayment(loan.principal, loan.interestRate, loan.termMonths);
+        const seasonal = scheduledInstallmentAmount({ ...loan, scheduleMonths: [3, 9] }); // twice a year
+        expect(seasonal).toBeCloseTo(base * 6); // 12 months' worth / 2 installments
+        expect(seasonal * 2).toBeCloseTo(base * 12); // same annual total either way
     });
 });

@@ -27,6 +27,7 @@ export type AuditAction =
     | 'INVENTORY_DELETE'
     | 'BILL_DELETE'
     | 'LOAN_DELETE'
+    | 'LOAN_RESTRUCTURED'
     | 'DATA_EXPORT'
     | 'DATA_IMPORT'
     | 'DATA_CLEAR'
@@ -167,6 +168,7 @@ const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
     INVENTORY_DELETE: 'Deleted an inventory item',
     BILL_DELETE: 'Deleted a bill',
     LOAN_DELETE: 'Deleted a loan',
+    LOAN_RESTRUCTURED: 'Restructured a loan\'s repayment terms',
     DATA_EXPORT: 'Exported data',
     DATA_IMPORT: 'Imported a bank statement',
     DATA_CLEAR: 'Cleared data',
@@ -207,6 +209,7 @@ export function describeAuditLog(entry: AuditLogRecord): string {
     if (entry.action === 'ASSET_DELETE' && d.name) return `${base} (${d.name})`;
     if ((entry.action === 'GOAL_CREATE' || entry.action === 'GOAL_DELETE') && d.title) return `${base} (${d.title})`;
     if (entry.action === 'LOAN_DELETE' && d.lenderName) return `${base} (${d.lenderName})`;
+    if (entry.action === 'LOAN_RESTRUCTURED' && d.lenderName) return `${base} (${d.lenderName})`;
     if (entry.action === 'SALE_COMPLETED' && typeof d.total === 'number') {
         return `${base} (${d.itemCount ?? '?'} item${d.itemCount === 1 ? '' : 's'}, ${d.total.toLocaleString()}${d.staffNameLabel ? `, ${d.staffNameLabel}` : ''})`;
     }
@@ -248,6 +251,12 @@ export const auditEvents = {
     goalUpdate: (id: string) => logAudit({ action: 'GOAL_UPDATE', details: { id }, severity: 'low' }),
     goalDelete: (id: string, title: string) => logAudit({ action: 'GOAL_DELETE', details: { id, title }, severity: 'medium' }),
     loanDelete: (id: string, lenderName: string) => logAudit({ action: 'LOAN_DELETE', details: { id, lenderName }, severity: 'medium' }),
+    // Deliberately only the repayment terms that changed -- never principal
+    // (what's actually owed doesn't change by restructuring) or the
+    // payments already made, so this entry documents exactly what a
+    // restructure is: a change to the remaining schedule, not the debt itself.
+    loanRestructured: (id: string, lenderName: string, changes: Record<string, unknown>) =>
+        logAudit({ action: 'LOAN_RESTRUCTURED', details: { id, lenderName, ...changes }, severity: 'medium' }),
     dataExport: () => logAudit({ action: 'DATA_EXPORT', severity: 'medium' }),
     dataImport: () => logAudit({ action: 'DATA_IMPORT', severity: 'high' }),
     dataClear: () => logAudit({ action: 'DATA_CLEAR', severity: 'high' }),
