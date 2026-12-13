@@ -81,9 +81,12 @@ export function scheduledInstallmentAmount(
   loan: { principal: number; interestRate: number; termMonths: number; scheduleMonths?: number[] }
 ): number {
   const base = monthlyPayment(loan.principal, loan.interestRate, loan.termMonths);
+  // isFullMonthlySchedule already returning false here guarantees
+  // scheduleMonths is a non-empty array (that's the only way it returns
+  // false), so paymentsPerYear below is always at least 1 -- no zero-divide
+  // guard needed.
   if (isFullMonthlySchedule(loan.scheduleMonths)) return base;
   const paymentsPerYear = new Set(loan.scheduleMonths).size;
-  if (paymentsPerYear <= 0) return base;
   return base * (12 / paymentsPerYear);
 }
 

@@ -122,6 +122,18 @@ describe('computePostFinancingMonitor', () => {
         expect(paceSignal?.tripped).toBe(false);
     });
 
+    it('reads as still within grace, not "too soon," in the exact month the grace period ends', () => {
+        // Regression: elapsedMonths === graceMonths (3 elapsed, 3-month
+        // grace) used to fall through to the generic "too soon since
+        // funding" message instead of the more accurate grace-period one,
+        // because the boundary check used a strict `<` instead of `<=`.
+        const loan = makeLoan({ startDate: '2026-05-01', termMonths: 12, graceMonths: 3, payments: [] });
+        const monitor = computePostFinancingMonitor(loan, [], [], healthyDscr(), now);
+        const paceSignal = monitor.signals.find(s => s.label === 'Repayment pace');
+        expect(paceSignal?.tripped).toBe(false);
+        expect(paceSignal?.detail).toMatch(/grace period/);
+    });
+
     it('computes a readiness delta scoped to snapshots since the loan was funded', () => {
         const loan = makeLoan({ startDate: '2026-05-01' });
         const history: ReadinessSnapshot[] = [

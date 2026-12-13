@@ -146,7 +146,11 @@ export function computePostFinancingMonitor(
     const principalPaid = (loan.payments ?? []).reduce((s, p) => s + p.amount, 0);
     const expectedPct = loan.termMonths > 0 ? Math.min(1, Math.max(0, effectiveElapsedMonths / loan.termMonths)) : 0;
     const actualPct = loan.principal > 0 ? principalPaid / loan.principal : 0;
-    const withinGracePeriod = graceMonths > 0 && elapsedMonths < graceMonths;
+    // <= , not < -- the month grace ends is still within it (no installment
+    // has become due yet even in that exact month; see nextLoanPaymentDueDate,
+    // whose first due date is startDate + graceMonths + 1), so it should
+    // read as "still in grace," not fall through to "too soon since funding."
+    const withinGracePeriod = graceMonths > 0 && elapsedMonths <= graceMonths;
     const behindOnPace = !withinGracePeriod && effectiveElapsedMonths >= 2 && expectedPct > 0 && actualPct < expectedPct * REPAYMENT_PACE_TOLERANCE;
     signals.push({
         label: 'Repayment pace',
