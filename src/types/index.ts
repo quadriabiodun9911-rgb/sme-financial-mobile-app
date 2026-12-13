@@ -1307,6 +1307,38 @@ export interface Loan {
     // backfilled or inferred. A terminal timestamp any future outcome
     // analysis needs; absent for any loan still 'active'.
     closedAt?: string;
+    // Flexible repayment structure (see loanMath.ts for the scheduling math
+    // these drive). Both optional and both unset by default -- an existing
+    // loan with neither field reads exactly as it always has: a plain
+    // monthly-amortizing schedule starting the month after startDate, with
+    // no grace period. Nothing here changes principal/interestRate/
+    // termMonths or the total cost they imply (see loanMath.ts's
+    // scheduledInstallmentAmount for the one place that matters); it only
+    // changes *when* each installment falls due, which is exactly what this
+    // app's own repayment-alignment warnings (computeRepaymentSeasonalAlignment,
+    // computeTenorCycleCheck in LoansScreen.tsx) were already diagnosing a
+    // mismatch against without being able to offer as a fix.
+    //
+    // Number of months after startDate before the first installment is due
+    // (e.g. 3 for "no payment due for the first quarter"). Does NOT model
+    // interest accruing/capitalizing during the grace window -- the
+    // amortization schedule still assumes termMonths of equal installments
+    // once they start, which understates true cost for a lender who
+    // capitalizes grace-period interest. Flagged here, not silently assumed
+    // away, so a future "does this lender capitalize grace interest" feature
+    // has a clear note of what Phase 1 did and didn't model.
+    graceMonths?: number;
+    // Calendar months (1 = January … 12 = December) in which an installment
+    // falls due, for a business whose cash comes in on a seasonal or
+    // otherwise irregular cycle rather than evenly every month (e.g. [3, 9]
+    // for a twice-yearly harvest-season repayment). Unset, or a list
+    // containing all twelve months, means "every month" -- today's only
+    // behavior. One payment logged still means one *scheduled* installment
+    // satisfied (not one calendar month), so `payments.length` keeps meaning
+    // exactly what it already means elsewhere in this app (outstandingLoanBalance,
+    // the "X of Y payments made" progress the Loans screen shows) --
+    // unchanged by this field.
+    scheduleMonths?: number[];
 }
 
 // ─── Financing Marketplace ──────────────────────────────────────────────────
