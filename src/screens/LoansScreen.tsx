@@ -55,6 +55,7 @@ import { t } from '../utils/i18n';
 import PinConfirmModal from '../components/PinConfirmModal';
 import { computeTenorCycleCheck } from '../utils/tenorCycleMatch';
 import { computeRepaymentSeasonalAlignment } from '../utils/repaymentSeasonalAlignment';
+import { computeSeasonalityPattern } from '../utils/seasonality';
 import { computeRepaymentWeekdayAlignment } from '../utils/repaymentWeekdayAlignment';
 import { parseLoanQuickAddText } from '../utils/loanQuickAddParser';
 import { localDateStr } from '../utils/localDate';
@@ -230,6 +231,60 @@ export default function LoansScreen() {
     // this repayment belongs to is for. The repayment still has to be
     // applied to the new loan afterward via "Apply to loan" below.
     const openAddForRepayment = (description: string) => { resetForm(); setPurpose(description); setShowForm(true); };
+
+    // Restructure: a narrower, separate flow from Edit above -- changes
+    // only the remaining repayment terms (rate, term, frequency, grace,
+    // schedule), never principal, lender name, or payment history, and logs
+    // an audit entry documenting exactly what changed. Edit (openEdit)
+    // mechanically CAN change the same fields, but bundles them with
+    // principal/lender/startDate edits that have nothing to do with "this
+    // loan's terms changed" -- a real, nameable event worth its own entry
+    // point and its own record, not just an unmarked side effect of a
+    // general edit.
+    const [restructuringLoan, setRestructuringLoan] = useState<Loan | null>(null);
+    const [rsRate, setRsRate] = useState('');
+    const [rsTerm, setRsTerm] = useState('');
+    const [rsFrequency, setRsFrequency] = useState<'monthly' | 'seasonal'>('monthly');
+    const [rsGrace, setRsGrace] = useState('');
+    const [rsScheduleMonths, setRsScheduleMonths] = useState<number[]>([]);
+    const toggleRsScheduleMonth = (monthNum: number) => {
+        setRsScheduleMonths(prev => prev.includes(monthNum) ? prev.filter(m => m !== monthNum) : [...prev, monthNum].sort((a, b) => a - b));
+    };
+    // useCallback (empty deps) for the same reason as openEdit above: passed
+    // directly to every memoized LoanCard as a stable prop.
+    const openRestructure = useCallback((l: Loan) => {
+        setRsRate(String(l.interestRate));
+        setRsTerm(String(l.termMonths));
+        setRsFrequency(isFullMonthlySchedule(l.scheduleMonths) ? 'monthly' : 'seasonal');
+        setRsGrace(l.graceMonths != null ? String(l.graceMonths) : '');
+        setRsScheduleMonths(l.scheduleMonths ?? []);
+        setRestructuringLoan(l);
+    }, []);
+    const handleRestructureSave = () => {
+        if (!restructuringLoan) return;
+        const r = parseFloat(rsRate);
+        const t = parseInt(rsTerm, 10);
+        if (isNaN(r) || r < 0) { showAlert('Error', 'Please enter a valid interest rate (0 for interest-free).'); return; }
+        if (isNaN(t) || t <= 0) { showAlert('Error', 'Please enter a valid term in months.'); return; }
+        if (rsFrequency === 'seasonal' && rsScheduleMonths.length === 0) { showAlert('Error', 'Please select at least one month for a seasonal repayment schedule.'); return; }
+        const parsedGrace = parseInt(rsGrace, 10);
+        if (rsGrace.trim() && (isNaN(parsedGrace) || parsedGrace < 0)) { showAlert('Error', 'Please enter a valid grace period in months (0 or more).'); return; }
+
+        const changes = {
+            interestRate: { from: restructuringLoan.interestRate, to: r },
+            termMonths: { from: restructuringLoan.termMonths, to: t },
+            schedule: { from: restructuringLoan.scheduleMonths ?? null, to: rsFrequency === 'seasonal' ? rsScheduleMonths : null },
+            graceMonths: { from: restructuringLoan.graceMonths ?? null, to: parsedGrace > 0 ? parsedGrace : null },
+        };
+        updateLoan(restructuringLoan.id, {
+            interestRate: r,
+            termMonths: t,
+            graceMonths: rsGrace.trim() && !isNaN(parsedGrace) && parsedGrace > 0 ? parsedGrace : undefined,
+            scheduleMonths: rsFrequency === 'seasonal' ? rsScheduleMonths : undefined,
+        });
+        if (!isDemoMode) auditEvents.loanRestructured(restructuringLoan.id, restructuringLoan.lenderName, changes);
+        setRestructuringLoan(null);
+    };
 
     const handleQaTextChange = (text: string) => {
         setQaText(text);
@@ -847,6 +902,7 @@ export default function LoansScreen() {
                                 updateLoan={updateLoan}
                                 onToggle={handleToggleLoan}
                                 onEdit={openEdit}
+                                onRestructure={openRestructure}
                                 onDelete={canDelete ? confirmDelete : undefined}
                                 onAddPayment={handleOpenPayment}
                                 onLinkLender={openLinkLender}
@@ -1152,6 +1208,11 @@ export default function LoansScreen() {
                                                                 <Text style={s.tenorNoteLabel}>Tenor vs. Cash Cycle</Text>
                                                             </View>
                                                             <Text style={s.tenorNoteText}>{tenorCheck.message}</Text>
+                                                            {tenorCheck.status === 'shorter_than_cycle' && (
+                                                                <TouchableOpacity style={s.fixBtn} onPress={() => setTerm(String(Math.ceil(tenorCheck.cccMonths)))} activeOpacity={0.75}>
+                                                                    <Text style={s.fixBtnText}>Lengthen term to {Math.ceil(tenorCheck.cccMonths)} months →</Text>
+                                                                </TouchableOpacity>
+                                                            )}
                                                         </View>
                                                     )}
                                                     {/* Only meaningful for a flat monthly schedule -- once the
@@ -1164,6 +1225,22 @@ export default function LoansScreen() {
                                                                 <Text style={s.tenorNoteLabel}>Repayment vs. Sales Pattern</Text>
                                                             </View>
                                                             <Text style={s.tenorNoteText}>{seasonalCheck.message}</Text>
+                                                            {!seasonalCheck.aligned && (() => {
+                                                                // Suggest the business's own strongest revenue months
+                                                                // as the schedule -- falling back to the two highest
+                                                                // if none clear the "clear peak" (>=1.15x) bar, so
+                                                                // this always has something concrete to suggest once
+                                                                // seasonality itself is available at all.
+                                                                const seasonality = computeSeasonalityPattern(transactions);
+                                                                const suggested = (seasonality.peakMonths.length > 0 ? seasonality.peakMonths : [...seasonality.indices].sort((a, b) => b.index - a.index).slice(0, 2))
+                                                                    .map(m => m.month + 1).sort((a, b) => a - b);
+                                                                if (suggested.length === 0) return null;
+                                                                return (
+                                                                    <TouchableOpacity style={s.fixBtn} onPress={() => { setFrequency('seasonal'); setScheduleMonths(suggested); }} activeOpacity={0.75}>
+                                                                        <Text style={s.fixBtnText}>Switch to a seasonal schedule ({scheduleMonthsLabel(suggested)}) →</Text>
+                                                                    </TouchableOpacity>
+                                                                );
+                                                            })()}
                                                         </View>
                                                     )}
                                                     {weekdayCheck.available && (
@@ -1230,6 +1307,84 @@ export default function LoansScreen() {
                                     <Text style={s.btnText}>{t(language, 'recordBtn')}</Text>
                                 </TouchableOpacity>
                             </View>
+                        </View>
+                    </View>
+                </Modal>
+            )}
+
+            {/* Restructure Loan Modal */}
+            {restructuringLoan && (
+                <Modal visible animationType="slide" transparent>
+                    <View style={s.overlay}>
+                        <View style={[s.sheet, { maxHeight: 620 }, constrainSheetWidth && s.sheetWide]}>
+                            <ScrollView showsVerticalScrollIndicator={false}>
+                                <Text style={s.modalTitle}>Restructure Loan</Text>
+                                <Text style={[s.marketplaceToggleHint, { marginBottom: 14 }]}>
+                                    Changes only the remaining repayment terms for {restructuringLoan.lenderName} — principal ({currency}{restructuringLoan.principal.toLocaleString()}) and the {(restructuringLoan.payments ?? []).length} payment{(restructuringLoan.payments ?? []).length === 1 ? '' : 's'} already made stay exactly as they are.
+                                </Text>
+
+                                <FieldLabel text="Annual Interest Rate (%)" />
+                                <TextInput style={s.input} value={rsRate} onChangeText={setRsRate}
+                                    placeholder="e.g. 15 for 15%" placeholderTextColor={Colors.muted} keyboardType="decimal-pad" />
+
+                                <FieldLabel text="Term (months)" />
+                                <TextInput style={s.input} value={rsTerm} onChangeText={setRsTerm}
+                                    placeholder="e.g. 12 for 1 year" placeholderTextColor={Colors.muted} keyboardType="number-pad" />
+
+                                <FieldLabel text="Repayment Frequency" />
+                                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                                    {(['monthly', 'seasonal'] as const).map(f => {
+                                        const active = rsFrequency === f;
+                                        return (
+                                            <TouchableOpacity key={f} onPress={() => setRsFrequency(f)} activeOpacity={0.75}
+                                                style={{
+                                                    paddingVertical: 8, paddingHorizontal: 14, borderRadius: 16,
+                                                    borderWidth: 1.5, borderColor: active ? Colors.primary : Colors.border,
+                                                    backgroundColor: active ? Colors.primary + '18' : Colors.surface,
+                                                }}>
+                                                <Text style={{ fontSize: 12.5, fontWeight: '600', color: active ? Colors.primary : Colors.textPrimary }}>
+                                                    {f === 'monthly' ? 'Monthly (default)' : 'Seasonal / custom months'}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+
+                                <FieldLabel text="Grace Period (optional, months before next payment)" />
+                                <TextInput style={s.input} value={rsGrace} onChangeText={setRsGrace}
+                                    placeholder="e.g. 3 — leave blank for none" placeholderTextColor={Colors.muted} keyboardType="number-pad" />
+
+                                {rsFrequency === 'seasonal' && (
+                                    <View style={{ marginTop: 4, marginBottom: 10 }}>
+                                        <FieldLabel text="Which months are payments due?" />
+                                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                                            {MONTH_ABBREV.map((name, idx) => {
+                                                const monthNum = idx + 1;
+                                                const active = rsScheduleMonths.includes(monthNum);
+                                                return (
+                                                    <TouchableOpacity key={monthNum} onPress={() => toggleRsScheduleMonth(monthNum)} activeOpacity={0.75}
+                                                        style={{
+                                                            paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16,
+                                                            borderWidth: 1.5, borderColor: active ? Colors.primary : Colors.border,
+                                                            backgroundColor: active ? Colors.primary + '18' : Colors.surface,
+                                                        }}>
+                                                        <Text style={{ fontSize: 12.5, fontWeight: '600', color: active ? Colors.primary : Colors.textPrimary }}>{name}</Text>
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
+                                        </View>
+                                    </View>
+                                )}
+
+                                <View style={s.btnRow}>
+                                    <TouchableOpacity style={[s.btn, s.btnSec]} onPress={() => setRestructuringLoan(null)}>
+                                        <Text style={s.btnSecText}>{t(language, 'cancel')}</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={s.btn} onPress={handleRestructureSave}>
+                                        <Text style={s.btnText}>Save Restructure</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </ScrollView>
                         </View>
                     </View>
                 </Modal>
@@ -1308,12 +1463,12 @@ function TabButton({ label, active, onPress }: { label: string; active: boolean;
 // a fresh per-item closure, so a card whose own loan/expanded state hasn't
 // changed can actually skip re-rendering when a sibling card is toggled or
 // an unrelated part of LoansScreen re-renders.
-const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transactions, allLoans, invoices, inventory, cashBalance, readinessHistory, dscr, user, updateLoan, onToggle, onEdit, onDelete, onAddPayment, onLinkLender, language, isDemoMode }: {
+const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transactions, allLoans, invoices, inventory, cashBalance, readinessHistory, dscr, user, updateLoan, onToggle, onEdit, onRestructure, onDelete, onAddPayment, onLinkLender, language, isDemoMode }: {
     loan: Loan; currency: string; expanded: boolean;
     transactions: Transaction[]; allLoans: Loan[]; invoices: Invoice[]; inventory: InventoryItem[]; cashBalance: number;
     readinessHistory: ReadinessSnapshot[]; dscr: DSCRResult;
     user: ReturnType<typeof useApp>['user']; updateLoan: ReturnType<typeof useApp>['updateLoan'];
-    onToggle: (id: string) => void; onEdit: (loan: Loan) => void; onDelete?: (id: string) => void; onAddPayment: (id: string) => void;
+    onToggle: (id: string) => void; onEdit: (loan: Loan) => void; onRestructure: (loan: Loan) => void; onDelete?: (id: string) => void; onAddPayment: (id: string) => void;
     onLinkLender: (loanId: string) => void;
     language: import('../utils/i18n').Language;
     isDemoMode: boolean;
@@ -1684,6 +1839,11 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
                         <TouchableOpacity style={s.actionBtn} onPress={() => onEdit(loan)}>
                             <Text style={s.actionBtnText}>{t(language, 'edit')}</Text>
                         </TouchableOpacity>
+                        {loan.status === 'active' && (
+                            <TouchableOpacity style={s.actionBtn} onPress={() => onRestructure(loan)}>
+                                <Text style={s.actionBtnText}>Restructure</Text>
+                            </TouchableOpacity>
+                        )}
                         {onDelete && (
                             <TouchableOpacity style={[s.actionBtn, { borderColor: Colors.expense }]} onPress={() => onDelete(loan.id)}>
                                 <Text style={[s.actionBtnText, { color: Colors.expense }]}>{t(language, 'delete')}</Text>
@@ -1932,6 +2092,8 @@ const s = StyleSheet.create({
     tenorNoteLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 3 },
     tenorNoteLabel: { fontSize: 11.5, fontWeight: '700', color: Colors.textPrimary },
     tenorNoteText: { fontSize: 11.5, color: Colors.textSecondary, lineHeight: 16 },
+    fixBtn: { alignSelf: 'flex-start', marginTop: 8, paddingVertical: 6, paddingHorizontal: 12, borderRadius: Radius.pill, backgroundColor: Colors.primary + '18', borderWidth: 1, borderColor: Colors.primary },
+    fixBtnText: { fontSize: 11.5, fontWeight: '700', color: Colors.primary },
 
     btnRow: { flexDirection: 'row', gap: 10, marginTop: Spacing.xxl, marginBottom: 10 },
     btn: { flex: 1, backgroundColor: Colors.primary, paddingVertical: 13, borderRadius: Radius.sm, alignItems: 'center' },
