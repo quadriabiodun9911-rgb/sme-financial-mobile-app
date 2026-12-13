@@ -1,4 +1,4 @@
-import { nextLoanPaymentDueDate, daysUntilLoanPaymentDue, isLoanPaymentOverdue, isFullMonthlySchedule, scheduledInstallmentAmount, monthlyPayment } from '../src/utils/loanMath';
+import { nextLoanPaymentDueDate, daysUntilLoanPaymentDue, isLoanPaymentOverdue, isFullMonthlySchedule, scheduledInstallmentAmount, monthlyPayment, loanPayoffDate } from '../src/utils/loanMath';
 
 function isoMonthsAgo(months: number): string {
     const d = new Date();
@@ -173,6 +173,22 @@ describe('nextLoanPaymentDueDate with scheduleMonths (seasonal/custom)', () => {
         const loan = { startDate: '2025-01-10', scheduleMonths: [6] };
         const withOnePayment = nextLoanPaymentDueDate({ ...loan, payments: [{ amount: 999999 }] });
         expect(withOnePayment.toISOString().split('T')[0]).toBe('2026-06-10');
+    });
+});
+
+describe('loanPayoffDate', () => {
+    it('is startDate + termMonths when there is no grace period', () => {
+        expect(loanPayoffDate({ startDate: '2025-01-15', termMonths: 12 }).toISOString().split('T')[0]).toBe('2026-01-15');
+    });
+
+    it('with graceMonths unset behaves exactly as a loan with no grace period at all', () => {
+        const withGraceZero = loanPayoffDate({ startDate: '2025-01-15', termMonths: 12, graceMonths: 0 });
+        const withoutGraceField = loanPayoffDate({ startDate: '2025-01-15', termMonths: 12 });
+        expect(withGraceZero.toISOString()).toBe(withoutGraceField.toISOString());
+    });
+
+    it('pushes the payoff date out by the grace period -- the term runs after grace, not including it', () => {
+        expect(loanPayoffDate({ startDate: '2025-01-15', termMonths: 12, graceMonths: 3 }).toISOString().split('T')[0]).toBe('2026-04-15');
     });
 });
 

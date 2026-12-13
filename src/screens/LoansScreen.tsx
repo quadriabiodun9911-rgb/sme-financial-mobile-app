@@ -40,7 +40,7 @@ import { notifyLoanRiskStatusChange } from '../utils/notifications';
 import NextStepLink from '../components/NextStepLink';
 import ProfitCashImpactCard from '../components/ProfitCashImpactCard';
 import { computeProfitCashImpact } from '../utils/impactChain';
-import { monthlyPayment, totalInterest, outstandingLoanBalance, nextLoanPaymentDueDate, isLoanPaymentOverdue } from '../utils/loanMath';
+import { monthlyPayment, totalInterest, outstandingLoanBalance, nextLoanPaymentDueDate, isLoanPaymentOverdue, loanPayoffDate, isFullMonthlySchedule, scheduledInstallmentAmount } from '../utils/loanMath';
 import { computeLoanOffer } from '../utils/loanOfferComparison';
 import { describeDataConfidenceTrend } from '../utils/dataConfidenceHistory';
 import { computeUpcomingLoanPaymentRisk } from '../utils/upcomingLoanPaymentRisk';
@@ -57,11 +57,20 @@ import { computeTenorCycleCheck } from '../utils/tenorCycleMatch';
 import { computeRepaymentSeasonalAlignment } from '../utils/repaymentSeasonalAlignment';
 import { computeRepaymentWeekdayAlignment } from '../utils/repaymentWeekdayAlignment';
 import { parseLoanQuickAddText } from '../utils/loanQuickAddParser';
-import { localDateStr, addMonthsClamped } from '../utils/localDate';
+import { localDateStr } from '../utils/localDate';
 import Collapsible from '../components/Collapsible';
 
 function totalPaid(loan: Loan): number {
     return (loan.payments ?? []).reduce((s, p) => s + p.amount, 0);
+}
+
+const MONTH_ABBREV = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// "Mar, Sep" from [3, 9] -- the one place a scheduleMonths array becomes
+// the reader-facing month names shown on the form preview and the loan
+// card, so the two never phrase it differently.
+function scheduleMonthsLabel(scheduleMonths: number[]): string {
+    return [...scheduleMonths].sort((a, b) => a - b).map(m => MONTH_ABBREV[m - 1]).join(', ');
 }
 
 const outstandingBalance = outstandingLoanBalance;
@@ -77,16 +86,10 @@ function nextDueDate(loan: Loan): string {
 }
 
 function payoffDate(loan: Loan): string {
-    const [y, m, d] = loan.startDate.split('-').map(Number);
-    const start = new Date(y, (m || 1) - 1, d || 1);
-    // addMonthsClamped -- nextLoanPaymentDueDate (loanMath.ts) already uses
-    // it for this loan's own final payment; plain setMonth here let a loan
-    // starting on the 29th-31st show a Payoff Date a few days INTO the
-    // month after the one its own payment schedule actually ends in (e.g.
-    // a 1-month loan from Jan 31 showed Mar 3, while loanMath.ts's final
-    // due date for the same loan is Feb 28) -- the card contradicting the
-    // schedule it's summarizing.
-    return localDateStr(addMonthsClamped(start, loan.termMonths));
+    // loanMath.ts's loanPayoffDate is the single canonical version (also
+    // accounts for Loan.graceMonths, which termMonths alone doesn't) -- see
+    // its own comment for why this used to be computed locally here.
+    return localDateStr(loanPayoffDate(loan));
 }
 
 const isOverdue = isLoanPaymentOverdue;
@@ -167,6 +170,17 @@ export default function LoansScreen() {
     const [arrangementFeePct, setArrangementFeePct] = useState('');
     const [term, setTerm] = useState('');
     const [startDate, setStart] = useState(localDateStr());
+    // Flexible repayment structure (Loan.graceMonths/scheduleMonths,
+    // types/index.ts). frequency is form-only -- never saved directly, just
+    // decides whether scheduleMonths goes into the payload at all; 'monthly'
+    // (the default) saves scheduleMonths as undefined, reproducing exactly
+    // what every loan has always been.
+    const [frequency, setFrequency] = useState<'monthly' | 'seasonal'>('monthly');
+    const [grace, setGrace] = useState('');
+    const [scheduleMonths, setScheduleMonths] = useState<number[]>([]);
+    const toggleScheduleMonth = (monthNum: number) => {
+        setScheduleMonths(prev => prev.includes(monthNum) ? prev.filter(m => m !== monthNum) : [...prev, monthNum].sort((a, b) => a - b));
+    };
     const [status, setStatus] = useState<LoanStatus>('active');
     const [fromMarketplace, setFromMarketplace] = useState(false);
     const [collateralPledged, setCollateralPledged] = useState('');
@@ -202,6 +216,7 @@ export default function LoansScreen() {
         savingLoanRef.current = false;
         setLender(''); setPurpose(''); setPrincipal(''); setRate(''); setArrangementFeePct('');
         setTerm(''); setStart(localDateStr());
+        setFrequency('monthly'); setGrace(''); setScheduleMonths([]);
         setStatus('active'); setFromMarketplace(false); setEditingId(null);
         setCollateralPledged(''); setCovenants(''); setCovenantMinDSCR(''); setSelectedListingId(null);
         setQaText('');
@@ -236,6 +251,9 @@ export default function LoansScreen() {
         setPrincipal(String(l.principal)); setRate(l.interestRate != null ? String(l.interestRate) : '');
         setArrangementFeePct(l.arrangementFeePct !== undefined ? String(l.arrangementFeePct) : '');
         setTerm(String(l.termMonths)); setStart(l.startDate);
+        setFrequency(isFullMonthlySchedule(l.scheduleMonths) ? 'monthly' : 'seasonal');
+        setGrace(l.graceMonths != null ? String(l.graceMonths) : '');
+        setScheduleMonths(l.scheduleMonths ?? []);
         setStatus(l.status); setFromMarketplace(!!l.fromMarketplace); setEditingId(l.id); setShowForm(true);
         setCollateralPledged(l.collateralPledged ?? ''); setCovenants(l.covenants ?? '');
         setCovenantMinDSCR(l.covenantMinDSCR != null ? String(l.covenantMinDSCR) : '');
@@ -251,6 +269,9 @@ export default function LoansScreen() {
         if (isNaN(p) || p <= 0) { showAlert('Error', 'Please enter a valid loan amount.'); return; }
         if (isNaN(r) || r < 0) { showAlert('Error', 'Please enter a valid interest rate (0 for interest-free).'); return; }
         if (isNaN(t) || t <= 0) { showAlert('Error', 'Please enter a valid loan term in months.'); return; }
+        if (frequency === 'seasonal' && scheduleMonths.length === 0) { showAlert('Error', 'Please select at least one month for a seasonal repayment schedule.'); return; }
+        const parsedGrace = parseInt(grace, 10);
+        if (grace.trim() && (isNaN(parsedGrace) || parsedGrace < 0)) { showAlert('Error', 'Please enter a valid grace period in months (0 or more).'); return; }
         savingLoanRef.current = true;
 
         const prevLoan = editingId ? loans.find(l => l.id === editingId) : undefined;
@@ -261,6 +282,12 @@ export default function LoansScreen() {
             principal: p, interestRate: r, termMonths: t,
             arrangementFeePct: arrangementFeePct.trim() && !isNaN(parsedFeePct) ? parsedFeePct : undefined,
             startDate, status, fromMarketplace,
+            // graceMonths/scheduleMonths both undefined for 'monthly' (the
+            // default) -- a loan saved from this form with no change to
+            // either field reads exactly as every loan did before this
+            // feature existed.
+            graceMonths: grace.trim() && !isNaN(parsedGrace) && parsedGrace > 0 ? parsedGrace : undefined,
+            scheduleMonths: frequency === 'seasonal' ? scheduleMonths : undefined,
             collateralPledged: collateralPledged.trim() || undefined,
             covenants: covenants.trim() || undefined,
             covenantMinDSCR: covenantMinDSCR.trim() && !isNaN(parseFloat(covenantMinDSCR)) ? parseFloat(covenantMinDSCR) : undefined,
@@ -918,6 +945,54 @@ export default function LoansScreen() {
                             <TextInput style={s.input} value={term} onChangeText={setTerm}
                                 placeholder="e.g. 12 for 1 year, 24 for 2 years" placeholderTextColor={Colors.muted} keyboardType="number-pad" />
 
+                            <FieldLabel text="Repayment Frequency" />
+                            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                                {(['monthly', 'seasonal'] as const).map(f => {
+                                    const active = frequency === f;
+                                    return (
+                                        <TouchableOpacity key={f} onPress={() => setFrequency(f)} activeOpacity={0.75}
+                                            style={{
+                                                paddingVertical: 8, paddingHorizontal: 14, borderRadius: 16,
+                                                borderWidth: 1.5, borderColor: active ? Colors.primary : Colors.border,
+                                                backgroundColor: active ? Colors.primary + '18' : Colors.surface,
+                                            }}>
+                                            <Text style={{ fontSize: 12.5, fontWeight: '600', color: active ? Colors.primary : Colors.textPrimary }}>
+                                                {f === 'monthly' ? 'Monthly (default)' : 'Seasonal / custom months'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <FieldLabel text="Grace Period (optional, months before first payment)" />
+                            <TextInput style={s.input} value={grace} onChangeText={setGrace}
+                                placeholder="e.g. 3 — leave blank for none" placeholderTextColor={Colors.muted} keyboardType="number-pad" />
+
+                            {frequency === 'seasonal' && (
+                                <View style={{ marginTop: 4, marginBottom: 10 }}>
+                                    <FieldLabel text="Which months are payments due?" />
+                                    <Text style={[s.marketplaceToggleHint, { marginBottom: 8 }]}>
+                                        Pick the months this business can actually pay — e.g. just after harvest or peak season — instead of every month.
+                                    </Text>
+                                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                                        {MONTH_ABBREV.map((name, idx) => {
+                                            const monthNum = idx + 1;
+                                            const active = scheduleMonths.includes(monthNum);
+                                            return (
+                                                <TouchableOpacity key={monthNum} onPress={() => toggleScheduleMonth(monthNum)} activeOpacity={0.75}
+                                                    style={{
+                                                        paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16,
+                                                        borderWidth: 1.5, borderColor: active ? Colors.primary : Colors.border,
+                                                        backgroundColor: active ? Colors.primary + '18' : Colors.surface,
+                                                    }}>
+                                                    <Text style={{ fontSize: 12.5, fontWeight: '600', color: active ? Colors.primary : Colors.textPrimary }}>{name}</Text>
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                </View>
+                            )}
+
                             <FieldLabel text={t(language, 'startDateLabel')} />
                             <DateInput value={startDate} onChange={setStart} />
 
@@ -989,10 +1064,27 @@ export default function LoansScreen() {
                                 const profitShare = monthlyProfit > 0 ? (mPay / monthlyProfit) * 100 : (mPay > 0 ? Infinity : 0);
                                 const affordable = profitAfter >= 0;
                                 const tight = affordable && profitShare > 40; // heavy but survivable
+                                const isSeasonal = frequency === 'seasonal' && scheduleMonths.length > 0;
+                                // The lump sum actually due on each scheduled date -- bundles
+                                // the same total cost (mPay above) into fewer, larger
+                                // installments; see scheduledInstallmentAmount's own comment.
+                                const installmentAmount = isSeasonal
+                                    ? scheduledInstallmentAmount({ principal: parseFloat(principal), interestRate: parseFloat(rate), termMonths: parseInt(term), scheduleMonths })
+                                    : mPay;
                                 return (
                                     <View style={s.previewBox}>
                                         <Text style={s.previewTitle}>Repayment Preview</Text>
-                                        <Text style={s.previewLine}>Monthly payment: <Text style={s.previewVal}>{currency}{mPay.toFixed(2)}</Text></Text>
+                                        <Text style={s.previewLine}>
+                                            {isSeasonal ? 'Average monthly cost' : 'Monthly payment'}: <Text style={s.previewVal}>{currency}{mPay.toFixed(2)}</Text>
+                                        </Text>
+                                        {isSeasonal && (
+                                            <Text style={s.previewLine}>
+                                                Actual payment due ({scheduleMonthsLabel(scheduleMonths)}): <Text style={s.previewVal}>{currency}{installmentAmount.toFixed(2)}</Text>
+                                            </Text>
+                                        )}
+                                        {grace.trim() && !isNaN(parseInt(grace, 10)) && parseInt(grace, 10) > 0 && (
+                                            <Text style={s.previewLine}>Grace period: <Text style={s.previewVal}>{grace} month{parseInt(grace, 10) === 1 ? '' : 's'} before the first payment</Text></Text>
+                                        )}
                                         <Text style={s.previewLine}>Total interest: <Text style={[s.previewVal, { color: Colors.expense }]}>{currency}{totalInterest(parseFloat(principal), parseFloat(rate), parseInt(term)).toFixed(2)}</Text></Text>
                                         {offer && (
                                             <Text style={s.previewLine}>Arrangement fee ({feePct}%): <Text style={[s.previewVal, { color: Colors.expense }]}>{currency}{offer.arrangementFee.toFixed(2)}</Text></Text>
@@ -1047,7 +1139,8 @@ export default function LoansScreen() {
                                             const tenorCheck = computeTenorCycleCheck(parseInt(term, 10), transactions, inventory);
                                             const seasonalCheck = computeRepaymentSeasonalAlignment(transactions, mPay);
                                             const weekdayCheck = computeRepaymentWeekdayAlignment(transactions);
-                                            if (!tenorCheck && !seasonalCheck.available && !weekdayCheck.available) return null;
+                                            const seasonalCheckShown = seasonalCheck.available && frequency === 'monthly';
+                                            if (!tenorCheck && !seasonalCheckShown && !weekdayCheck.available) return null;
                                             return (
                                                 <>
                                                     <View style={s.impactDivider} />
@@ -1061,7 +1154,10 @@ export default function LoansScreen() {
                                                             <Text style={s.tenorNoteText}>{tenorCheck.message}</Text>
                                                         </View>
                                                     )}
-                                                    {seasonalCheck.available && (
+                                                    {/* Only meaningful for a flat monthly schedule -- once the
+                                                        owner has already picked a seasonal schedule, this would
+                                                        just describe the misalignment they've already addressed. */}
+                                                    {seasonalCheckShown && (
                                                         <View style={[s.tenorNote, !seasonalCheck.aligned && s.tenorNoteWarn]}>
                                                             <View style={s.tenorNoteLabelRow}>
                                                                 <Icon name={seasonalCheck.aligned ? 'check-circle' : 'alert-triangle'} size={13} color={seasonalCheck.aligned ? Colors.income : Colors.warning} />
@@ -1226,6 +1322,11 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
     const balance = outstandingBalance(loan);
     const monthly = monthlyPayment(loan.principal, loan.interestRate, loan.termMonths);
     const interest = totalInterest(loan.principal, loan.interestRate, loan.termMonths);
+    // isFullMonthlySchedule/scheduledInstallmentAmount: a loan with no
+    // schedule fields set (the default) reads monthly === installmentAmount,
+    // so nothing shown below changes for a loan that predates this feature.
+    const hasFlexibleSchedule = !isFullMonthlySchedule(loan.scheduleMonths) || (loan.graceMonths ?? 0) > 0;
+    const installmentAmount = scheduledInstallmentAmount(loan);
     // Only computed once a fee was actually entered -- a loan with none
     // shows no fee/total-cost line at all rather than implying a 0% fee.
     const feeOffer = loan.arrangementFeePct !== undefined ? computeLoanOffer({
@@ -1388,11 +1489,23 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
 
                 {/* Key metrics row */}
                 <View style={s.metricsRow}>
-                    <Metric label={t(language, 'monthlyMetricLabel')} value={formatCurrency(monthly, currency)} />
+                    <Metric
+                        label={hasFlexibleSchedule && installmentAmount !== monthly ? 'Per Installment' : t(language, 'monthlyMetricLabel')}
+                        value={formatCurrency(hasFlexibleSchedule ? installmentAmount : monthly, currency)}
+                    />
                     <Metric label={t(language, 'rateMetricLabel')} value={`${loan.interestRate ?? 0}% p.a.`} />
                     <Metric label={t(language, 'totalInterestMetricLabel')} value={formatCurrency(interest, currency)} color={Colors.expense} />
                     <Metric label={t(language, 'payoffDateMetricLabel')} value={payoffDate(loan)} />
                 </View>
+                {hasFlexibleSchedule && (
+                    <Text style={s.feeLine}>
+                        {!isFullMonthlySchedule(loan.scheduleMonths) && loan.scheduleMonths
+                            ? `Scheduled in ${scheduleMonthsLabel(loan.scheduleMonths)}`
+                            : 'Monthly schedule'}
+                        {(loan.graceMonths ?? 0) > 0 ? ` · ${loan.graceMonths}-month grace period` : ''}
+                        {' · '}avg. {formatCurrency(monthly, currency)}/mo over the full term
+                    </Text>
+                )}
                 {feeOffer && (
                     <Text style={s.feeLine}>
                         {loan.arrangementFeePct}% arrangement fee ({currency}{feeOffer.arrangementFee.toLocaleString(undefined, { maximumFractionDigits: 0 })}) · total cost {currency}{feeOffer.totalCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}

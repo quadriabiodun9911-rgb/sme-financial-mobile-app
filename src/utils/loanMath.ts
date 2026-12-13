@@ -180,3 +180,19 @@ export function isLoanPaymentOverdue(loan: { status: string } & LoanScheduleInpu
   if (loan.status !== 'active') return false;
   return daysUntilLoanPaymentDue(loan, now) < 0;
 }
+
+/**
+ * Final scheduled payoff date. termMonths of installments run AFTER any
+ * grace period (see Loan.graceMonths, types/index.ts), so the loan's full
+ * life is graceMonths + termMonths, not termMonths alone -- unset/0 grace
+ * reproduces exactly what this always computed. Parsed and added the same
+ * local-calendar-date, clamped way as nextLoanPaymentDueDate so the two can
+ * never quietly disagree about when this loan's schedule starts and ends
+ * (this was previously duplicated locally in LoansScreen.tsx without the
+ * grace-period term; centralized here instead of fixed in two places).
+ */
+export function loanPayoffDate(loan: { startDate: string; graceMonths?: number; termMonths: number }): Date {
+  const [y, m, d] = loan.startDate.split('-').map(Number);
+  const start = new Date(y, (m || 1) - 1, d || 1);
+  return addMonthsClamped(start, (loan.graceMonths ?? 0) + loan.termMonths);
+}
