@@ -65,7 +65,7 @@ export default function ProGate({ feature, description, icon = 'lock', children 
                     <Text style={s.title}>{feature} is a Quad360 Pro feature</Text>
                     <Text style={s.desc}>{description}</Text>
                     <TouchableOpacity style={s.cta} onPress={() => navigate('upgrade')}>
-                        <Text style={s.ctaText}>Upgrade to Pro — ₦2,999/mo</Text>
+                        <Text style={s.ctaText}>Upgrade to Pro — ₦7,000/mo</Text>
                         <Icon name="arrow-right" size={16} color="#fff" />
                     </TouchableOpacity>
                     <Text style={s.note}>Bookkeeping, quick-capture, invoices, inventory and payroll stay free — always.</Text>

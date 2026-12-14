@@ -1031,7 +1031,7 @@ export default function SettingsScreen() {
                         entry point. */}
                     <CollapsibleSection title="Subscription" icon="star" defaultOpen={false}>
                         <Text style={styles.hint}>
-                            Bookkeeping, quick-capture, invoices, inventory and payroll are free. Quad360 Pro (₦2,999/mo) unlocks Credit-Worthiness, Business Passport, MacroShield, Future Financial Statements, and the full Financial Assessment.
+                            Bookkeeping, quick-capture, invoices, inventory and payroll are free. Quad360 Pro (₦7,000/mo) unlocks Credit-Worthiness, Business Passport, MacroShield, Future Financial Statements, and the full Financial Assessment.
                         </Text>
                         <TouchableOpacity style={styles.saveBtn} onPress={() => setCurrentScreen('upgrade')}>
                             <Text style={styles.saveBtnText}>Manage Subscription →</Text>

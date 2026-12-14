@@ -112,7 +112,7 @@ export default function UpgradeScreen() {
                     <>
                         <View style={s.priceCard}>
                             <Text style={s.priceLabel}>Quad360 Pro</Text>
-                            <Text style={s.price}>₦2,999<Text style={s.priceUnit}>/month</Text></Text>
+                            <Text style={s.price}>₦7,000<Text style={s.priceUnit}>/month</Text></Text>
                             <Text style={s.priceSub}>Cancel anytime. Billed monthly via Paystack.</Text>
                             <TouchableOpacity style={s.upgradeBtn} onPress={handleUpgrade} disabled={checkingOut || loading}>
                                 <Text style={s.upgradeBtnText}>{checkingOut ? 'Opening checkout…' : 'Upgrade to Pro →'}</Text>
