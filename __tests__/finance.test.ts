@@ -163,6 +163,18 @@ describe('computeOneThingInsight', () => {
     it('critical takes precedence over margin warning', () => {
         expect(computeOneThingInsight(makeFinance(0, 10), base).severity).toBe('critical');
     });
+
+    it('returns no_data for a blank account instead of a false margin/healthy claim', () => {
+        // A brand-new account: 0 cash, 0 margin -- without the hasTransactions
+        // gate this would read as a critical/warning/healthy verdict about a
+        // business with nothing recorded yet.
+        const blank = computeOneThingInsight(makeFinance(0, 0), base, false);
+        expect(blank.severity).toBe('no_data');
+    });
+
+    it('defaults hasTransactions to true, preserving existing callers\' behavior', () => {
+        expect(computeOneThingInsight(makeFinance(1000, 80), base).severity).toBe('critical');
+    });
 });
 
 // ─── getTopCategories ─────────────────────────────────────────────────────────

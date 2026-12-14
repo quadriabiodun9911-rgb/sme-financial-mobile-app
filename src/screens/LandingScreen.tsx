@@ -154,13 +154,15 @@ export default function LandingScreen() {
                 </View>
 
                 <View style={[s.hero, isWide && s.heroWide]}>
-                    <Text style={[s.eyebrow, body('bold')]}>NO COMPLEX CONNECTIONS. NO ACCOUNTING JARGON.</Text>
+                    <Text style={[s.eyebrow, body('bold')]}>SME FINANCE CLARITY — NO ACCOUNTANT, WORKS OFFLINE.</Text>
                     <Text style={[s.headline, isWide && s.headlineWide, display('bold')]}>
                         Stop guessing.{'\n'}Start <Text style={[s.headlineAccent, display('italic')]}>understanding</Text> your business.
                     </Text>
                     <Text style={[s.subhead, isWide && s.subheadWide, body('regular')]}>
-                        Know if your business is really okay — before the cash runs out and it's too late to fix.
-                        Enter three numbers you already know and get a quick financial snapshot in under a minute.
+                        Most small business owners know their daily sales and expenses — but still can't answer
+                        "am I actually profitable" or "how much cash runway do I have." Quad360 turns your
+                        transactions into a Business Health Score, cash runway estimate, and real financial
+                        statements, with built-in POS and inventory tracking that keep working offline.
                     </Text>
 
                     <View style={s.widgetWrap}>
@@ -168,7 +170,7 @@ export default function LandingScreen() {
                     </View>
 
                     <Text style={[s.northStar, isWide && s.northStarWide, body('bold')]}>
-                        Built for owners with no accountant and no time for jargon — who just want to know: am I actually making money?
+                        Built for owners with no accountant, no finance team and no always-on internet — who just want to know: am I actually making money?
                     </Text>
 
                     <View style={s.ctaRow}>
@@ -208,7 +210,9 @@ export default function LandingScreen() {
                     <Text style={[s.positioningBody, body('regular')]}>
                         Quad360 diagnoses your business's financial health, explains risks and opportunities, and
                         helps you make better management decisions. When financing is appropriate, it helps you
-                        understand your readiness and explore suitable funding options.
+                        understand your readiness and explore suitable funding options. Built-in POS and
+                        ingredient-level inventory tracking work offline-first, for SMEs across Nigeria and Africa
+                        who don't have a dedicated finance team or steady internet.
                     </Text>
                 </View>
 
