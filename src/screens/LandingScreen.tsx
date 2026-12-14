@@ -20,7 +20,7 @@
  * and first impressions actually ride on.
  */
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Image, useWindowDimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Image, useWindowDimensions, Platform, Linking } from 'react-native';
 import { useFonts } from 'expo-font';
 import { Fraunces_600SemiBold, Fraunces_700Bold, Fraunces_600SemiBold_Italic } from '@expo-google-fonts/fraunces';
 import {
@@ -183,6 +183,17 @@ export default function LandingScreen() {
                     </View>
 
                     <View style={s.trustRow}>
+                        {/* Real, verifiable, as of this launch -- not a
+                            fabricated "As Seen On" logo wall. Same honesty
+                            standard as the rest of this trust row: only
+                            claims that are true today and link to proof. */}
+                        <TouchableOpacity
+                            style={[s.trustChip, s.trustChipPh]}
+                            onPress={() => Linking.openURL('https://www.producthunt.com/products/quad360')}
+                        >
+                            <Icon name="award" size={12} color="#DA552F" />
+                            <Text style={[s.trustChipText, body('semibold')]}>Live on Product Hunt →</Text>
+                        </TouchableOpacity>
                         <View style={s.trustChip}><Text style={[s.trustChipText, body('semibold')]}>Built for SMEs across Africa & beyond</Text></View>
                         {/* Tappable, not just a claim -- "trust me" chips are
                             worth nothing to an owner deciding whether to hand
@@ -192,6 +203,29 @@ export default function LandingScreen() {
                         <TouchableOpacity style={s.trustChip} onPress={() => navigate('privacy-policy')}>
                             <Text style={[s.trustChipText, body('semibold')]}>Your data stays private — see how →</Text>
                         </TouchableOpacity>
+                    </View>
+
+                    {/* HERO PRODUCT SHOT — a real, live screenshot (Dashboard,
+                        sample data), not a mockup or illustration. Previously
+                        this entire page made its case in text alone with not
+                        a single screenshot of the actual SME-facing product
+                        (only the lender section below had one) -- a sales
+                        page for software that never shows the software is
+                        the single biggest credibility gap it can have. Full-
+                        width below the CTA rather than beside the headline
+                        text -- a prior attempt at image-beside-text here was
+                        tried and reverted (see heroWide's own comment) for
+                        reading as less professional; this avoids that by
+                        never competing with the headline for the same row. */}
+                    <View style={s.heroShotWrap}>
+                        <View style={s.heroShotFrame}>
+                            <Image
+                                source={require('../../assets/landing-dashboard-hero.png')}
+                                style={s.heroShotImage}
+                                resizeMode="cover"
+                            />
+                        </View>
+                        <Text style={[s.heroShotCaption, body('regular')]}>The actual Quad360 dashboard — shown here with sample data.</Text>
                     </View>
                 </View>
 
@@ -214,6 +248,34 @@ export default function LandingScreen() {
                         ingredient-level inventory tracking work offline-first, for SMEs across Nigeria and Africa
                         who don't have a dedicated finance team or steady internet.
                     </Text>
+                </View>
+
+                {/* SEE IT IN ACTION — three more real screenshots (sample
+                    data), each paired with the specific thing it answers
+                    rather than a generic "powerful features" caption. This
+                    is the proof behind the hero shot and the positioning
+                    card's claims above -- a reader who's skeptical of
+                    "diagnoses your business's financial health" can see the
+                    actual diagnosis, not just the claim. */}
+                <View style={s.showcaseSection}>
+                    <Text style={[s.sectionEyebrow, body('bold')]}>SEE IT IN ACTION</Text>
+                    <Text style={[s.sectionTitle, display('semibold')]}>Not a dashboard of numbers. An answer.</Text>
+                    <Text style={[s.sectionSubtitle, body('regular')]}>Every screen below is the real app, with sample data — nothing staged for this page.</Text>
+                    <View style={[s.showcaseGrid, isWide && s.showcaseGridWide]}>
+                        {[
+                            { src: require('../../assets/landing-health-report.png'), title: 'Business Health Report', desc: "What's actually driving your score, in plain language — not just a number." },
+                            { src: require('../../assets/landing-pos-preview.png'), title: 'Built-In POS', desc: 'Ring up a sale and your books update themselves — no second entry, no reconciling later.' },
+                            { src: require('../../assets/landing-balance-sheet.png'), title: 'Real Financial Statements', desc: 'A proper Balance Sheet, generated from your transactions — not a spreadsheet you build by hand.' },
+                        ].map(item => (
+                            <View key={item.title} style={[s.showcaseCard, isWide && s.showcaseCardWide]}>
+                                <View style={s.showcaseFrame}>
+                                    <Image source={item.src} style={s.showcaseImage} resizeMode="cover" />
+                                </View>
+                                <Text style={[s.showcaseTitle, display('semibold')]}>{item.title}</Text>
+                                <Text style={[s.showcaseDesc, body('regular')]}>{item.desc}</Text>
+                            </View>
+                        ))}
+                    </View>
                 </View>
 
                 <View style={s.bridgeSection}>
@@ -478,9 +540,36 @@ const s = StyleSheet.create({
     demoBtn: { paddingVertical: 15 },
     demoText: { color: Colors.primary, fontWeight: '700', fontSize: 14 },
 
-    trustRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    trustRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Spacing.xxl },
     trustChip: { backgroundColor: Colors.surface, borderRadius: Radius.pill, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: Colors.border },
+    trustChipPh: { flexDirection: 'row', alignItems: 'center', gap: 6, borderColor: '#DA552F40' },
     trustChipText: { fontSize: 11.5, color: Colors.textSecondary, fontWeight: '600' },
+
+    // HERO PRODUCT SHOT -- a phone-proportioned frame (the screenshot's own
+    // aspect ratio, 840x2000) rather than a generic 16:9 crop, so it reads
+    // as "a real phone screen", not a cropped-to-fit illustration.
+    heroShotWrap: { width: '100%', alignItems: 'center' },
+    heroShotFrame: {
+        width: '100%', maxWidth: 360, aspectRatio: 840 / 2000,
+        borderRadius: 28, borderWidth: 6, borderColor: Colors.textPrimary,
+        overflow: 'hidden', backgroundColor: Colors.surface, ...Shadow.lg, marginBottom: 12,
+    },
+    heroShotImage: { width: '100%', height: '100%' },
+    heroShotCaption: { fontSize: 12, color: Colors.textMuted, textAlign: 'center' },
+
+    showcaseSection: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.huge },
+    showcaseGrid: { gap: 28, alignItems: 'center' },
+    showcaseGridWide: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: 32 },
+    showcaseCard: { width: '100%', maxWidth: 300, alignItems: 'center' },
+    showcaseCardWide: { width: 280 },
+    showcaseFrame: {
+        width: '100%', aspectRatio: 840 / 2400,
+        borderRadius: 20, borderWidth: 5, borderColor: Colors.textPrimary,
+        overflow: 'hidden', backgroundColor: Colors.surface, ...Shadow.md, marginBottom: 14,
+    },
+    showcaseImage: { width: '100%', height: '100%' },
+    showcaseTitle: { fontSize: 15.5, fontWeight: '700', color: Colors.textPrimary, marginBottom: 5, textAlign: 'center' },
+    showcaseDesc: { fontSize: 12.5, color: Colors.textSecondary, lineHeight: 18, textAlign: 'center' },
 
     bridgeSection: { paddingHorizontal: Spacing.xl, paddingBottom: Spacing.huge },
     bridgeInner: { alignItems: 'center' },
