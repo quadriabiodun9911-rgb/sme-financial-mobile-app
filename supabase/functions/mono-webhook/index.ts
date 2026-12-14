@@ -36,6 +36,18 @@ function json(body: unknown, status: number) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+// Plain === on a shared secret leaks it one byte at a time via comparison
+// timing -- same reasoning as whatsapp-webhook's timingSafeEqualStr, which
+// this mirrors.
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const aBytes = new TextEncoder().encode(a);
+  const bBytes = new TextEncoder().encode(b);
+  if (aBytes.length !== bBytes.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aBytes.length; i++) diff |= aBytes[i] ^ bBytes[i];
+  return diff === 0;
+}
+
 interface AccountConnectedPayload {
   event: 'mono.events.account_connected';
   data: { id: string; customer: string; meta: { ref?: string; data_status?: string } };
@@ -62,7 +74,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'Not configured' }, 503);
   }
   const providedSecret = req.headers.get('mono-webhook-secret');
-  if (!providedSecret || providedSecret !== MONO_WEBHOOK_SECRET) {
+  if (!providedSecret || !timingSafeEqualStr(providedSecret, MONO_WEBHOOK_SECRET)) {
     return json({ error: 'Invalid webhook signature' }, 401);
   }
 
