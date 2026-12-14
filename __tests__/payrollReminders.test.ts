@@ -111,7 +111,11 @@ describe('getPayrollReminderStatus', () => {
             [makeStaff({ startDate: '2026-01-01' })],
             [makeRun('2026-09')], // previous month (September) covered
             oct31,
-            30 // push dueSoonDay out so due_soon doesn't also fire
+            // 32, not 30 -- the due_soon check is `now.getDate() >= dueSoonDay`,
+            // and 31 >= 30 is true, so 30 does NOT suppress it on the 31st (the
+            // exact day this test needs it suppressed on). 32 is always out of
+            // range regardless of month length.
+            32
         );
         // Must NOT be 'overdue' for 2026-10 -- the bug collapsed prevPeriod
         // to equal currentPeriod on this date, making the (uncovered)
@@ -125,7 +129,7 @@ describe('getPayrollReminderStatus', () => {
             [makeStaff({ startDate: '2026-10-05' })], // hired this month
             [],
             oct31,
-            30
+            32 // see the comment on the previous test -- 30 doesn't suppress due_soon on the 31st
         );
         expect(status.kind).toBe('none');
     });

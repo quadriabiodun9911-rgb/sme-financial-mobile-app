@@ -1,3 +1,4 @@
+import * as Crypto from 'expo-crypto';
 import { supabase } from './supabase';
 import { getWorkspaceOwnerId } from './storage';
 import { localDateStr } from './localDate';
@@ -11,8 +12,19 @@ export const WHATSAPP_BOT_NUMBER = '';
 
 function generateLinkCode(): string {
     // A 6-digit numeric code, easy to read back and type/tap over WhatsApp
-    // -- matches what whatsapp-webhook's digit-extraction expects.
-    return String(Math.floor(100000 + Math.random() * 900000));
+    // -- matches what whatsapp-webhook's digit-extraction expects. This is
+    // a one-time credential that proves ownership of a WhatsApp number
+    // (see whatsapp-webhook's redemption side), so it's drawn from
+    // expo-crypto's CSPRNG rather than Math.random(), which is seeded from
+    // a non-cryptographic PRNG predictable from a handful of outputs and
+    // unsafe for anything security-sensitive.
+    const range = 900000;
+    const maxUnbiased = Math.floor(0x100000000 / range) * range;
+    let r: number;
+    do {
+        r = Crypto.getRandomValues(new Uint32Array(1))[0];
+    } while (r >= maxUnbiased);
+    return String(100000 + (r % range));
 }
 
 // Creates a fresh linking code tied to the signed-in user and returns the

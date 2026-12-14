@@ -53,13 +53,26 @@ function json(body: unknown, status: number) {
 // retry-storm this endpoint over an event we deliberately don't act on.
 const ACK = { received: true };
 
+// Plain === on a MAC leaks it one byte at a time via comparison timing --
+// same reasoning as whatsapp-webhook's timingSafeEqualStr, which this
+// mirrors (hex strings, so byte-length is already fixed/equal-or-reject,
+// but the per-byte XOR still avoids a short-circuit on the first mismatch).
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const aBytes = new TextEncoder().encode(a);
+  const bBytes = new TextEncoder().encode(b);
+  if (aBytes.length !== bBytes.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aBytes.length; i++) diff |= aBytes[i] ^ bBytes[i];
+  return diff === 0;
+}
+
 async function verifySignature(rawBody: string, signature: string | null, secretKey: string): Promise<boolean> {
   if (!signature) return false;
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(secretKey), { name: 'HMAC', hash: 'SHA-512' }, false, ['sign']);
   const sigBuffer = await crypto.subtle.sign('HMAC', key, enc.encode(rawBody));
   const hex = Array.from(new Uint8Array(sigBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-  return hex === signature;
+  return timingSafeEqualStr(hex, signature);
 }
 
 async function verifyCharge(secretKey: string, reference: string): Promise<boolean> {

@@ -85,7 +85,7 @@ export const FEATURE_INDEX: FeatureEntry[] = [
     },
     {
         id: 'upgrade', label: 'Quad360 Pro', icon: '⭐',
-        description: 'Upgrade for Credit-Worthiness, Business Passport, MacroShield, Future Financial Statements and the full Financial Assessment — ₦2,999/month',
+        description: 'Upgrade for Credit-Worthiness, Business Passport, MacroShield, Future Financial Statements and the full Financial Assessment — ₦7,000/month',
         keywords: ['upgrade', 'pro', 'subscription', 'billing', 'pricing', 'plan', 'paid', 'premium'],
         screen: 'upgrade',
     },

@@ -23,8 +23,24 @@
 //   QUAD360_PRO_PLAN_CODE        -- the Paystack Plan code for "Quad360 Pro
 //                                    Monthly" (create once via Paystack
 //                                    Dashboard > Payments > Plans, amount
-//                                    299900 kobo = NGN 2,999, interval
-//                                    "monthly")
+//                                    700000 kobo = NGN 7,000, interval
+//                                    "monthly" -- priced against real
+//                                    Nigeria-market comparables: Moniebook
+//                                    Core/Pro (NGN 6,000-8,500/mo), Zoho
+//                                    Books Nigeria (from NGN 4,320/mo),
+//                                    Bumpa's paid tiers (NGN 2,500-5,000/mo
+//                                    equivalent) -- not US-dollar SaaS rates
+//                                    (Wave/QuickBooks run USD 15-19+/mo,
+//                                    4-6x this band), since this app's own
+//                                    target user is explicitly the owner
+//                                    with no accountant and no finance team,
+//                                    the same price-sensitive segment those
+//                                    local comparables already serve. If
+//                                    this plan code is changed to a
+//                                    different amount later, update every
+//                                    other place the price is displayed:
+//                                    UpgradeScreen.tsx, ProGate.tsx,
+//                                    SettingsScreen.tsx, featureIndex.ts.
 // SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are injected
 // automatically.
 
