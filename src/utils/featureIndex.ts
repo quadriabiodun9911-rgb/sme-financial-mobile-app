@@ -1,4 +1,5 @@
 import { Screen, NavParams } from '../types';
+import { PRO_MONTHLY_PRICE_LABEL } from './subscription';
 
 export interface FeatureEntry {
     id: string;
@@ -85,7 +86,7 @@ export const FEATURE_INDEX: FeatureEntry[] = [
     },
     {
         id: 'upgrade', label: 'Quad360 Pro', icon: '⭐',
-        description: 'Upgrade for Credit-Worthiness, Business Passport, MacroShield, Future Financial Statements and the full Financial Assessment — ₦7,000/month',
+        description: `Upgrade for Credit-Worthiness, Business Passport, MacroShield, Future Financial Statements and the full Financial Assessment — ${PRO_MONTHLY_PRICE_LABEL}/month`,
         keywords: ['upgrade', 'pro', 'subscription', 'billing', 'pricing', 'plan', 'paid', 'premium'],
         screen: 'upgrade',
     },

@@ -13,6 +13,17 @@ import { getWorkspaceOwnerId } from './storage';
 export type SubscriptionPlan = 'free' | 'pro';
 export type SubscriptionStatus = 'inactive' | 'active' | 'past_due' | 'canceled';
 
+// The single source of truth for what Quad360 Pro's price is DISPLAYED as
+// across the app (UpgradeScreen, ProGate, SettingsScreen, featureIndex) --
+// every one of those reads this instead of hardcoding its own literal, so
+// a price change is a one-line edit here instead of four separate text
+// edits to remember and keep in sync. This does NOT control what Paystack
+// actually charges -- that's the QUAD360_PRO_PLAN_CODE Plan object in the
+// Paystack Dashboard (see subscription-init/index.ts's header), which has
+// to be kept in sync with this number by hand, same as before.
+export const PRO_MONTHLY_PRICE_NGN = 7000;
+export const PRO_MONTHLY_PRICE_LABEL = `₦${PRO_MONTHLY_PRICE_NGN.toLocaleString()}`;
+
 export interface SubscriptionState {
     plan: SubscriptionPlan;
     status: SubscriptionStatus;
