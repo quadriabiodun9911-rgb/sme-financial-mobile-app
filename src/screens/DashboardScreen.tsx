@@ -1457,6 +1457,60 @@ export default function DashboardScreen() {
         setOnboardingDismissed(true);
     };
 
+    // Shared markup for both render positions below: a brand-new account
+    // (!hasTransaction) gets this right after the Business Health card,
+    // replacing the empty-state insight slot that has nothing real to say
+    // yet; a returning user who already has transactions but hasn't set a
+    // goal/invoice still gets it at its original lower position, as a
+    // reminder rather than the first thing on the screen. Defined once so
+    // the two conditional render sites below never drift out of sync.
+    const onboardingCard = showOnboarding ? (
+        <View style={styles.onboardCard}>
+            <View style={styles.onboardHeader}>
+                <View>
+                    <Text style={styles.onboardTitle}>Welcome to Quad360</Text>
+                    <Text style={styles.onboardSub}>Your business finance tracker — let's get you set up in 2 minutes</Text>
+                </View>
+                <TouchableOpacity onPress={dismissOnboarding} style={styles.onboardDismissBtn}>
+                    <Icon name="x" size={16} color={Colors.textMuted} />
+                </TouchableOpacity>
+            </View>
+            <View style={styles.onboardStep}>
+                <View style={styles.onboardCheck}>
+                    <Icon name="check-circle" size={18} color={Colors.income} />
+                </View>
+                <Text style={[styles.onboardStepText, styles.onboardDone]}>Create your account</Text>
+            </View>
+            <TouchableOpacity style={styles.onboardStep} onPress={() => openFab()}>
+                <View style={styles.onboardCheck}>
+                    <Icon name={hasTransaction ? 'check-circle' : 'circle'} size={18} color={hasTransaction ? Colors.income : Colors.textMuted} />
+                </View>
+                <View style={{ flex: 1 }}>
+                    <Text style={[styles.onboardStepText, hasTransaction && styles.onboardDone]}>Add your first transaction</Text>
+                    {!hasTransaction && <Text style={styles.onboardStepHint}>Tap to add income or expense →</Text>}
+                </View>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.onboardStep} onPress={() => setCurrentScreen('goals')}>
+                <View style={styles.onboardCheck}>
+                    <Icon name={hasGoal ? 'check-circle' : 'circle'} size={18} color={hasGoal ? Colors.income : Colors.textMuted} />
+                </View>
+                <View style={{ flex: 1 }}>
+                    <Text style={[styles.onboardStepText, hasGoal && styles.onboardDone]}>Set a financial goal</Text>
+                    {!hasGoal && <Text style={styles.onboardStepHint}>Tap to set a revenue or profit goal →</Text>}
+                </View>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.onboardStep} onPress={() => setCurrentScreen('invoices')}>
+                <View style={styles.onboardCheck}>
+                    <Icon name={invoices.length > 0 ? 'check-circle' : 'circle'} size={18} color={invoices.length > 0 ? Colors.income : Colors.textMuted} />
+                </View>
+                <View style={{ flex: 1 }}>
+                    <Text style={[styles.onboardStepText, invoices.length > 0 && styles.onboardDone]}>Create your first invoice</Text>
+                    {invoices.length === 0 && <Text style={styles.onboardStepHint}>Send professional invoices via WhatsApp →</Text>}
+                </View>
+            </TouchableOpacity>
+        </View>
+    ) : null;
+
     // Same trailing-30-day-paid-expenses burn rate used everywhere else in
     // the app (Cash Runway tab, Weekly Dashboard, Loans & Debt, Cash Flow
     // Stress Test) — this used to divide finance.expense (an all-time
@@ -1964,14 +2018,26 @@ export default function DashboardScreen() {
                   </View>
                 )}
 
+                {/* A truly new account (no transactions at all) gets the
+                    onboarding checklist here instead of either the empty-
+                    state insight below (which has nothing real to say yet
+                    about a blank business) or "What Else Needs Your
+                    Attention" -- this is the first actionable thing a new
+                    user should see, right after the Business Health card,
+                    not several empty/zero-value sections further down. */}
+                {!hasTransaction && onboardingCard}
+
                 {/* Empty state -- no alert-engine priority is currently
                     active, but that doesn't mean nothing is worth saying.
                     computeOneThingInsight checks a real signal the priority
                     list doesn't cover at all (margin vs. target), so this
                     slot shows that instead of a generic "all clear" filler
-                    whenever there's something more specific and true to say. */}
-                {priorities.length === 0 && (() => {
-                  const insight = computeOneThingInsight(finance, settings);
+                    whenever there's something more specific and true to say.
+                    Gated to hasTransaction -- a blank account has nothing
+                    real for this to evaluate (see the onboarding card above
+                    for that case instead). */}
+                {hasTransaction && priorities.length === 0 && (() => {
+                  const insight = computeOneThingInsight(finance, settings, hasTransaction);
                   const isHealthy = insight.severity === 'healthy';
                   const insightColor = insight.severity === 'critical' ? Colors.expense : insight.severity === 'warning' ? Colors.warning : Colors.success;
                   return (
@@ -2370,53 +2436,12 @@ export default function DashboardScreen() {
                 </View>
                 )}
 
-                {/* ── Onboarding ───────────────────────────────────────────── */}
-                {showOnboarding && (
-                    <View style={styles.onboardCard}>
-                        <View style={styles.onboardHeader}>
-                            <View>
-                                <Text style={styles.onboardTitle}>Welcome to Quad360</Text>
-                                <Text style={styles.onboardSub}>Your business finance tracker — let's get you set up in 2 minutes</Text>
-                            </View>
-                            <TouchableOpacity onPress={dismissOnboarding} style={styles.onboardDismissBtn}>
-                                <Icon name="x" size={16} color={Colors.textMuted} />
-                            </TouchableOpacity>
-                        </View>
-                        <View style={styles.onboardStep}>
-                            <View style={styles.onboardCheck}>
-                                <Icon name="check-circle" size={18} color={Colors.income} />
-                            </View>
-                            <Text style={[styles.onboardStepText, styles.onboardDone]}>Create your account</Text>
-                        </View>
-                        <TouchableOpacity style={styles.onboardStep} onPress={() => openFab()}>
-                            <View style={styles.onboardCheck}>
-                                <Icon name={hasTransaction ? 'check-circle' : 'circle'} size={18} color={hasTransaction ? Colors.income : Colors.textMuted} />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={[styles.onboardStepText, hasTransaction && styles.onboardDone]}>Add your first transaction</Text>
-                                {!hasTransaction && <Text style={styles.onboardStepHint}>Tap to add income or expense →</Text>}
-                            </View>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.onboardStep} onPress={() => setCurrentScreen('goals')}>
-                            <View style={styles.onboardCheck}>
-                                <Icon name={hasGoal ? 'check-circle' : 'circle'} size={18} color={hasGoal ? Colors.income : Colors.textMuted} />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={[styles.onboardStepText, hasGoal && styles.onboardDone]}>Set a financial goal</Text>
-                                {!hasGoal && <Text style={styles.onboardStepHint}>Tap to set a revenue or profit goal →</Text>}
-                            </View>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.onboardStep} onPress={() => setCurrentScreen('invoices')}>
-                            <View style={styles.onboardCheck}>
-                                <Icon name={invoices.length > 0 ? 'check-circle' : 'circle'} size={18} color={invoices.length > 0 ? Colors.income : Colors.textMuted} />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <Text style={[styles.onboardStepText, invoices.length > 0 && styles.onboardDone]}>Create your first invoice</Text>
-                                {invoices.length === 0 && <Text style={styles.onboardStepHint}>Send professional invoices via WhatsApp →</Text>}
-                            </View>
-                        </TouchableOpacity>
-                    </View>
-                )}
+                {/* ── Onboarding ─────────────────────────────────────────────
+                    Only rendered here for a user who already has transaction
+                    history but is still missing a goal/invoice -- a truly
+                    new (!hasTransaction) user sees this same card higher up,
+                    right after the Business Health card, instead of here. */}
+                {hasTransaction && onboardingCard}
 
                 {/* ── Alert banners ──────────────────────────────────────────– */}
                 {overdueInvoices.length > 0 && (

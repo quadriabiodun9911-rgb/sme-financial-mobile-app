@@ -889,10 +889,26 @@ export function computeFinance(
 
 export function computeOneThingInsight(
     finance: FinanceData,
-    settings: Pick<BusinessSettings, 'minReserve' | 'targetMargin' | 'currency'>
-): { severity: 'critical' | 'warning' | 'healthy'; title: string; action: string; tag: string } {
+    settings: Pick<BusinessSettings, 'minReserve' | 'targetMargin' | 'currency'>,
+    // Without this, a blank account (0 income, 0 expense, 0 margin) falls
+    // through to either a "Margins Are Dropping Below Target... costing you
+    // about ₦0/mo" or an "Everything Looks Healthy Today" verdict -- both
+    // false claims about a business with nothing recorded yet. Same honest-
+    // empty-state discipline the Business Health card already applies via
+    // healthIntelligence.dataQuality.totalTransactions === 0 (DashboardScreen).
+    hasTransactions: boolean = true
+): { severity: 'critical' | 'warning' | 'healthy' | 'no_data'; title: string; action: string; tag: string } {
     const { currency, minReserve, targetMargin } = settings;
     const reserveThreshold = parseFloat(minReserve) || 0;
+
+    if (!hasTransactions) {
+        return {
+            severity: 'no_data',
+            title: 'Not Enough Data Yet',
+            action: 'Add your first transaction to start seeing real insights here.',
+            tag: 'GETTING STARTED',
+        };
+    }
 
     if (finance.cashBalance < reserveThreshold) {
         return {
