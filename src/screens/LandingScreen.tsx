@@ -154,7 +154,7 @@ export default function LandingScreen() {
                 </View>
 
                 <View style={[s.hero, isWide && s.heroWide]}>
-                    <Text style={[s.eyebrow, body('bold')]}>SME FINANCE CLARITY — NO ACCOUNTANT, WORKS OFFLINE.</Text>
+                    <Text style={[s.eyebrow, body('bold')]}>SME FINANCE CLARITY — OFFLINE-FIRST, RISK BEFORE IT HITS.</Text>
                     <Text style={[s.headline, isWide && s.headlineWide, display('bold')]}>
                         Stop guessing.{'\n'}Start <Text style={[s.headlineAccent, display('italic')]}>understanding</Text> your business.
                     </Text>
@@ -170,7 +170,7 @@ export default function LandingScreen() {
                     </View>
 
                     <Text style={[s.northStar, isWide && s.northStarWide, body('bold')]}>
-                        Built for owners with no accountant, no finance team and no always-on internet — who just want to know: am I actually making money?
+                        Built for owners with no accountant, no finance team and no always-on internet — who want to see trouble coming, get advice they can trust, and grow stronger before they need a loan.
                     </Text>
 
                     <View style={s.ctaRow}>
@@ -242,11 +242,12 @@ export default function LandingScreen() {
                         Understand your business. Know what to do next.
                     </Text>
                     <Text style={[s.positioningBody, body('regular')]}>
-                        Quad360 diagnoses your business's financial health, explains risks and opportunities, and
-                        helps you make better management decisions. When financing is appropriate, it helps you
-                        understand your readiness and explore suitable funding options. Built-in POS and
-                        ingredient-level inventory tracking work offline-first, for SMEs across Nigeria and Africa
-                        who don't have a dedicated finance team or steady internet.
+                        Quad360 diagnoses your business's financial health, flags risk before it hits, and gives you
+                        advice grounded in your own numbers — not a generic chatbot answer. It's built to help you
+                        grow and strengthen your business internally first; financing only enters the picture once
+                        your numbers say you're actually ready, and exploring it is your choice, not our incentive.
+                        Built-in POS and ingredient-level inventory tracking work offline-first, for SMEs across
+                        Nigeria and Africa who don't have a dedicated finance team or steady internet.
                     </Text>
                 </View>
 
