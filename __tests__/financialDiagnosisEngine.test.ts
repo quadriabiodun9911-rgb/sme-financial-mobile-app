@@ -365,10 +365,18 @@ describe('diagnose* functions — suggestedGoalType', () => {
         expect(diagnoses[0].suggestedGoalType).toBeUndefined();
     });
 
-    it('leaves suggestedGoalType unset for a customer/supplier concentration diagnosis', () => {
+    // customer_concentration/supplier_concentration are real, trackable
+    // GoalType values (types/index.ts) -- diagnoseConcentration sets them
+    // deliberately so the "achieve a goal -> here's your next one" loop
+    // (DashboardScreen) can offer one, same as every other diagnosis with
+    // a corresponding goal type.
+    it('sets the matching suggestedGoalType for a customer/supplier concentration diagnosis', () => {
         const diagnoses = diagnoseConcentration({ ...healthyMetrics, topCustomerConcentrationPct: 70, topSupplierConcentrationPct: 70 });
         expect(diagnoses).toHaveLength(2);
-        expect(diagnoses.every(d => d.suggestedGoalType === undefined)).toBe(true);
+        const customer = diagnoses.find(d => d.id === 'customer-concentration');
+        const supplier = diagnoses.find(d => d.id === 'supplier-concentration');
+        expect(customer?.suggestedGoalType).toBe('customer_concentration');
+        expect(supplier?.suggestedGoalType).toBe('supplier_concentration');
     });
 
     it('flags cost_reduction when expenses are growing faster than revenue', () => {

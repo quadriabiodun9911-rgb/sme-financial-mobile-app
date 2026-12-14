@@ -92,7 +92,7 @@ describe('buildFundingReadinessPackExport — Debt Service Coverage', () => {
         trend: [],
         riskProfile: [],
         score: 70,
-        band: 'moderate',
+        band: 'Moderate',
         documents: [],
         dataQuality: { summary: 'High confidence', classificationSummary: '' } as any,
         topActions: [],

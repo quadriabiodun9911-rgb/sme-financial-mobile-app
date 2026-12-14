@@ -90,10 +90,22 @@ describe('buildFinancialHealthInsightCards', () => {
         );
     });
 
-    it('describes a stable trend as a cold-start narrative', () => {
+    // The cold-start narrative belongs to the distinct 'insufficient-history'
+    // state (its own branch in buildFinancialHealthInsightCards), not
+    // 'stable' -- a business can genuinely have a flat trend with plenty of
+    // history behind it, which is a different, true claim from "not enough
+    // data yet to say."
+    it('describes a stable trend plainly, not as a cold-start narrative', () => {
         const cards = buildFinancialHealthInsightCards(makeResult({
             metrics: makeMetrics({ profitTrend: 'stable' }),
         }));
-        expect(cards[2].text).toBe('Revenue has held steady. A few more months of data will let Quad360 forecast where this is headed.');
+        expect(cards[2].text).toBe('Revenue has held steady month over month.');
+    });
+
+    it('describes insufficient-history as the cold-start narrative', () => {
+        const cards = buildFinancialHealthInsightCards(makeResult({
+            metrics: makeMetrics({ profitTrend: 'insufficient-history' }),
+        }));
+        expect(cards[2].text).toBe('Not enough history yet to call a trend — one more month of data will let Quad360 compare and forecast where this is headed.');
     });
 });

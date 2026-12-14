@@ -1,11 +1,17 @@
 import { computeCelebration } from '../src/utils/celebrationEngine';
-import { Transaction, ReadinessSnapshot } from '../src/types';
+import { Transaction, HealthScoreSnapshot } from '../src/types';
 
-function snapshot(overrides: Partial<ReadinessSnapshot>): ReadinessSnapshot {
+// computeCelebration's band-upgrade path (bandCelebration) reads
+// overallHealth/band from HealthScoreSnapshot (Business Health score
+// history) -- a different, parallel type from ReadinessSnapshot (funding-
+// readiness score history), which only superficially looks similar (both
+// have a `band` field). This test previously built ReadinessSnapshot
+// fixtures by mistake.
+function snapshot(overrides: Partial<HealthScoreSnapshot>): HealthScoreSnapshot {
     return {
-        id: Math.random().toString(36), date: '2026-08-01', score: 60, grade: 'C', band: 'Moderate', factors: [],
+        id: Math.random().toString(36), date: '2026-08-01', overallHealth: 60, healthStatus: 'warning', band: 'Moderate', categories: [],
         ...overrides,
-    } as ReadinessSnapshot;
+    } as HealthScoreSnapshot;
 }
 
 function tx(overrides: Partial<Transaction>): Transaction {
@@ -23,8 +29,8 @@ describe('computeCelebration', () => {
 
     it('celebrates a band upgrade between the two most recent snapshots', () => {
         const history = [
-            snapshot({ date: '2026-07-01', score: 58, band: 'Moderate' }),
-            snapshot({ date: '2026-08-01', score: 76, band: 'Strong' }),
+            snapshot({ date: '2026-07-01', overallHealth: 58, band: 'Moderate' }),
+            snapshot({ date: '2026-08-01', overallHealth: 76, band: 'Strong' }),
         ];
         const c = computeCelebration(history, [], '₦');
         expect(c).not.toBeNull();
@@ -35,14 +41,14 @@ describe('computeCelebration', () => {
 
     it('does not celebrate a band downgrade or a same-band move', () => {
         const downgrade = [
-            snapshot({ date: '2026-07-01', score: 76, band: 'Strong' }),
-            snapshot({ date: '2026-08-01', score: 58, band: 'Moderate' }),
+            snapshot({ date: '2026-07-01', overallHealth: 76, band: 'Strong' }),
+            snapshot({ date: '2026-08-01', overallHealth: 58, band: 'Moderate' }),
         ];
         expect(computeCelebration(downgrade, [], '₦')).toBeNull();
 
         const flat = [
-            snapshot({ date: '2026-07-01', score: 60, band: 'Moderate' }),
-            snapshot({ date: '2026-08-01', score: 65, band: 'Moderate' }),
+            snapshot({ date: '2026-07-01', overallHealth: 60, band: 'Moderate' }),
+            snapshot({ date: '2026-08-01', overallHealth: 65, band: 'Moderate' }),
         ];
         expect(computeCelebration(flat, [], '₦')).toBeNull();
     });
@@ -125,8 +131,8 @@ describe('computeCelebration', () => {
 
     it('prefers a band upgrade over a profit turnaround when both are real in the same render', () => {
         const history = [
-            snapshot({ date: '2026-07-01', score: 58, band: 'Moderate' }),
-            snapshot({ date: '2026-08-01', score: 76, band: 'Strong' }),
+            snapshot({ date: '2026-07-01', overallHealth: 58, band: 'Moderate' }),
+            snapshot({ date: '2026-08-01', overallHealth: 76, band: 'Strong' }),
         ];
         const txns = [
             tx({ type: 'income', amount: 500_000, date: '2026-07-05' }),

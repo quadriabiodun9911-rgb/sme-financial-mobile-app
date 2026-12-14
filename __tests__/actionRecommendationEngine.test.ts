@@ -90,22 +90,44 @@ describe('generateActionPlan — reordering by primaryGoal (onboarding "what mat
     // before the inventory generator). This is a real generated tie, not a
     // hand-built fixture, so it proves the reordering actually moves
     // something rather than trivially matching the default order.
-    const tieMetrics = makeMetrics({ inventoryValue: 500000, slowMovingValuePct: 60 });
+    //
+    // The revenue tactic (revenue-price-increase) only fires when the
+    // diagnosis passed in actually contains a 'low-profit-margin' root
+    // cause (actionRecommendationEngine.ts's own guard against claiming a
+    // margin problem for a business with a perfectly healthy margin) --
+    // makeDiagnosis's generic stub always returns an empty diagnoses list,
+    // so this scenario needs its own fixture that includes one, shaped
+    // like financialDiagnosisEngine.ts's real low-profit-margin diagnosis.
+    const tieMetrics = makeMetrics({ inventoryValue: 500000, slowMovingValuePct: 60, profitMargin: 12 });
+    const makeTieDiagnosis = (metrics: FinancialMetrics): DiagnosisResult => ({
+        ...makeDiagnosis(metrics),
+        diagnoses: [{
+            id: 'low-profit-margin',
+            problem: `Low profit margin (${metrics.profitMargin.toFixed(1)}% vs target 20%)`,
+            severity: 'warning',
+            rootCause: 'Expenses too high relative to revenue',
+            impact: `Losing ₦${Math.round((metrics.totalRevenue * (20 - metrics.profitMargin)) / 100).toLocaleString()} potential profit monthly`,
+            financialImpact: (metrics.totalRevenue * (20 - metrics.profitMargin)) / 100,
+            opportunity: 'Increase prices or reduce expenses',
+            suggestedGoalType: 'margin_improvement',
+            dimension: 'profitability',
+        }],
+    });
 
     it('leaves the default (no-goal) order exactly as the generators produced it', () => {
-        const plan = generateActionPlan(makeDiagnosis(tieMetrics), tieMetrics, '₦');
+        const plan = generateActionPlan(makeTieDiagnosis(tieMetrics), tieMetrics, '₦');
         const tied = plan.shortTermActions.filter(a => a.priority === 7).map(a => a.id);
         expect(tied).toEqual(['expense-reduction-0', 'revenue-price-increase', 'inventory-clear-slow-movers']);
     });
 
     it('moves the cash_improvement tactic to the front of its priority tier when primaryGoal is cashflow', () => {
-        const plan = generateActionPlan(makeDiagnosis(tieMetrics), tieMetrics, '₦', [], 'cashflow');
+        const plan = generateActionPlan(makeTieDiagnosis(tieMetrics), tieMetrics, '₦', [], 'cashflow');
         const tied = plan.shortTermActions.filter(a => a.priority === 7).map(a => a.id);
         expect(tied[0]).toBe('inventory-clear-slow-movers');
     });
 
     it('moves the expense_reduction tactic to the front of its priority tier when primaryGoal is costs', () => {
-        const plan = generateActionPlan(makeDiagnosis(tieMetrics), tieMetrics, '₦', [], 'costs');
+        const plan = generateActionPlan(makeTieDiagnosis(tieMetrics), tieMetrics, '₦', [], 'costs');
         const tied = plan.shortTermActions.filter(a => a.priority === 7).map(a => a.id);
         expect(tied[0]).toBe('expense-reduction-0');
     });
@@ -114,14 +136,14 @@ describe('generateActionPlan — reordering by primaryGoal (onboarding "what mat
         // expense-reduction-1 is priority 6 and matches 'costs' (expense_reduction);
         // the three priority-7 tactics above it -- including two that don't
         // match 'costs' -- must still all outrank it.
-        const plan = generateActionPlan(makeDiagnosis(tieMetrics), tieMetrics, '₦', [], 'costs');
+        const plan = generateActionPlan(makeTieDiagnosis(tieMetrics), tieMetrics, '₦', [], 'costs');
         const shortTermIds = plan.shortTermActions.map(a => a.id);
         expect(shortTermIds.indexOf('expense-reduction-1')).toBe(shortTermIds.length - 1);
     });
 
     it('does not reorder anything when primaryGoal has no matching impactType (financing)', () => {
-        const withoutGoal = generateActionPlan(makeDiagnosis(tieMetrics), tieMetrics, '₦');
-        const withFinancingGoal = generateActionPlan(makeDiagnosis(tieMetrics), tieMetrics, '₦', [], 'financing');
+        const withoutGoal = generateActionPlan(makeTieDiagnosis(tieMetrics), tieMetrics, '₦');
+        const withFinancingGoal = generateActionPlan(makeTieDiagnosis(tieMetrics), tieMetrics, '₦', [], 'financing');
         expect(withFinancingGoal.shortTermActions.map(a => a.id)).toEqual(withoutGoal.shortTermActions.map(a => a.id));
     });
 });
