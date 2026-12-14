@@ -6,7 +6,7 @@ import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
-import { getSubscriptionStatus, isProActive, startProCheckout, cancelSubscription, SubscriptionState } from '../utils/subscription';
+import { getSubscriptionStatus, isProActive, startProCheckout, cancelSubscription, SubscriptionState, PRO_MONTHLY_PRICE_LABEL } from '../utils/subscription';
 
 const PRO_FEATURES: { icon: IconName; title: string; description: string }[] = [
     {
@@ -112,7 +112,7 @@ export default function UpgradeScreen() {
                     <>
                         <View style={s.priceCard}>
                             <Text style={s.priceLabel}>Quad360 Pro</Text>
-                            <Text style={s.price}>₦7,000<Text style={s.priceUnit}>/month</Text></Text>
+                            <Text style={s.price}>{PRO_MONTHLY_PRICE_LABEL}<Text style={s.priceUnit}>/month</Text></Text>
                             <Text style={s.priceSub}>Cancel anytime. Billed monthly via Paystack.</Text>
                             <TouchableOpacity style={s.upgradeBtn} onPress={handleUpgrade} disabled={checkingOut || loading}>
                                 <Text style={s.upgradeBtnText}>{checkingOut ? 'Opening checkout…' : 'Upgrade to Pro →'}</Text>

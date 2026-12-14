@@ -22,6 +22,7 @@ import { localDateStr } from '../utils/localDate';
 import { PRIMARY_GOAL_OPTIONS } from '../utils/primaryGoals';
 import { auditDataIntegrity } from '../utils/dataIntegrity';
 import { canManageTeam, canManagePaymentSettings, canDeleteBusinessData } from '../utils/rolePermissions';
+import { PRO_MONTHLY_PRICE_LABEL } from '../utils/subscription';
 import PinConfirmModal from '../components/PinConfirmModal';
 import { PaymentProvider, savePaymentSecret, deletePaymentSecret, getConnectedProviders } from '../utils/paymentSecrets';
 import {
@@ -1031,7 +1032,7 @@ export default function SettingsScreen() {
                         entry point. */}
                     <CollapsibleSection title="Subscription" icon="star" defaultOpen={false}>
                         <Text style={styles.hint}>
-                            Bookkeeping, quick-capture, invoices, inventory and payroll are free. Quad360 Pro (₦7,000/mo) unlocks Credit-Worthiness, Business Passport, MacroShield, Future Financial Statements, and the full Financial Assessment.
+                            Bookkeeping, quick-capture, invoices, inventory and payroll are free. Quad360 Pro ({PRO_MONTHLY_PRICE_LABEL}/mo) unlocks Credit-Worthiness, Business Passport, MacroShield, Future Financial Statements, and the full Financial Assessment.
                         </Text>
                         <TouchableOpacity style={styles.saveBtn} onPress={() => setCurrentScreen('upgrade')}>
                             <Text style={styles.saveBtnText}>Manage Subscription →</Text>
