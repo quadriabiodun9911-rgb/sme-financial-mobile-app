@@ -31,6 +31,20 @@ describe('ManualPayrollProvider', () => {
         expect(run.totalNet).toBe(2850);
     });
 
+    it('converts weekly and daily rates to a monthly gross instead of reading salary raw', async () => {
+        // Regression: this used to read m.salary directly as gross, which is
+        // only correct for salaryType: 'monthly' -- a weekly/daily rate is a
+        // per-week/per-day figure, silently understating a weekly staffer's
+        // monthly pay ~4.3x and a daily staffer's ~22x.
+        const p = new ManualPayrollProvider();
+        const { run } = await p.runPayroll('2024-06', [
+            makeStaff({ id: 'w1', salaryType: 'weekly', salary: 10000 }),
+            makeStaff({ id: 'd1', salaryType: 'daily', salary: 5000 }),
+        ], 0);
+        expect(run.items.find(i => i.staffId === 'w1')!.grossSalary).toBeCloseTo(10000 * 4.33);
+        expect(run.items.find(i => i.staffId === 'd1')!.grossSalary).toBeCloseTo(5000 * 22);
+    });
+
     it('caps a deduction rate above 100% instead of letting netSalary go negative', async () => {
         // Regression: a typo like 150 meant as 15.0 used to make netSalary
         // negative, and that negative figure becomes the amount of a stored

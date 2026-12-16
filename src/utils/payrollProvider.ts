@@ -1,5 +1,6 @@
 import { StaffMember, PayrollItem, PayrollRun } from '../types';
 import { localDateStr } from './localDate';
+import { monthlySalaryCost } from './structuralSnapshot';
 
 /**
  * Abstraction over "who actually runs payroll" — so the rest of the app
@@ -81,7 +82,15 @@ export class ManualPayrollProvider implements PayrollProvider {
         // the unattended payrollAutoRun.ts path, for the identical reason.
         const rate = Math.min(100, Math.max(0, deductionRate)) / 100;
         const items: PayrollItem[] = staff.map(m => {
-            const gross = m.salary;
+            // monthlySalaryCost, not m.salary directly -- a weekly/daily
+            // rate is a per-week/per-day figure, not already monthly (see
+            // structuralSnapshot.ts). PayrollScreen's own Run Payroll button
+            // and payrollAutoRun.ts both convert through this same helper;
+            // this provider used to read m.salary raw, which was fine only
+            // for salaryType: 'monthly' staff and silently understated
+            // weekly staff ~4.3x and daily staff 22x whenever this path
+            // actually ran (it doesn't yet -- see this file's own header).
+            const gross = monthlySalaryCost(m);
             const deductions = gross * rate;
             return { staffId: m.id, staffName: m.name, grossSalary: gross, deductions, netSalary: gross - deductions };
         });
