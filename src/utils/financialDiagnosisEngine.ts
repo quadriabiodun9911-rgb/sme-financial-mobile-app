@@ -5,7 +5,7 @@
 
 import { Transaction, Invoice, Loan, InventoryItem, Asset, GoalType, Industry } from '../types';
 import { computeDSCR, computeWorkingCapitalMetrics, computeCustomerConcentration, computeSupplierConcentration, computeRiskScore, computeImprovementProjection, computeProperCashFlow, RiskScore, DSCRResult, latestTransactionDate } from './finance';
-import { computeStockVelocity } from './stockVelocity';
+import { computeStockVelocity, computeInventoryValue } from './stockVelocity';
 import { computeBalanceSheetTrend } from './balanceSheetTrend';
 import { computeCustomerMetrics, computeCustomerFrequencyTrend } from './customerMetrics';
 import { pctChange } from './cashFlowHealth';
@@ -518,7 +518,7 @@ export function calculateFinancialMetrics(
   // import) will show daysOutstanding as 0 rather than reflecting genuinely
   // slow-paying customers — the same tradeoff already accepted for DSCR in
   // this file, not something newly introduced here.
-  const wc = computeWorkingCapitalMetrics(transactions);
+  const wc = computeWorkingCapitalMetrics(transactions, [], [], computeInventoryValue(inventory));
   const accountsReceivable = wc.accountsReceivable;
   const accountsPayable = wc.accountsPayable;
   const daysOutstanding = wc.dso;

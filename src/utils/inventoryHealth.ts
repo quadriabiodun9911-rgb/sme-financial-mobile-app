@@ -45,8 +45,13 @@ export function computeInventoryHealth(
     transactions: Transaction[],
     cashBalance: number,
     currency: string = '₦',
+    // Safe-to-Spend (discretionaryCash.ts) -- see inventoryDecisions.ts's
+    // own header comment for why the reorder affordability call is gated
+    // on this instead of raw cashBalance. Defaults to cashBalance for
+    // callers that haven't threaded the fuller inputs through yet.
+    discretionaryCash: number = cashBalance,
 ): InventoryHealthResult {
-    const decisions = computeInventoryDecisions(inventory, transactions, cashBalance, currency);
+    const decisions = computeInventoryDecisions(inventory, transactions, cashBalance, currency, discretionaryCash);
     const decisionSummary = summarizeInventoryDecisions(decisions);
 
     if (inventory.length === 0) {

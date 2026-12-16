@@ -28,6 +28,7 @@ import { appendPriceChange, computeMarginPct } from '../utils/priceHistory';
 import { appendStockCount, describeStockCount } from '../utils/stockCount';
 import { computeInventoryPace, computeSlowMovingValue } from '../utils/inventoryIntelligence';
 import { computeInventoryHealth } from '../utils/inventoryHealth';
+import { computeDiscretionaryCash } from '../utils/discretionaryCash';
 import { computeWorkingCapitalMetrics, computeUnlinkedInventoryCostPurchases, formatCurrency, latestTransactionDate } from '../utils/finance';
 import { computeStockReconciliation } from '../utils/stockReconciliation';
 import { computeDeliveryTracking } from '../utils/deliveryTracking';
@@ -175,7 +176,7 @@ function StockBar({ quantity, threshold, color }: { quantity: number; threshold:
 }
 
 export default function InventoryScreen() {
-    const { inventory: allInventoryItems, addInventoryItem, updateInventoryItem, deleteInventoryItem, stockInInventory, linkInventoryCostTransaction, settings, navigate, addTransaction, transactions, finance, navParams, canViewFinancials, inventoryWriteDowns, addInventoryWriteDown, reverseInventoryWriteDown, stockAdjustments, addStockAdjustment, invoices, user, locations, selectedLocationId, userRole, isDemoMode } = useApp();
+    const { inventory: allInventoryItems, addInventoryItem, updateInventoryItem, deleteInventoryItem, stockInInventory, linkInventoryCostTransaction, settings, navigate, addTransaction, transactions, finance, navParams, canViewFinancials, inventoryWriteDowns, addInventoryWriteDown, reverseInventoryWriteDown, stockAdjustments, addStockAdjustment, invoices, user, locations, selectedLocationId, userRole, isDemoMode, loans, bills, cashPockets } = useApp();
     // Same tier as deleting a transaction or an invoice (see
     // canDeleteRecords's own doc comment) -- an invited 'staff' account is
     // meant to log sales and manage stock day-to-day, not erase the record
@@ -384,9 +385,20 @@ export default function InventoryScreen() {
     // becoming a problem (slow-moving stock, purchases outpacing sales).
     const inventoryPace = useMemo(() => computeInventoryPace(transactions), [transactions]);
     const slowMovingValue = useMemo(() => computeSlowMovingValue(inventory, transactions, velocityReferenceDate), [inventory, transactions, velocityReferenceDate]);
+    // Same Safe-to-Spend engine the Dashboard's own headline figure uses
+    // (discretionaryCash.ts) -- so a reorder this screen calls "affordable"
+    // can never disagree with what the Dashboard says is actually free to
+    // spend right now. totalCash/emergencyBufferTarget mirror
+    // DashboardScreen's own computation verbatim.
+    const totalCash = useMemo(() => (cashPockets ?? []).reduce((s, p) => s + p.amount, 0), [cashPockets]);
+    const emergencyBufferTarget = parseFloat(settings?.minReserve || '') || 0;
+    const discretionaryCash = useMemo(
+        () => computeDiscretionaryCash(transactions, (finance?.cashBalance ?? 0) + totalCash, loans ?? [], bills ?? [], invoices ?? [], 0, new Date(), emergencyBufferTarget),
+        [transactions, finance?.cashBalance, totalCash, loans, bills, invoices, emergencyBufferTarget],
+    );
     const inventoryHealth = useMemo(
-        () => computeInventoryHealth(inventory, transactions, finance?.cashBalance ?? 0, currency),
-        [inventory, transactions, finance?.cashBalance, currency],
+        () => computeInventoryHealth(inventory, transactions, finance?.cashBalance ?? 0, currency, discretionaryCash.discretionaryCash),
+        [inventory, transactions, finance?.cashBalance, currency, discretionaryCash.discretionaryCash],
     );
     // Food Service only -- see foodExpiry.ts's own comment for why
     // perishability needs a separate signal from Inventory Health's

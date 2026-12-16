@@ -246,8 +246,8 @@ export default function ReportsScreen() {
     // transactions/loansList), not the period-filtered ones above, matching
     // how this engine was always called from CFOScreen.
     const ratiosDashboard = useMemo(
-        () => computeFinancialRatiosDashboard(allFinance, loansList, transactions, inventory),
-        [allFinance, loansList, transactions, inventory]
+        () => computeFinancialRatiosDashboard(allFinance, loansList, transactions, inventory, registeredAssetsValue),
+        [allFinance, loansList, transactions, inventory, registeredAssetsValue]
     );
     const operatingMarginReading = ratiosDashboard.categories.find(c => c.key === 'profitability')?.readings.find(r => r.key === 'operatingMargin');
     const cashRatioReading = ratiosDashboard.categories.find(c => c.key === 'liquidity')?.readings.find(r => r.key === 'cashRatio');
@@ -265,7 +265,7 @@ export default function ReportsScreen() {
     // computeEnhancedPnL's own revenue line -- so the P&L's drill-down
     // panel can never disagree with the total it's explaining.
     const revenueTransactions = useMemo(() => filteredTx.filter(t => t.type === 'income'), [filteredTx]);
-    const wcMetrics  = useMemo(() => computeWorkingCapitalMetrics(filteredTx, locationInvoices, receivableWriteOffs), [filteredTx, locationInvoices, receivableWriteOffs]);
+    const wcMetrics  = useMemo(() => computeWorkingCapitalMetrics(filteredTx, locationInvoices, receivableWriteOffs, inventoryValue), [filteredTx, locationInvoices, receivableWriteOffs, inventoryValue]);
     const revenueByPaymentMethod = useMemo(() => computeRevenueByPaymentMethod(filteredTx), [filteredTx]);
     const salesMix = useMemo(() => computeSalesMix(filteredTx), [filteredTx]);
     const salesByStaff = useMemo(() => computeSalesByStaff(filteredTx), [filteredTx]);

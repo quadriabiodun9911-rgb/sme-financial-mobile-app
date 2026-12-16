@@ -108,6 +108,14 @@ describe('computeInventoryHealth', () => {
         expect(result.decisionSummary.reorderCount).toBe(1);
     });
 
+    it('gates the reorder decision\'s affordability on discretionaryCash, not raw cash balance', () => {
+        const smallReorder = makeItem({ id: 'small', name: 'Small Fast Item', quantity: 5, lowStockThreshold: 5, costPrice: 800 });
+        const txs = makeDailySales('small', 1, 30); // suggestedQuantity 25 -> estimatedCost 20,000
+        const result = computeInventoryHealth([smallReorder], txs, 1_000_000, '₦', 5_000);
+        expect(result.topDecisions[0].action).toBe('reorder');
+        expect(result.topDecisions[0].affordable).toBe(false);
+    });
+
     it('never disagrees with computeRiskScore\'s Inventory factor for the same data', () => {
         // Cross-check against the sibling implementation directly.
         const { computeRiskScore } = require('../src/utils/finance');

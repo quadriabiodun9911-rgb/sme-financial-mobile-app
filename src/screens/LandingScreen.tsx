@@ -154,7 +154,7 @@ export default function LandingScreen() {
                 </View>
 
                 <View style={[s.hero, isWide && s.heroWide]}>
-                    <Text style={[s.eyebrow, body('bold')]}>SME FINANCE CLARITY — NO ACCOUNTANT, WORKS OFFLINE.</Text>
+                    <Text style={[s.eyebrow, body('bold')]}>SME FINANCE CLARITY — OFFLINE-FIRST, RISK BEFORE IT HITS.</Text>
                     <Text style={[s.headline, isWide && s.headlineWide, display('bold')]}>
                         Stop guessing.{'\n'}Start <Text style={[s.headlineAccent, display('italic')]}>understanding</Text> your business.
                     </Text>
@@ -170,7 +170,7 @@ export default function LandingScreen() {
                     </View>
 
                     <Text style={[s.northStar, isWide && s.northStarWide, body('bold')]}>
-                        Built for owners with no accountant, no finance team and no always-on internet — who just want to know: am I actually making money?
+                        Built for owners with no accountant, no finance team and no always-on internet — who want to see trouble coming, get advice they can trust, and grow stronger before they need a loan.
                     </Text>
 
                     <View style={s.ctaRow}>
@@ -242,11 +242,12 @@ export default function LandingScreen() {
                         Understand your business. Know what to do next.
                     </Text>
                     <Text style={[s.positioningBody, body('regular')]}>
-                        Quad360 diagnoses your business's financial health, explains risks and opportunities, and
-                        helps you make better management decisions. When financing is appropriate, it helps you
-                        understand your readiness and explore suitable funding options. Built-in POS and
-                        ingredient-level inventory tracking work offline-first, for SMEs across Nigeria and Africa
-                        who don't have a dedicated finance team or steady internet.
+                        Quad360 diagnoses your business's financial health, flags risk before it hits, and gives you
+                        advice grounded in your own numbers — not a generic chatbot answer. It's built to help you
+                        grow and strengthen your business internally first; financing only enters the picture once
+                        your numbers say you're actually ready, and exploring it is your choice, not our incentive.
+                        Built-in POS and ingredient-level inventory tracking work offline-first, for SMEs across
+                        Nigeria and Africa who don't have a dedicated finance team or steady internet.
                     </Text>
                 </View>
 
@@ -502,13 +503,17 @@ const s = StyleSheet.create({
     navSignupText: { fontSize: 13, fontWeight: '700', color: '#fff' },
 
     hero: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.xxl, paddingBottom: Spacing.huge, alignItems: 'flex-start' },
-    // Widened from the original 820 -- at that cap the hero column sat in
-    // roughly the left third of a real desktop-width screen with a bare gap
-    // to its right (reported as "narrow to one side"). Rather than filling
-    // that gap with an image beside the text (tried and reverted -- read as
-    // less professional), the headline/subhead themselves now stretch
-    // further across so the copy occupies the space on its own.
-    heroWide: { paddingHorizontal: 64, maxWidth: 1180 },
+    // Capped at 1180 and centered on the page (alignSelf + width: '100%'
+    // lets the maxWidth clamp the actual box while alignSelf centers that
+    // box in the ScrollView's full-bleed content area) -- on a real desktop
+    // monitor (1920px+) the content area is far wider than any reasonable
+    // reading-width column, so pinning it to the left edge via padding
+    // alone (the prior approach) left a lopsided gap down the whole right
+    // side. Text inside stays left-aligned (alignItems: 'flex-start' on
+    // `hero` above) -- it's the column itself that's centered, not the copy
+    // within it, which is the standard centered-hero pattern and keeps the
+    // headline/subhead/CTAs readable left-to-right instead of centered text.
+    heroWide: { paddingHorizontal: 64, maxWidth: 1180, width: '100%', alignSelf: 'center' },
 
     positioningCard: {
         marginHorizontal: Spacing.xl, marginBottom: Spacing.huge,

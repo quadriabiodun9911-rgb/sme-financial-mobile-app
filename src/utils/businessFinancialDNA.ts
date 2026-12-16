@@ -79,8 +79,8 @@ export function computeRevenueVolatility(monthlyRevenues: number[]): RevenueVola
     return cv >= 0.5 ? 'volatile' : cv >= 0.25 ? 'variable' : 'stable';
 }
 
-export function buildFinancialBehaviour(transactions: Transaction[], loans: Loan[], trend: TrendAnalysis): FinancialBehaviour {
-    const wc = computeWorkingCapitalMetrics(transactions);
+export function buildFinancialBehaviour(transactions: Transaction[], loans: Loan[], trend: TrendAnalysis, inventory: InventoryItem[] = []): FinancialBehaviour {
+    const wc = computeWorkingCapitalMetrics(transactions, [], [], computeInventoryValue(inventory));
     const seasonal = computeSeasonalRisk(transactions);
 
     const monthsWithRevenue = trend.monthly.filter(m => m.revenue > 0);
@@ -186,7 +186,7 @@ export function buildBusinessFinancialDNA(
 
     return {
         identity: buildIdentity(settings, user, trend.spanMonths),
-        financial: buildFinancialBehaviour(transactions, loans, trend),
+        financial: buildFinancialBehaviour(transactions, loans, trend, inventory),
         operational,
         risk: buildRiskBehaviour(finance, loans, transactions, trend, operational, inventory),
     };

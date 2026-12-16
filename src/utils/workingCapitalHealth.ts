@@ -39,7 +39,8 @@ export type WorkingCapitalHealthBand = 'Excellent' | 'Healthy' | 'Watchful' | 'W
 export interface CashConversionCycleSignal {
     dso: number; // days sales outstanding
     dpo: number; // days payables outstanding
-    ccc: number; // dso - dpo -- shorter (or negative) is better
+    dio: number; // days inventory outstanding
+    ccc: number; // dso + dio - dpo -- shorter (or negative) is better
     narrative: string;
 }
 
@@ -101,7 +102,7 @@ const UNAVAILABLE = (reason: string): WorkingCapitalHealthResult => ({
     score: 0,
     band: 'Critical',
     headline: '',
-    cycle: { dso: 0, dpo: 0, ccc: 0, narrative: '' },
+    cycle: { dso: 0, dpo: 0, dio: 0, ccc: 0, narrative: '' },
     cashTrapped: { receivables: 0, inventoryValue: 0, payables: 0, trappedCash: 0, narrative: '' },
     trend: { points: [], direction: 'insufficient-data', narrative: '' },
     riskFlags: [],
@@ -147,14 +148,15 @@ export function computeWorkingCapitalHealth(
     // and Cash Flow Safety's own Working Capital card use -- so this
     // engine's "cash trapped" figure can never disagree with those for the
     // same business.
-    const wc = computeWorkingCapitalMetrics(transactions, invoices, writeOffs);
-    const hasWcData = transactions.some(t => t.status === 'paid');
     const inventoryValue = computeInventoryValue(inventory);
+    const wc = computeWorkingCapitalMetrics(transactions, invoices, writeOffs, inventoryValue);
+    const hasWcData = transactions.some(t => t.status === 'paid');
     const trappedCash = wc.accountsReceivable + inventoryValue - wc.accountsPayable;
 
     const cycle: CashConversionCycleSignal = {
         dso: wc.dso,
         dpo: wc.dpo,
+        dio: wc.dio,
         ccc: wc.ccc,
         narrative: !hasWcData
             ? 'Not enough paid transaction history yet to measure a cash conversion cycle.'
