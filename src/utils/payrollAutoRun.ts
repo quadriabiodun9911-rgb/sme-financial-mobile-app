@@ -1,5 +1,6 @@
 import { StaffMember, PayrollRun, PayrollItem } from '../types';
 import { getPayrollReminderStatus } from './payrollReminders';
+import { monthlySalaryCost } from './structuralSnapshot';
 
 export interface AutoPayrollRun {
     period: string;
@@ -35,7 +36,7 @@ export function computeAutoPayrollRun(
     // ceiling matters here even more than on the manual Run Payroll path.
     const rate = Math.min(100, Math.max(0, deductionRatePct)) / 100;
     const items: PayrollItem[] = activeStaff.map(m => {
-        const gross = m.salaryType === 'monthly' ? m.salary : m.salaryType === 'weekly' ? m.salary * 4.33 : m.salary * 22;
+        const gross = monthlySalaryCost(m);
         const deductions = gross * rate;
         return { staffId: m.id, staffName: m.name, grossSalary: gross, deductions, netSalary: gross - deductions };
     });
