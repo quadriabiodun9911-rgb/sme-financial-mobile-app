@@ -19,7 +19,6 @@ import { buildCatalogFromSelection, fetchStorefrontSettings, publishStorefrontSe
 export default function StorefrontSettingsScreen() {
     const { inventory, services, user, settings, navigate, goBack } = useApp();
     const currency = settings?.currency || '';
-    const currencyCode = settings?.currencyCode || 'NGN';
     const businessName = user?.businessName || 'My Business';
 
     const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
@@ -72,8 +71,14 @@ export default function StorefrontSettingsScreen() {
         setSaving(true);
         try {
             const catalog = buildCatalogFromSelection(inventory, services, selectedIds);
+            // The real display symbol (e.g. 'R', 'KSh', '₦'), not
+            // currencyCode -- StorefrontScreen shows this straight to an
+            // anonymous customer with no settings of their own to resolve
+            // a code against. currencyCode is the ISO code used elsewhere
+            // for code-specific logic (e.g. vatCalculator.ts's NGN check),
+            // not what belongs in a user-facing price string.
             const result = await publishStorefrontSettings({
-                ownerUserId, enabled: nextEnabled, businessName, currency: currencyCode, catalog,
+                ownerUserId, enabled: nextEnabled, businessName, currency, catalog,
             });
             if (!result.ok) {
                 showAlert('Could not save', result.error || 'Something went wrong. Please try again.');

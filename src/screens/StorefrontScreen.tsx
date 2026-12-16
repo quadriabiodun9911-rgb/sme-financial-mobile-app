@@ -64,7 +64,11 @@ export default function StorefrontScreen() {
     };
 
     const total = useMemo(() => cart.reduce((sum, l) => sum + l.price * l.quantity, 0), [cart]);
-    const currency = store?.currency === 'USD' ? '$' : store?.currency === 'GBP' ? '£' : store?.currency === 'EUR' ? '€' : '₦';
+    // store.currency is already the real display symbol (StorefrontSettingsScreen
+    // publishes settings.currency, not the ISO code) -- no code-to-symbol mapping
+    // needed, or to drift out of sync with Settings' own currency list as more
+    // currencies are added there.
+    const currency = store?.currency || '₦';
 
     const placeOrder = async () => {
         if (submitting || !ownerUserId) return;
