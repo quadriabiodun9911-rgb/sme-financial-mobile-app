@@ -21,7 +21,7 @@ import { Loan, LoanStatus, Transaction, ReadinessSnapshot, PipelineListing, Invo
 import { loadMyPipelineListings, linkListingToLoan } from '../utils/financingPipeline';
 import DateInput from '../components/DateInput';
 import MerchantFinancingSection from './MerchantFinancingSection';
-import { computeDebtOptimiser, computeDSCR, computeInterestRateShock, DSCRResult, computeUnlinkedLoanRepayments, computeLoanPaymentSplit, latestTransactionDate, computeWorkingCapitalMetrics, formatCurrency } from '../utils/finance';
+import { computeDebtOptimiser, computeDSCR, computeInterestRateShock, DSCRResult, computeUnlinkedLoanRepayments, computeLoanPaymentSplit, latestTransactionDate, computeWorkingCapitalMetrics, computeAssetCurrentValue, formatCurrency } from '../utils/finance';
 import LoansAndDebt from '../components/LoansAndDebt';
 import { computeInventoryValue } from '../utils/stockVelocity';
 import { computeFinancialRatiosDashboard } from '../utils/financialRatiosEngine';
@@ -457,16 +457,26 @@ export default function LoansScreen() {
     // AR/AP and inventory value feed the Debt Structure & Leverage section
     // below (LoansAndDebt) -- same computation Reports > Planning used to
     // run for its now-removed "Loans & Debt" tab.
-    const wcMetrics = useMemo(() => computeWorkingCapitalMetrics(transactions, invoices), [transactions, invoices]);
     const inventoryValueForLeverage = useMemo(() => computeInventoryValue(inventory), [inventory]);
+    const wcMetrics = useMemo(() => computeWorkingCapitalMetrics(transactions, invoices, [], inventoryValueForLeverage), [transactions, invoices, inventoryValueForLeverage]);
+    // Current value of registered fixed assets -- same derivation
+    // ReportsScreen/DashboardScreen use -- needed so computeFinancialRatiosDashboard's
+    // Current Ratio (not currently rendered on this screen, only debtToCashFlow
+    // below is) excludes fixed assets from its numerator rather than silently
+    // falling back to the old, inflated behaviour.
+    const activeAssetsForLeverage = useMemo(() => assets.filter(a => a.status === 'active'), [assets]);
+    const registeredAssetsValueForLeverage = useMemo(
+        () => activeAssetsForLeverage.reduce((sum, a) => sum + computeAssetCurrentValue(a), 0),
+        [activeAssetsForLeverage],
+    );
     // Total outstanding debt against annualized operating cash flow (2x/4x
     // mirror the conventional debt-to-EBITDA caution lines lenders use) --
     // a different read than the DSCR gauge below (which is about covering
     // THIS month's payments, not total balance against annual cash flow).
     const debtToCashFlowReading = useMemo(() => {
-        const dashboard = computeFinancialRatiosDashboard(finance, loans, transactions, inventory);
+        const dashboard = computeFinancialRatiosDashboard(finance, loans, transactions, inventory, registeredAssetsValueForLeverage);
         return dashboard.categories.find(c => c.key === 'debt')?.readings.find(r => r.key === 'debtToCashFlow');
-    }, [finance, loans, transactions, inventory]);
+    }, [finance, loans, transactions, inventory, registeredAssetsValueForLeverage]);
 
     const dscr = useMemo(() => computeDSCR(transactions, loans), [transactions, loans]);
     // Metric Intelligence pilot -- same Definition/Owner-confidence/Trigger

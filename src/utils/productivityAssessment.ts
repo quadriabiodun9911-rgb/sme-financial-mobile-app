@@ -200,7 +200,7 @@ export function computeProductivityAssessment(
     // 4. Cash velocity -- cash conversion cycle, the same
     // scoreCashConversionCycle computeRiskScore's own Working Capital
     // factor uses.
-    const wc = computeWorkingCapitalMetrics(transactions);
+    const wc = computeWorkingCapitalMetrics(transactions, [], [], computeInventoryValue(inventory));
     const hasWcData = transactions.some(t => t.status === 'paid');
     factors.push({
         key: 'cashVelocity', label: 'Cash Velocity (Conversion Cycle)',

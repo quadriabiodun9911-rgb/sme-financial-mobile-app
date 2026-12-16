@@ -35,6 +35,36 @@ describe('computeFinancialRatios sentinel values', () => {
         expect(r.hasAssetData).toBe(true);
     });
 
+    // Regression: Current Ratio's numerator (leverage.assets) folds in
+    // registered fixed assets (equipment, property) the same way
+    // debtToEquity/returnOnAssets correctly do -- but unlike those two,
+    // Current Ratio is supposed to measure whether SHORT-TERM assets cover
+    // short-term obligations, so a business with valuable equipment and
+    // almost no cash/receivables/inventory used to show a falsely
+    // reassuring ratio. registeredAssetsValue must come back out of
+    // currentRatio's numerator specifically, while debtToEquity/ROA/
+    // equityRatio (not shown on this sentinel's FinancialRatios type, but
+    // covered by leverageBalanceSheetReconciliation.test.ts) keep it.
+    it('excludes registered fixed assets from Current Ratio\'s numerator', () => {
+        // leverage.assets = finance.assets (20000) + AR (0) + inventory (0) = 20000.
+        // Without the fix, currentRatio would be 20000/10000 = 2, same as
+        // the no-fixed-assets case above -- indistinguishable from a
+        // business with no equipment at all. With the fix, the 15000 of
+        // registered fixed assets comes back out: (20000-15000)/10000 = 0.5.
+        const r = computeFinancialRatios({ ...baseFinance, liabilities: 10000 }, [], [], 0, 15000);
+        expect(r.currentRatio).toBe(0.5);
+    });
+
+    it('still includes registered fixed assets for debtToEquity/returnOnAssets, since those are total-asset solvency measures', () => {
+        // debtToEquity/returnOnAssets come straight from leverage.assets
+        // (via debtRatios.ts), which must stay unaffected by
+        // registeredAssetsValue being subtracted only for currentRatio.
+        const withoutFixedAssets = computeFinancialRatios({ ...baseFinance, liabilities: 10000 }, [], [], 0, 0);
+        const withFixedAssets = computeFinancialRatios({ ...baseFinance, liabilities: 10000 }, [], [], 0, 15000);
+        expect(withFixedAssets.debtToEquity).toBe(withoutFixedAssets.debtToEquity);
+        expect(withFixedAssets.returnOnAssets).toBe(withoutFixedAssets.returnOnAssets);
+    });
+
     // Regression: currentRatio/hasLiabilitiesData used to read finance.
     // liabilities directly (only manually entered opening balances), while
     // debtToEquity/returnOnAssets on the same screen already delegated to

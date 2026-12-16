@@ -282,7 +282,8 @@ export interface WorkingCapitalMetrics {
     netWorkingCapital: number;
     dso: number;
     dpo: number;
-    ccc: number;
+    dio: number; // Days Inventory Outstanding -- 0 when no inventoryValue was supplied
+    ccc: number; // dso + dio - dpo
 }
 
 // Same AR population the Aging Report and Cash Flow Safety's own Working
@@ -304,6 +305,17 @@ export function computeWorkingCapitalMetrics(
     transactions: Transaction[],
     invoices: Invoice[] = [],
     writeOffs: ReceivableWriteOff[] = [],
+    // Current inventory value (computeInventoryValue(inventory)) -- folded
+    // into the Cash Conversion Cycle as DIO (Days Inventory Outstanding),
+    // the textbook CCC = DSO + DIO - DPO. Defaults to 0 (DIO 0, old
+    // dso-minus-dpo behaviour) for callers that haven't threaded inventory
+    // through yet. Without this, a business with cash genuinely trapped in
+    // slow-moving stock reads as having a SHORTER cash conversion cycle
+    // than it really does -- the same gap cfoMetrics.ts's own
+    // computeCashConversionCycle (CFO Questions Q2, the Financial Ratios
+    // dashboard) already closes with its own DIO term, independently of
+    // this function.
+    inventoryValue: number = 0,
 ): WorkingCapitalMetrics {
     const writtenOffIds = new Set(writeOffs.map(w => w.transactionId));
     const ar = transactions.concat(unlinkedInvoiceReceivables(transactions, invoices))
@@ -329,9 +341,10 @@ export function computeWorkingCapitalMetrics(
 
     const dso = dailyRev  > 0 ? Math.round(ar / dailyRev)  : 0;
     const dpo = dailyCost > 0 ? Math.round(ap / dailyCost) : 0;
-    const ccc = dso - dpo;
+    const dio = dailyCost > 0 ? Math.round(inventoryValue / dailyCost) : 0;
+    const ccc = dso + dio - dpo;
 
-    return { accountsReceivable: ar, accountsPayable: ap, netWorkingCapital: ar - ap, dso, dpo, ccc };
+    return { accountsReceivable: ar, accountsPayable: ap, netWorkingCapital: ar - ap, dso, dpo, dio, ccc };
 }
 
 // ─── Proper 3-section cash flow statement ─────────────────────────────────────
@@ -1696,12 +1709,28 @@ export interface FinancialRatios {
  * fields to the one canonical implementation and only computes what's
  * actually unique to this view: currentRatio, burnRate, profitMargin.
  */
-export function computeFinancialRatios(finance: FinanceData, loans: Loan[], transactions: Transaction[], inventoryValue: number = 0): FinancialRatios {
+export function computeFinancialRatios(
+    finance: FinanceData,
+    loans: Loan[],
+    transactions: Transaction[],
+    inventoryValue: number = 0,
+    // Current (depreciated) value of registered fixed assets -- equipment,
+    // property, anything on the Assets register -- already folded into
+    // finance.assets/leverage.assets for debtToEquity/returnOnAssets/
+    // equityRatio below, which are legitimately total-asset solvency
+    // measures. Current Ratio is different: it's supposed to answer "can
+    // short-term assets cover short-term obligations," so fixed assets
+    // must come back OUT of its numerator, or a business with valuable
+    // equipment and almost no cash/receivables/inventory would show a
+    // falsely reassuring ratio. Defaults to 0 (old behaviour, fixed assets
+    // included) for callers that haven't threaded this through yet.
+    registeredAssetsValue: number = 0,
+): FinancialRatios {
     // AR/AP folded in the same way LoansAndDebt (Reports > Loans & Debt) and
     // Reports > "What I Own & Owe" already do, so debtToEquity/returnOnAssets
     // here agree with those screens instead of a narrower figure that
     // ignores money owed to the business and stock on hand.
-    const wc = computeWorkingCapitalMetrics(transactions);
+    const wc = computeWorkingCapitalMetrics(transactions, [], [], inventoryValue);
     const leverage = computeLeverageRatios(finance, loans, wc.accountsReceivable, wc.accountsPayable, inventoryValue);
 
     // 999 here is a "no liabilities recorded to compare against" sentinel,
@@ -1711,8 +1740,11 @@ export function computeFinancialRatios(finance: FinanceData, loans: Loan[], tran
     // narrow finance.assets/finance.liabilities, which only reflect manually
     // entered opening balances) — otherwise a business with real loans and a
     // real debt-to-equity ratio could see Current Ratio report "N/A — No
-    // liabilities recorded yet" on the very same screen.
-    const currentRatio = leverage.liabilities > 0 ? leverage.assets / leverage.liabilities : leverage.assets > 0 ? 999 : 0;
+    // liabilities recorded yet" on the very same screen. currentAssets
+    // subtracts registeredAssetsValue back out of leverage.assets -- see
+    // this function's own registeredAssetsValue parameter comment above.
+    const currentAssets = leverage.assets - registeredAssetsValue;
+    const currentRatio = leverage.liabilities > 0 ? currentAssets / leverage.liabilities : currentAssets > 0 ? 999 : 0;
     // Same trailing-30-day-paid-expenses burn used everywhere else — this
     // used to divide finance.expense (an all-time cumulative total) by 12,
     // which doesn't represent a monthly figure and could show a different

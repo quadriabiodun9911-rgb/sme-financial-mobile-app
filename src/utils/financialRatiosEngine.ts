@@ -75,6 +75,12 @@ export function computeFinancialRatiosDashboard(
     loans: Loan[],
     transactions: Transaction[],
     inventory: InventoryItem[],
+    // Current value of registered fixed assets -- see computeFinancialRatios'
+    // own registeredAssetsValue comment (finance.ts) for why Current Ratio
+    // needs this excluded from its numerator while debtToEquity/ROA/
+    // equityRatio correctly keep it. Defaults to 0 for callers that haven't
+    // threaded it through yet.
+    registeredAssetsValue: number = 0,
 ): FinancialRatiosDashboard {
     const inventoryValue = computeInventoryValue(inventory);
 
@@ -137,7 +143,7 @@ export function computeFinancialRatiosDashboard(
     }
 
     // ── Liquidity: Current Ratio, Cash Ratio ─────────────────────────────
-    const finRatios = computeFinancialRatios(finance, loans, transactions, inventoryValue);
+    const finRatios = computeFinancialRatios(finance, loans, transactions, inventoryValue, registeredAssetsValue);
     const liquidity: RatioReading[] = [];
     if (finRatios.hasLiabilitiesData) {
         const cr = finRatios.currentRatio;
