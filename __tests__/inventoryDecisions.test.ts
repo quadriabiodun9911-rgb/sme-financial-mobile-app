@@ -60,7 +60,40 @@ describe('computeInventoryDecisions', () => {
         const txs = makeDailySales('i1', 1, 30);
         const decisions = computeInventoryDecisions(items, txs, 5_000, '₦');
         expect(decisions[0].affordable).toBe(false);
-        expect(decisions[0].detail).toContain('exceed your current cash on hand');
+        expect(decisions[0].detail).toContain("exceed what's actually safe to spend right now");
+    });
+
+    it('gates affordability on discretionaryCash, not the raw cash balance, when the two differ', () => {
+        // Raw cash balance covers the restock, but discretionaryCash (what's
+        // actually free after loan payments/bills/reserve) does not.
+        const items = [makeItem({ id: 'i1', quantity: 5, lowStockThreshold: 5, costPrice: 800 })];
+        const txs = makeDailySales('i1', 1, 30);
+        // estimatedCost = 25 * 800 = 20,000
+        const decisions = computeInventoryDecisions(items, txs, 1_000_000, '₦', 10_000);
+        expect(decisions[0].affordable).toBe(false);
+        expect(decisions[0].detail).toContain('₦10,000');
+        expect(decisions[0].detail).toContain("exceed what's actually safe to spend right now");
+    });
+
+    it('marks a reorder affordable when discretionaryCash covers it, even if raw cash barely does', () => {
+        const items = [makeItem({ id: 'i1', quantity: 5, lowStockThreshold: 5, costPrice: 800 })];
+        const txs = makeDailySales('i1', 1, 30);
+        // estimatedCost = 20,000; raw cash is tight but discretionaryCash covers it.
+        const decisions = computeInventoryDecisions(items, txs, 20_000, '₦', 50_000);
+        expect(decisions[0].affordable).toBe(true);
+    });
+
+    it('still measures runway impact against the raw cash balance, not discretionaryCash', () => {
+        const items = [makeItem({ id: 'i1', quantity: 5, lowStockThreshold: 5, costPrice: 800 })];
+        const txs = [
+            ...makeDailySales('i1', 1, 30),
+            { id: 'exp-1', date: new Date().toISOString().split('T')[0], description: 'Rent', type: 'expense', category: 'Rent', amount: 300_000, status: 'paid' } as Transaction,
+        ];
+        // Raw cash 1,000,000 -> runwayBeforeDays 100; discretionaryCash is a
+        // different (lower) number but must not change the runway figures.
+        const decisions = computeInventoryDecisions(items, txs, 1_000_000, '₦', 500_000);
+        expect(decisions[0].runwayBeforeDays).toBeCloseTo(100, 0);
+        expect(decisions[0].runwayAfterDays).toBeCloseTo(98, 0);
     });
 
     it('does not flag a fast mover that is well above its reorder level', () => {
