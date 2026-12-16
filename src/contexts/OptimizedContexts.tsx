@@ -81,6 +81,7 @@ import { getMyLenderMembership, joinLenderWithCode } from '../utils/lenderAuth';
 import { Language } from '../utils/i18n';
 import { applyStockIn, getEffectiveBatches, addBatch, consumeFifo, addCountSurplusBatch, recomputeCostPrice } from '../utils/inventoryCosting';
 import { computeAutoPayrollRun } from '../utils/payrollAutoRun';
+import { REFUND_CATEGORY } from '../utils/salesMix';
 import CryptoJS from 'crypto-js';
 import { localDateStr } from '../utils/localDate';
 
@@ -968,9 +969,17 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           // originating sale to read a real price from.
           const refundUnitPrice = options?.actualUnitPrice ?? (item.sellingPrice || 0);
           const refundTx: Transaction = {
-            id: refundTransactionId, type: 'expense', category: 'Sales Returns & Refunds',
+            id: refundTransactionId, type: 'expense', category: REFUND_CATEGORY,
             amount: quantity * refundUnitPrice, description: `Refund — ${item.name}`,
             date, status: 'paid', locationId: item.locationId,
+            // inventoryItemId/unitsSold, not just an untagged generic
+            // expense -- lets salesMix.ts/productPriceTrend.ts net this back
+            // out of the product's own revenue and volume instead of still
+            // counting the full original sale forever. Deliberately no
+            // costOfGoodsSold here: average cost per unit is a per-unit
+            // property of the product, not a volume figure, so it shouldn't
+            // move just because some of what was sold came back.
+            inventoryItemId: item.id, unitsSold: quantity,
           };
           if (!isDemoMode) trackTransactionAdded(refundTx.type, refundTx.amount, settingsForFinance?.settings?.currency ?? '₦');
           setTransactions((prev) => [...prev, refundTx]);

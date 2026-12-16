@@ -1,4 +1,5 @@
 import { computeProductPriceTrends } from '../utils/productPriceTrend';
+import { REFUND_CATEGORY } from '../utils/salesMix';
 import { InventoryItem, Transaction } from '../types';
 
 function makeItem(overrides: Partial<InventoryItem> = {}): InventoryItem {
@@ -39,6 +40,76 @@ function makeSale(overrides: Partial<Transaction> = {}): Transaction {
         ...overrides,
     } as Transaction;
 }
+
+function makeRefund(overrides: Partial<Transaction> = {}): Transaction {
+    return {
+        id: `r-${Math.random()}`,
+        date: todayMinusDays(5),
+        description: 'Refund — Bag of Rice',
+        type: 'expense',
+        category: REFUND_CATEGORY,
+        amount: 1200,
+        status: 'paid',
+        inventoryItemId: 'i1',
+        unitsSold: 1,
+        ...overrides,
+    } as Transaction;
+}
+
+describe('computeProductPriceTrends — Checkout Returns refund netting', () => {
+    it('nets a refund out of the window it actually happened in, not the original sale\'s window', () => {
+        const item = makeItem();
+        const transactions: Transaction[] = [
+            // Original sale in the PRIOR window (2 units)
+            makeSale({ date: todayMinusDays(45), amount: 2400, unitsSold: 2, costOfGoodsSold: 2000 }),
+            // One unit returned in the CURRENT window
+            makeRefund({ date: todayMinusDays(5), amount: 1200, unitsSold: 1 }),
+        ];
+        const [signal] = computeProductPriceTrends([item], transactions);
+        // Prior window: untouched by the refund.
+        expect(signal.priorWindowUnitsSold).toBe(2);
+        // Current window: no new sales, but absorbs the 1-unit/₦1200 refund --
+        // floored at 0, not reported as "-1 units".
+        expect(signal.currentWindowUnitsSold).toBe(0);
+        expect(signal.currentAvgSellingPrice).toBeNull();
+    });
+
+    it('reduces units and revenue together, keeping avgSellingPrice meaningful', () => {
+        const item = makeItem();
+        const transactions: Transaction[] = [
+            makeSale({ date: todayMinusDays(5), amount: 1200, unitsSold: 1 }),
+            makeSale({ date: todayMinusDays(6), amount: 1200, unitsSold: 1 }),
+            // One of the two units sold this window is returned later in the same window.
+            makeRefund({ date: todayMinusDays(2), amount: 1200, unitsSold: 1 }),
+        ];
+        const [signal] = computeProductPriceTrends([item], transactions);
+        expect(signal.currentWindowUnitsSold).toBe(1);
+        // Avg selling price stays ₦1200 -- net revenue (₦1200) / net units (1) --
+        // not distorted by netting revenue without also netting units.
+        expect(signal.currentAvgSellingPrice).toBe(1200);
+    });
+
+    it('leaves average cost per unit untouched by a refund -- it is a per-unit property, not a volume figure', () => {
+        const item = makeItem();
+        const transactions: Transaction[] = [
+            makeSale({ date: todayMinusDays(5), amount: 1200, unitsSold: 1, costOfGoodsSold: 1000 }),
+            makeSale({ date: todayMinusDays(6), amount: 1200, unitsSold: 1, costOfGoodsSold: 1000 }),
+            makeRefund({ date: todayMinusDays(2), amount: 1200, unitsSold: 1 }),
+        ];
+        const [signal] = computeProductPriceTrends([item], transactions);
+        expect(signal.currentAvgCostPerUnit).toBe(1000);
+    });
+
+    it('does not net an untagged refund (no inventoryItemId)', () => {
+        const item = makeItem();
+        const transactions: Transaction[] = [
+            makeSale({ date: todayMinusDays(5), amount: 1200, unitsSold: 1 }),
+            makeRefund({ date: todayMinusDays(2), amount: 1200, unitsSold: 1, inventoryItemId: undefined }),
+        ];
+        const [signal] = computeProductPriceTrends([item], transactions);
+        expect(signal.currentWindowUnitsSold).toBe(1);
+    });
+});
 
 describe('computeProductPriceTrends', () => {
     it('flags cost-inflation-squeeze when cost rises faster than price and margin falls', () => {
