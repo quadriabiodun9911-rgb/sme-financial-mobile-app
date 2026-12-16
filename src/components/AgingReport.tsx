@@ -6,6 +6,7 @@ import { localDateStr } from '../utils/localDate';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow } from '../theme/tokens';
 import { Transaction } from '../types';
+import { isOverdueTransaction } from '../utils/overdueTransactions';
 import BarList from './BarList';
 import ReceivablesReport from './ReceivablesReport';
 import ReceivableActionModal, { ReceivableActionMode } from './ReceivableActionModal';
@@ -136,6 +137,14 @@ export default function AgingReport() {
                         {bucket.transactions.map((tx: Transaction) => {
                             const provision = activeTab === 'ar' ? activeProvisionByTxId.get(tx.id) : undefined;
                             const arActionable = activeTab === 'ar' && !tx.id.startsWith('unlinked-invoice-');
+                            // isOverdueTransaction, not tx.status directly --
+                            // nothing ever writes status: 'overdue' onto a
+                            // real transaction, so a row could sit in this
+                            // report's own "60+ Days" bucket (derived from
+                            // dueDate, so that part was always correct) while
+                            // still showing a "pending"/warning-colored
+                            // status badge right next to it.
+                            const displayStatus = isOverdueTransaction(tx) ? 'overdue' : (tx.status ?? 'pending');
                             return (
                             <View key={tx.id} style={styles.txRow}>
                                 <View style={styles.txInfo}>
@@ -144,9 +153,9 @@ export default function AgingReport() {
                                         {tx.vendorCustomer ? <Text style={styles.metaText}>{tx.vendorCustomer}</Text> : null}
                                         {tx.dueDate ? <Text style={styles.metaText}>Due: {tx.dueDate}</Text> : null}
                                         {tx.reference ? <Text style={styles.metaText}>#{tx.reference}</Text> : null}
-                                        <View style={[styles.statusDot, { backgroundColor: tx.status === 'overdue' ? Colors.expense : Colors.warning }]} />
-                                        <Text style={[styles.statusText, { color: tx.status === 'overdue' ? Colors.expense : Colors.warning }]}>
-                                            {tx.status}
+                                        <View style={[styles.statusDot, { backgroundColor: displayStatus === 'overdue' ? Colors.expense : Colors.warning }]} />
+                                        <Text style={[styles.statusText, { color: displayStatus === 'overdue' ? Colors.expense : Colors.warning }]}>
+                                            {displayStatus}
                                         </Text>
                                         {provision ? (
                                             <Text style={[styles.statusText, { color: Colors.expense }]}>· Doubtful</Text>

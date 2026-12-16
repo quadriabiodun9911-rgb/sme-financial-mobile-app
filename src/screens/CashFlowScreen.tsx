@@ -25,6 +25,7 @@ import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import CashFlowSafety from '../components/CashFlowSafety';
 import { computeInventoryValue } from '../utils/stockVelocity';
+import { isInvoiceOverdue } from '../utils/overdueTransactions';
 
 type Tab = 'forecast' | 'runway' | 'ar' | 'breakeven' | 'safety';
 
@@ -190,7 +191,10 @@ export default function CashFlowScreen() {
         // Single pass: build overdue count per client
         const overdueByClient = new Map<string, number>();
         for (const i of invoices) {
-            if (i.status === 'overdue') {
+            // isInvoiceOverdue, not a raw status check -- nothing ever
+            // writes status: 'overdue' onto a real invoice, so this
+            // per-client overdue count always read 0.
+            if (isInvoiceOverdue(i)) {
                 const client = i.clientName || 'Unknown';
                 overdueByClient.set(client, (overdueByClient.get(client) ?? 0) + 1);
             }

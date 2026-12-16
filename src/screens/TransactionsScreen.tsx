@@ -21,7 +21,7 @@ import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { t } from '../utils/i18n';
 import { trackDataExported } from '../utils/analytics';
 import { auditEvents } from '../utils/auditLog';
-import { isOverdueIncomeTransaction, getOverdueIncomeTransactions } from '../utils/overdueTransactions';
+import { isOverdueIncomeTransaction, getOverdueIncomeTransactions, isOverdueTransaction } from '../utils/overdueTransactions';
 import { classifyTransactions } from '../utils/dataQuality';
 import { detectPersonalSpending, DISMISSED_PERSONAL_KEY } from '../utils/personalSpendingDetector';
 import { detectNonRevenueInflows, DISMISSED_NON_REVENUE_KEY } from '../utils/nonRevenueInflowDetector';
@@ -410,7 +410,19 @@ export default function TransactionsScreen() {
                 if (!isOverdueIncomeTransaction(tx)) return false;
             } else {
                 if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
-                if (statusFilter !== 'all' && (tx.status ?? 'paid') !== statusFilter) return false;
+                if (statusFilter !== 'all') {
+                    // isOverdueTransaction, not the raw field -- nothing ever
+                    // writes status: 'overdue' onto a real transaction, so
+                    // the "Overdue" status chip always matched nothing and a
+                    // genuinely overdue transaction only ever showed up
+                    // under "Pending". 'overdue' matches anything effectively
+                    // overdue; 'pending' excludes those (they now belong to
+                    // 'overdue' instead) so a transaction is never double-
+                    // counted under both chips; 'paid' is unaffected since
+                    // isOverdueTransaction is never true for a paid status.
+                    const effStatus = isOverdueTransaction(tx) ? 'overdue' : (tx.status ?? 'paid');
+                    if (effStatus !== statusFilter) return false;
+                }
             }
             if (reviewOnly && !reviewIds.has(tx.id)) return false;
             if (personalOnly && !personalFlagIds.has(tx.id)) return false;
@@ -687,6 +699,16 @@ export default function TransactionsScreen() {
     const statusColor = (s?: TransactionStatus) =>
         s === 'overdue' ? Colors.expense : s === 'pending' ? Colors.warning : Colors.income;
 
+    // isOverdueTransaction, not tx.status directly -- nothing ever writes
+    // status: 'overdue' onto a real transaction (see overdueTransactions.ts's
+    // own comment); a 'pending' transaction becomes overdue the moment its
+    // due date passes, without its stored status ever changing. Reading
+    // tx.status raw here meant a genuinely overdue row never got the red
+    // "overdue" card background or badge -- it just sat there looking
+    // identically "pending" forever.
+    const effectiveTxStatus = (tx: Transaction): TransactionStatus =>
+        isOverdueTransaction(tx) ? 'overdue' : ((tx.status ?? 'paid') as TransactionStatus);
+
     // Same labels/colors as CostExposureTab's own TIER_META, so a category
     // reads the same whether it's seen here or in the Insights tab.
     const showTierExplanation = (tier: ExpenseTier, reason: string) =>
@@ -960,7 +982,7 @@ export default function TransactionsScreen() {
                         {items.map(tx => (
                             <TouchableOpacity
                                 key={tx.id}
-                                style={[styles.txCard, tx.type === 'income' ? styles.incomeCard : styles.expenseCard, tx.status === 'overdue' && styles.overdueCard]}
+                                style={[styles.txCard, tx.type === 'income' ? styles.incomeCard : styles.expenseCard, isOverdueTransaction(tx) && styles.overdueCard]}
                                 onPress={canWrite ? () => openEdit(tx) : undefined}
                                 activeOpacity={canWrite ? 0.8 : 1}
                                 accessibilityRole={canWrite ? 'button' : undefined}
@@ -1010,10 +1032,10 @@ export default function TransactionsScreen() {
 
                                 {/* Third row: badges */}
                                 <View style={styles.txBadges}>
-                                    <View style={[styles.statusBadge, { backgroundColor: statusColor(tx.status) + '22' }]}>
-                                        <View style={[styles.statusDot, { backgroundColor: statusColor(tx.status) }]} />
-                                        <Text style={[styles.statusText, { color: statusColor(tx.status) }]}>
-                                            {t(language, (tx.status ?? 'paid') as 'paid' | 'pending' | 'overdue')}
+                                    <View style={[styles.statusBadge, { backgroundColor: statusColor(effectiveTxStatus(tx)) + '22' }]}>
+                                        <View style={[styles.statusDot, { backgroundColor: statusColor(effectiveTxStatus(tx)) }]} />
+                                        <Text style={[styles.statusText, { color: statusColor(effectiveTxStatus(tx)) }]}>
+                                            {t(language, effectiveTxStatus(tx) as 'paid' | 'pending' | 'overdue')}
                                         </Text>
                                     </View>
                                     {tx.status === 'pending' && tx.dueDate && new Date(tx.dueDate + 'T00:00:00') < new Date() ? (

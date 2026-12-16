@@ -15,6 +15,7 @@
 
 import { Transaction, Loan, Invoice, InventoryItem, ReadinessSnapshot } from '../types';
 import { computeAllTimeMonthlyBuckets } from './trendAnalysis';
+import { isInvoiceOverdue } from './overdueTransactions';
 
 export interface OutcomeTrendPoint {
     month: string; // 'YYYY-MM'
@@ -77,7 +78,9 @@ export function computeOutcomeMetricsRollup(
         paidOffLoanCount: loans.filter(l => l.status === 'paid_off').length,
     };
 
-    const overdue = invoices.filter(i => i.status === 'overdue');
+    // isInvoiceOverdue, not a raw status check -- nothing ever writes
+    // status: 'overdue' onto a real invoice, so this always read empty.
+    const overdue = invoices.filter(i => isInvoiceOverdue(i));
     const inventoryValue = inventory.reduce((s, i) => s + i.quantity * (i.costPrice ?? 0), 0);
     const trailing12MonthsCogs = buckets.slice(-12).reduce((s, b) => s + b.cogs, 0);
 

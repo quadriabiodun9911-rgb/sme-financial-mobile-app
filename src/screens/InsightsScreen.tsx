@@ -17,6 +17,7 @@ import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { trackInsightViewed } from '../utils/analytics';
 import { localDateStr } from '../utils/localDate';
+import { isOverdueTransaction } from '../utils/overdueTransactions';
 
 if (Platform.OS === 'android') {
     UIManager.setLayoutAnimationEnabledExperimental?.(true);
@@ -78,7 +79,11 @@ export default function InsightsScreen() {
             totalAR: ar.reduce((s, t) => s + (t.amount ?? 0), 0),
             totalAP: ap.reduce((s, t) => s + (t.amount ?? 0), 0),
             recurringCount: transactions.filter(t => t.isRecurring).length,
-            overdueCount: transactions.filter(t => t.status === 'overdue').length,
+            // isOverdueTransaction, not a raw status check -- nothing ever
+            // writes status: 'overdue' onto a real transaction, so this
+            // always read 0 regardless of how much AR/AP was genuinely
+            // overdue.
+            overdueCount: transactions.filter(t => isOverdueTransaction(t)).length,
         };
     }, [transactions]);
 

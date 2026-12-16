@@ -1,6 +1,7 @@
 import { Transaction, Invoice, FinanceData, Loan } from '../types';
 import { getWeekRanges, transactionsInRange, sumByType } from './periodRange';
 import { computeCashRunway } from './cashRunway';
+import { isOverdueTransaction } from './overdueTransactions';
 
 export interface CustomerGrowth {
     newThisWeek: number;
@@ -108,7 +109,12 @@ export function computeWeeklySummary(
     if (revChange !== null && revChange > 5) wins.push(`Revenue is up ${revChange.toFixed(0)}% vs last week`);
     if (profit > 0 && profit >= lastWeekProfit) wins.push(`Profit held or grew — ${finance.cashBalance >= 0 ? 'business stayed cash-positive' : 'watch cash closely'}`);
     if (newThisWeek > 0) wins.push(`${newThisWeek} new customer${newThisWeek === 1 ? '' : 's'} billed this week`);
-    const overdueCount = transactions.filter(t => t.status === 'overdue').length;
+    // isOverdueIncomeTransaction, not a raw status check -- see finance.ts's
+    // computeWeeklyCFOSummary for why: nothing ever writes status:
+    // 'overdue' onto a real transaction, so this always read 0 and the
+    // "No overdue invoices or bills outstanding" win below fired even when
+    // there genuinely was overdue money outstanding.
+    const overdueCount = transactions.filter(t => isOverdueTransaction(t)).length;
     if (overdueCount === 0) wins.push('No overdue invoices or bills outstanding');
 
     if (revChange !== null && revChange < -10) problems.push(`Revenue dropped ${Math.abs(revChange).toFixed(0)}% vs last week`);

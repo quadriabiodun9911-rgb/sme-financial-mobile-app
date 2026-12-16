@@ -23,6 +23,7 @@ import { ReadinessTrend } from './readinessHistory';
 import { computeStockVelocity } from './stockVelocity';
 import { computeSeasonalityPattern } from './seasonality';
 import { CashFlowHealthResult } from './cashFlowHealth';
+import { isInvoiceOverdue } from './overdueTransactions';
 
 // Where a recommended FinancingProductType lands in the Financing
 // Marketplace's own category picker (FinancingMarketplaceScreen.tsx) -- the
@@ -76,7 +77,11 @@ export function recommendFinancingTypes(input: FinancingRecommendationInput, cur
         .filter(i => i.status === 'sent' || i.status === 'overdue')
         .reduce((sum, i) => sum + i.total, 0);
     if (outstanding > 0 && fitInput.avgMonthlyRevenue > 0 && outstanding >= fitInput.avgMonthlyRevenue * 0.5) {
-        const overdueCount = invoices.filter(i => i.status === 'overdue').length;
+        // isInvoiceOverdue, not a raw status check -- nothing ever writes
+        // status: 'overdue' onto a real invoice (see overdueTransactions.ts's
+        // own comment), so this always read 0 and the "(N overdue)" detail
+        // below never appeared even for genuinely overdue invoices.
+        const overdueCount = invoices.filter(i => isInvoiceOverdue(i)).length;
         recs.push({
             productType: 'invoice_financing',
             label: 'Invoice Financing',
