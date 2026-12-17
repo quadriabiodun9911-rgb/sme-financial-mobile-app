@@ -110,6 +110,15 @@ export default function BillsScreen() {
 
     const draftBill: Bill = useMemo(() => {
         const pickedStaff = activeStaff.find(s => s.id === form.staffId);
+        // form.staffId set but not found in activeStaff means the bill's
+        // staff member has since been made inactive -- their chip isn't
+        // even rendered for the owner to re-pick, so fall back to the
+        // existing bill's own staffId/staffNameLabel rather than silently
+        // dropping it from this preview; '' (the explicit "Unassigned"
+        // chip) still clears both, same as before.
+        const existingBill = editId ? bills.find(b => b.id === editId) : undefined;
+        const staffId = form.staffId ? (pickedStaff?.id ?? existingBill?.staffId) : undefined;
+        const staffNameLabel = form.staffId ? (pickedStaff?.name ?? existingBill?.staffNameLabel) : undefined;
         return {
             id: editId || '__draft__',
             vendorName: form.vendorName.trim(),
@@ -125,10 +134,10 @@ export default function BillsScreen() {
             currency: cur,
             createdAt: new Date().toISOString(),
             source: fromScan ? 'scanned' : 'manual',
-            staffId: pickedStaff?.id,
-            staffNameLabel: pickedStaff?.name,
+            staffId,
+            staffNameLabel,
         };
-    }, [editId, form, subtotalNum, taxNum, totalNum, cur, fromScan, activeStaff]);
+    }, [editId, form, subtotalNum, taxNum, totalNum, cur, fromScan, activeStaff, bills]);
 
     const liveFlags = useMemo(
         () => (showForm && form.vendorName.trim()) ? detectBillFlags(draftBill, otherBills, { thresholdAmount: threshold }) : [],
@@ -242,6 +251,16 @@ export default function BillsScreen() {
         savingBillRef.current = true;
 
         const pickedStaff = activeStaff.find(s => s.id === form.staffId);
+        // form.staffId set but not found in activeStaff means the bill's
+        // staff member has since been made inactive -- their chip isn't
+        // even rendered for the owner to re-pick, so this can only mean
+        // the field was never touched this edit. Fall back to the
+        // existing bill's own staffId/staffNameLabel rather than silently
+        // erasing it; '' (the explicit "Unassigned" chip) still clears
+        // both, same as before.
+        const existingBill = editId ? bills.find(b => b.id === editId) : undefined;
+        const resolvedStaffId = form.staffId ? (pickedStaff?.id ?? existingBill?.staffId) : undefined;
+        const resolvedStaffNameLabel = form.staffId ? (pickedStaff?.name ?? existingBill?.staffNameLabel) : undefined;
         // A new bill a 'staff' account submits that trips the business's
         // own above_threshold flag needs an owner/admin/accountant/manager
         // to look at it first -- staff has no cash/P&L visibility (see
@@ -262,8 +281,8 @@ export default function BillsScreen() {
             total: totalNum,
             currency: cur,
             source: fromScan ? ('scanned' as const) : ('manual' as const),
-            staffId: pickedStaff?.id,
-            staffNameLabel: pickedStaff?.name,
+            staffId: resolvedStaffId,
+            staffNameLabel: resolvedStaffNameLabel,
         };
 
         if (editId) updateBill(editId, payload);

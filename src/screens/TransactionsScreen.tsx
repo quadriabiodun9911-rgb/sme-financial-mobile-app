@@ -592,6 +592,16 @@ export default function TransactionsScreen() {
         const hasValidForeignCurrency = form.foreignCurrency && !isNaN(origAmt) && origAmt > 0 && !isNaN(rate) && rate > 0;
 
         const pickedStaff = activeStaff.find(s => s.id === form.staffId);
+        // form.staffId set but not found in activeStaff means the record's
+        // staff member has since been made inactive -- their chip isn't
+        // even rendered for the owner to re-pick, so this can only mean
+        // the field was never touched this edit. Fall back to the
+        // existing record's own staffId/staffNameLabel rather than
+        // silently erasing it; '' (the explicit "Unassigned" chip) still
+        // clears both, same as before.
+        const existingTx = editingId ? transactions.find(t => t.id === editingId) : undefined;
+        const resolvedStaffId = form.staffId ? (pickedStaff?.id ?? existingTx?.staffId) : undefined;
+        const resolvedStaffNameLabel = form.staffId ? (pickedStaff?.name ?? existingTx?.staffNameLabel) : undefined;
 
         // category/tax fields elsewhere in this form don't apply to an
         // owner capital movement, so they're overridden here regardless of
@@ -611,8 +621,8 @@ export default function TransactionsScreen() {
             vendorCustomer:     joinVendorCustomer(form.vendorCustomer, form.phone) || undefined,
             project:            form.project.trim() || undefined,
             locationId:         form.locationId || undefined,
-            staffId:            pickedStaff?.id,
-            staffNameLabel:     pickedStaff?.name,
+            staffId:            resolvedStaffId,
+            staffNameLabel:     resolvedStaffNameLabel,
             // Cost nature only means something on an expense -- dropped
             // here rather than trusting the owner to have cleared the
             // picker after switching Type to income.
@@ -741,11 +751,21 @@ export default function TransactionsScreen() {
     // agree on the math. Gated behind canViewFinancials the same as every
     // other cash-balance-derived number on this screen (staff can't see it).
     const liveExpenseCashImpact = useMemo(() => {
-        if (!canViewFinancials || form.type !== 'expense') return null;
+        if (!canViewFinancials) return null;
+        // Mirrors handleSave's own override below: an owner capital
+        // movement's real saved type follows form.equityMovement, not the
+        // Type toggle, which never changes when that toggle is used -- the
+        // preview has to use the same effective type handleSave will
+        // actually persist, or it can show the exact opposite of what's
+        // about to happen (a contribution flagged as a cash outflow).
+        const effectiveType = form.equityMovement
+            ? (form.equityMovement === 'owner-contribution' ? 'income' : 'expense')
+            : form.type;
+        if (effectiveType !== 'expense') return null;
         const amt = parseFloat(form.amount);
         if (!Number.isFinite(amt) || amt <= 0) return null;
         return computeCashImpact(amt, transactions, finance.cashBalance);
-    }, [canViewFinancials, form.type, form.amount, transactions, finance.cashBalance]);
+    }, [canViewFinancials, form.type, form.equityMovement, form.amount, transactions, finance.cashBalance]);
 
     // Same split used on save (splitTaxInclusive) so the live preview and
     // the saved record can never disagree about the math.

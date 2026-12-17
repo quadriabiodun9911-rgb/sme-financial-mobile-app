@@ -1,6 +1,15 @@
 import { Transaction } from '../types';
 import { localDateStr } from './localDate';
-import { INDUSTRY_BENCHMARKS } from './financialDiagnosisEngine';
+
+// Same two numbers as financialDiagnosisEngine.ts's own INDUSTRY_BENCHMARKS
+// -- duplicated here rather than imported from there to avoid a module
+// cycle (financialDiagnosisEngine.ts -> finance.ts -> this file). Safe to
+// duplicate because that module's own comment documents these two as
+// industry-invariant real-cash-safety-margin numbers, never touched by its
+// per-industry overrides: "a 30-day critical runway is just as true for a
+// restaurant as a consultancy."
+const RUNWAY_DAYS_CRITICAL = 30;
+const RUNWAY_DAYS_SAFE = 60;
 
 // Beyond this, the exact year count reads as spurious precision, not good
 // news -- a business genuinely doesn't have meaningfully-verified visibility
@@ -175,9 +184,9 @@ export function computeCashImpact(
 
     const risk: CashImpact['risk'] = !Number.isFinite(after.runwayDays)
         ? 'low'
-        : after.runwayDays < INDUSTRY_BENCHMARKS.runwayDaysCritical
+        : after.runwayDays < RUNWAY_DAYS_CRITICAL
             ? 'high'
-            : after.runwayDays < INDUSTRY_BENCHMARKS.runwayDaysSafe
+            : after.runwayDays < RUNWAY_DAYS_SAFE
                 ? 'medium'
                 : 'low';
 
