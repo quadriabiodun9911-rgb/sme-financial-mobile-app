@@ -499,6 +499,23 @@ const T = {
         vitalSigns: '生命体征', cashInHand: '现有资金', inPocketsSuffix: '存于备用金',
         cashLast30Days: '近30天现金', yesterdayLabel: '昨天', inWord: '收入', outWord: '支出',
         thisMonthLabel: '本月',
+
+        // Added after this language's original translation pass -- a
+        // nav-restructuring catch-up (see overdueTransactions-era audit).
+        projectLabel: '项目（可选）', projectHintLabel: '将其标记到项目，以在「报表 → 项目」下查看其自身盈利能力。',
+        costNatureLabel: '费用类型', costNatureRd: '研发（R&D）', costNatureCommercial: '商业 / 运营',
+        navBusinessResilience: '业务韧性', navBusinessResilienceDesc: '通胀和需求如何影响您的利润率、定价/折扣模拟器，以及借款前应做的事',
+        navProductionCycles: '生产周期', navProductionCyclesDesc: '每只禽、每批次或每单位的成本与利润——来自您的真实记录',
+        navPortfolio: '业务组合', navPortfolioDesc: '您名下所有业务的现金、收入和利润汇总',
+        navAccountantWorkspace: '我的客户', navAccountantWorkspaceDesc: '您提供咨询的每个客户企业，及需要您关注的事项',
+        navProductivity: '生产力', navProductivityDesc: '您从现有资金、库存和时间中获得的产出和利润',
+        navRiskDesc: '识别潜在威胁', growthDesc: '发现增长机会',
+        navCreditDesc: '了解融资准备情况',
+        navOperationsGroup: '供应商账单、工资单、对账与总账',
+        navOperationsGroupDesc: '财务运营与会计工具',
+        navDecideAdvisorGroup: '洞察与咨询顾问', navDecideAdvisorGroupDesc: '了解需要关注的事项，或直接提问',
+        navAnalysisGroup: '分析、目标与预算', navAnalysisGroupDesc: '测试决策并设定目标',
+        sectionDecideActFund: '决策 · 行动 · 融资',
     },
 
     ha: {
@@ -728,6 +745,23 @@ const T = {
         vitalSigns: 'Alamomin Rayuwa', cashInHand: 'Kuɗin da ke Hannu', inPocketsSuffix: 'a cikin apo',
         cashLast30Days: 'Kuɗi, kwanaki 30 da suka gabata', yesterdayLabel: 'Jiya', inWord: 'shiga', outWord: 'fita',
         thisMonthLabel: 'Wannan Wata',
+
+        // Added after this language's original translation pass -- a
+        // nav-restructuring catch-up (see overdueTransactions-era audit).
+        projectLabel: 'Aiki (na zaɓi)', projectHintLabel: 'Yiwa wannan alama akan aiki don ganin ribarsa a karkashin Rahotanni → Ayyuka.',
+        costNatureLabel: 'Irin Kudin', costNatureRd: 'Bincike da Ci gaba (R&D)', costNatureCommercial: 'Kasuwanci / Ayyuka',
+        navBusinessResilience: 'Juriyar Kasuwanci', navBusinessResilienceDesc: 'Yadda hauhawar farashi da bukata ke shafar ribarku, kayan aikin kwaikwayon farashi/rangwame, da abin da za a yi kafin ranta.',
+        navProductionCycles: 'Zagayen Samarwa', navProductionCyclesDesc: 'Kudin da riba a kowane tsuntsu, rukuni, ko sashi — daga ainihin bayananku',
+        navPortfolio: 'Jimlar Kasuwanci', navPortfolioDesc: 'Hadaddiyar kudi, kudin shiga da riba a cikin dukkan kasuwancin da kuke da shi',
+        navAccountantWorkspace: 'Abokan Ciniki Na', navAccountantWorkspaceDesc: 'Kowane kasuwancin abokin ciniki da kuke bashi shawara, tare da abin da ke bukatar kula',
+        navProductivity: 'Yawan Aiki', navProductivityDesc: 'Yawan abin da kuke samu da riba daga kudi, kaya, da lokacin da kuke da shi',
+        navRiskDesc: 'Gano barazanar da za ta iya kasancewa', growthDesc: 'Gano damarmakin ci gaba',
+        navCreditDesc: 'Fahimci shirye-shiryen samun kudi',
+        navOperationsGroup: 'Bashin Dillalai, Albashi, Daidaitawa da Babban Littafi',
+        navOperationsGroupDesc: 'Kayan aikin kudi da lissafin kudi',
+        navDecideAdvisorGroup: 'Fahimta da Tambayi Mashawarci', navDecideAdvisorGroupDesc: 'Fahimci abin da ke bukatar kula, ko kawai ka tambaya',
+        navAnalysisGroup: 'Bincike, Manufofi da Kasafin Kudi', navAnalysisGroupDesc: 'Gwada yanke shawara kuma sanya manufa',
+        sectionDecideActFund: 'Yanke Shawara · Aikata · Samun Kudi',
     },
 
     yo: {
@@ -957,6 +991,23 @@ const T = {
         vitalSigns: 'Àwọn Àmì Ìwàláàyè', cashInHand: 'Owó Lọ́wọ́', inPocketsSuffix: 'nínú àpò',
         cashLast30Days: 'Owó, ọjọ́ 30 sẹ́yìn', yesterdayLabel: 'Àná', inWord: 'wọlé', outWord: 'jáde',
         thisMonthLabel: 'Oṣù Yìí',
+
+        // Added after this language's original translation pass -- a
+        // nav-restructuring catch-up (see overdueTransactions-era audit).
+        projectLabel: 'Iṣẹ́ àkànṣe (àṣàyàn)', projectHintLabel: 'Fi èyí sí iṣẹ́ àkànṣe kan láti rí èrè rẹ̀ lábẹ́ Àwọn Ìjábọ̀ → Àwọn Iṣẹ́.',
+        costNatureLabel: 'Irú Ìnáwó', costNatureRd: 'Ìwádìí àti Ìdàgbàsókè (R&D)', costNatureCommercial: 'Òwò / Iṣẹ́ṣe',
+        navBusinessResilience: 'Ìfaradà Òwò', navBusinessResilienceDesc: 'Bí ìlọsíwájú owó àti ìbéèrè ṣe ń kan èrè rẹ, ohun ìṣeré fún iye owó/àdínkù, àti ohun tí o yẹ kí o ṣe kí o tó yá owó.',
+        navProductionCycles: 'Àwọn Yíyípo Ìṣelọ́pọ̀', navProductionCyclesDesc: 'Ìnáwó àti èrè fún ẹyẹ kọ̀ọ̀kan, àpò, tàbí ẹ̀ka — láti inú àkọsílẹ̀ rẹ gidi',
+        navPortfolio: 'Àkójọpọ̀ Òwò', navPortfolioDesc: 'Owó, èrè àti àpapọ̀ èrè láti inú gbogbo òwò tí o ní',
+        navAccountantWorkspace: 'Àwọn Oníbàárà Mi', navAccountantWorkspaceDesc: 'Gbogbo òwò oníbàárà tí o ń fún ní ìmọ̀ràn, pẹ̀lú ohun tí ó nílò àfiyèsí rẹ',
+        navProductivity: 'Iṣelọ́pọ̀', navProductivityDesc: 'Iye èrè àti iṣẹ́ tí o ń rí gbà láti owó, ọjà, àti àkókò tí o ti ní',
+        navRiskDesc: 'Ṣàwárí àwọn ewu tí ó lè wáyé', growthDesc: 'Ṣàwárí àwọn àǹfààní ìdàgbàsókè',
+        navCreditDesc: 'Lóye bí o ṣe ti ṣetán fún ìgbowó',
+        navOperationsGroup: 'Gbèsè Olùtajà, Owó-ọ̀yà, Ìdọ́gba àti Ìwé Ńlá Iṣúná',
+        navOperationsGroupDesc: 'Àwọn ohun ìṣe owó àti ìṣirò',
+        navDecideAdvisorGroup: 'Ìjìnlẹ̀ Òye àti Béèrè Lọ́wọ́ Olùdámọ̀ràn', navDecideAdvisorGroupDesc: 'Lóye ohun tí ó nílò àfiyèsí, tàbí kàn béèrè',
+        navAnalysisGroup: 'Àyẹ̀wò, Àwọn Góńgó àti Ìṣúná', navAnalysisGroupDesc: 'Dán àwọn ìpinnu wò kí o sì ṣètò àwọn góńgó',
+        sectionDecideActFund: 'Pinnu · Ṣe · Gba Owó',
     },
 
     ig: {
@@ -1186,6 +1237,23 @@ const T = {
         vitalSigns: 'Ihe Mgbaàmà Ndụ', cashInHand: 'Ego Dị n\'Aka', inPocketsSuffix: 'n\'ime akpa',
         cashLast30Days: 'Ego, ụbọchị 30 gara aga', yesterdayLabel: 'Ụnyaahụ', inWord: 'na-abata', outWord: 'na-apụ',
         thisMonthLabel: 'Ọnwa a',
+
+        // Added after this language's original translation pass -- a
+        // nav-restructuring catch-up (see overdueTransactions-era audit).
+        projectLabel: 'Ọrụ (nhọrọ)', projectHintLabel: "Kpado nke a n'ọrụ iji hụ uru ya n'okpuru Akụkọ → Ọrụ.",
+        costNatureLabel: 'Ụdị Ego', costNatureRd: 'Nyocha na Mmepe (R&D)', costNatureCommercial: 'Azụmahịa / Ọrụ',
+        navBusinessResilience: 'Ntụgharị Azụmahịa', navBusinessResilienceDesc: 'Otú mmụba ọnụahịa na ọchịchọ si emetụta uru gị, ihe eji eme ihe ngosi ọnụahịa/mbelata, na ihe ị ga-eme tupu ị gbaziri ego.',
+        navProductionCycles: 'Usoro Mmepụta', navProductionCyclesDesc: "Ego na uru nke ụmụ nnụnụ, ìgwè, ma ọ bụ otu — site n'ihe ndekọ gị n'ezie",
+        navPortfolio: 'Nchịkọta Azụmahịa', navPortfolioDesc: "Ego, ego ọnụ na uru jikọtara ọnụ n'azụmahịa niile ị nwere",
+        navAccountantWorkspace: 'Ndị Ahịa M', navAccountantWorkspaceDesc: 'Azụmahịa onye ahịa ọ bụla ị na-enye ndụmọdụ, yana ihe chọrọ nlebara anya gị',
+        navProductivity: 'Mmepụta', navProductivityDesc: "Ole mmepụta na uru ị na-enweta site n'ego, ngwaahịa, na oge ị nwere",
+        navRiskDesc: 'Chọpụta ihe egwu nwere ike ịpụta', growthDesc: 'Chọpụta ohere mmụba',
+        navCreditDesc: 'Ghọta njikere ịnweta ego',
+        navOperationsGroup: 'Ụgwọ Ndị Na-ebubata Ahịa, Ụgwọ Ọrụ, Nhazi na Akwụkwọ Ndekọ Nnukwu',
+        navOperationsGroupDesc: 'Ngwá ọrụ ego na ndekọ ego',
+        navDecideAdvisorGroup: 'Nghọta na Jụọ Onye Ndụmọdụ', navDecideAdvisorGroupDesc: 'Ghọta ihe chọrọ nlebara anya, ma ọ bụ naanị jụọ',
+        navAnalysisGroup: 'Nyocha, Ebumnuche na Ego Ego', navAnalysisGroupDesc: 'Nwale mkpebi ma tọọ ebumnuche',
+        sectionDecideActFund: 'Kpebie · Mee · Nweta Ego',
     },
 } as const;
 
