@@ -13,7 +13,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TextInput, TouchableOpacity, StyleSheet, Platform, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../contexts/AppContext';
-import { canDeleteRecords } from '../utils/rolePermissions';
+import { canDeleteRecords, canViewFinancials, canWriteBusinessData } from '../utils/rolePermissions';
 import { auditEvents } from '../utils/auditLog';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
@@ -49,9 +49,10 @@ interface FormState {
     subtotal: string;
     taxTotal: string;
     notes: string;
+    staffId: string | null;
 }
 
-const EMPTY_FORM: FormState = { vendorName: '', invoiceNumber: '', invoiceDate: '', dueDate: '', subtotal: '', taxTotal: '', notes: '' };
+const EMPTY_FORM: FormState = { vendorName: '', invoiceNumber: '', invoiceDate: '', dueDate: '', subtotal: '', taxTotal: '', notes: '', staffId: null };
 
 function FlagRow({ flags }: { flags: BillFlag[] }) {
     const { language } = useApp() as ReturnType<typeof useApp>;
@@ -71,12 +72,23 @@ function FlagRow({ flags }: { flags: BillFlag[] }) {
 export default function BillsScreen() {
     const {
         bills, addBill, updateBill, deleteBill, reviewBill,
-        transactions, finance, settings, navParams, userRole, isDemoMode, language,
+        transactions, finance, settings, navParams, userRole, isDemoMode, language, staff,
     } = useApp() as ReturnType<typeof useApp>;
+    const activeStaff = useMemo(() => staff.filter(s => s.status === 'active'), [staff]);
     // Same tier as deleting a transaction, invoice or inventory item (see
     // canDeleteRecords's own doc comment) -- a purchase/bill record is just
     // as useful to make disappear if something doesn't add up.
     const canDelete = canDeleteRecords(userRole);
+    // staff (per rolePermissions.ts) has deliberately no cash/P&L visibility
+    // -- the risk dot and runway-before/after text below reveal exactly
+    // that, so it's gated the same way canViewFinancials already gates
+    // every other cash-balance-derived view in the app.
+    const canSeeImpact = canViewFinancials(userRole);
+    // Who can approve/reject a staff-submitted bill -- the same trusted
+    // tier as canDeleteRecords (owner/admin/accountant/manager), computed
+    // from first principles rather than reusing that unrelated-purpose
+    // function: full financial visibility AND write access.
+    const canApprove = canSeeImpact && canWriteBusinessData(userRole);
 
     const cur = settings.currency || '';
     // 0/blank means "no threshold set" -- billIntelligence.ts's own
@@ -96,22 +108,27 @@ export default function BillsScreen() {
 
     const otherBills = useMemo(() => bills.filter(b => b.id !== editId), [bills, editId]);
 
-    const draftBill: Bill = useMemo(() => ({
-        id: editId || '__draft__',
-        vendorName: form.vendorName.trim(),
-        invoiceNumber: form.invoiceNumber.trim() || undefined,
-        invoiceDate: form.invoiceDate || undefined,
-        dueDate: form.dueDate || undefined,
-        lineItems: [],
-        notes: form.notes.trim() || undefined,
-        status: 'needs_review',
-        subtotal: subtotalNum,
-        taxTotal: taxNum,
-        total: totalNum,
-        currency: cur,
-        createdAt: new Date().toISOString(),
-        source: fromScan ? 'scanned' : 'manual',
-    }), [editId, form, subtotalNum, taxNum, totalNum, cur, fromScan]);
+    const draftBill: Bill = useMemo(() => {
+        const pickedStaff = activeStaff.find(s => s.id === form.staffId);
+        return {
+            id: editId || '__draft__',
+            vendorName: form.vendorName.trim(),
+            invoiceNumber: form.invoiceNumber.trim() || undefined,
+            invoiceDate: form.invoiceDate || undefined,
+            dueDate: form.dueDate || undefined,
+            lineItems: [],
+            notes: form.notes.trim() || undefined,
+            status: 'needs_review',
+            subtotal: subtotalNum,
+            taxTotal: taxNum,
+            total: totalNum,
+            currency: cur,
+            createdAt: new Date().toISOString(),
+            source: fromScan ? 'scanned' : 'manual',
+            staffId: pickedStaff?.id,
+            staffNameLabel: pickedStaff?.name,
+        };
+    }, [editId, form, subtotalNum, taxNum, totalNum, cur, fromScan, activeStaff]);
 
     const liveFlags = useMemo(
         () => (showForm && form.vendorName.trim()) ? detectBillFlags(draftBill, otherBills, { thresholdAmount: threshold }) : [],
@@ -119,8 +136,8 @@ export default function BillsScreen() {
     );
 
     const liveCashImpact = useMemo(
-        () => (showForm && totalNum > 0) ? computeBillCashImpact(draftBill, transactions, finance.cashBalance) : null,
-        [showForm, draftBill, totalNum, transactions, finance.cashBalance]
+        () => (canSeeImpact && showForm && totalNum > 0) ? computeBillCashImpact(draftBill, transactions, finance.cashBalance) : null,
+        [canSeeImpact, showForm, draftBill, totalNum, transactions, finance.cashBalance]
     );
 
     // Guards handleSave against a double-tap firing addBill/updateBill
@@ -145,6 +162,7 @@ export default function BillsScreen() {
             subtotal: details.subtotal != null ? String(details.subtotal) : (details.total != null ? String(details.total) : ''),
             taxTotal: details.taxTotal != null ? String(details.taxTotal) : '',
             notes: '',
+            staffId: null,
         });
         setFromScan(true);
         setEditId(null);
@@ -223,6 +241,14 @@ export default function BillsScreen() {
         if (totalNum <= 0) { showAlert(t(language, 'invalidAmountTitle'), 'Enter a subtotal or tax amount greater than zero.'); return; }
         savingBillRef.current = true;
 
+        const pickedStaff = activeStaff.find(s => s.id === form.staffId);
+        // A new bill a 'staff' account submits that trips the business's
+        // own above_threshold flag needs an owner/admin/accountant/manager
+        // to look at it first -- staff has no cash/P&L visibility (see
+        // canSeeImpact above) so can't judge the cash impact themselves.
+        // Only gates fresh submissions, never an edit of an existing bill
+        // already further along in its own status.
+        const needsApproval = !editId && userRole === 'staff' && liveFlags.includes('above_threshold');
         const payload = {
             vendorName: form.vendorName.trim(),
             invoiceNumber: form.invoiceNumber.trim() || undefined,
@@ -230,12 +256,14 @@ export default function BillsScreen() {
             dueDate: form.dueDate || undefined,
             lineItems: [],
             notes: form.notes.trim() || undefined,
-            status: 'needs_review' as const,
+            status: needsApproval ? ('pending_approval' as const) : ('needs_review' as const),
             subtotal: subtotalNum,
             taxTotal: taxNum,
             total: totalNum,
             currency: cur,
             source: fromScan ? ('scanned' as const) : ('manual' as const),
+            staffId: pickedStaff?.id,
+            staffNameLabel: pickedStaff?.name,
         };
 
         if (editId) updateBill(editId, payload);
@@ -254,6 +282,7 @@ export default function BillsScreen() {
             subtotal: String(bill.subtotal || ''),
             taxTotal: String(bill.taxTotal || ''),
             notes: bill.notes || '',
+            staffId: bill.staffId || null,
         });
         setFromScan(bill.source === 'scanned');
         setShowForm(true);
@@ -284,11 +313,33 @@ export default function BillsScreen() {
     );
 
     const needsReview = useMemo(() => bills.filter(b => b.status === 'needs_review').sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [bills]);
-    const resolved = useMemo(() => bills.filter(b => b.status !== 'needs_review').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).reverse(), [bills]);
+    const pendingApproval = useMemo(() => bills.filter(b => b.status === 'pending_approval').sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [bills]);
+    const resolved = useMemo(() => bills.filter(b => b.status !== 'needs_review' && b.status !== 'pending_approval').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).reverse(), [bills]);
+
+    const doApprove = (bill: Bill) => confirmAction(
+        t(language, 'approveBillConfirmTitle'),
+        `This moves the ${cur}${bill.total.toLocaleString()} bill from ${bill.staffNameLabel || 'a staff member'} into your normal review queue.`,
+        t(language, 'approveBillBtn'),
+        () => {
+            updateBill(bill.id, { status: 'needs_review' });
+            if (!isDemoMode) auditEvents.billApprove(bill.id, bill.vendorName);
+        },
+        false,
+    );
+    const doReject = (bill: Bill) => confirmAction(
+        t(language, 'rejectBillConfirmTitle'),
+        'It stays on record as reviewed, but no expense is created.',
+        t(language, 'rejectBillBtn'),
+        () => {
+            updateBill(bill.id, { status: 'dismissed' });
+            if (!isDemoMode) auditEvents.billReject(bill.id, bill.vendorName);
+        },
+        false,
+    );
 
     const renderBillCard = (bill: Bill, actionable: boolean) => {
         const flags = detectBillFlags(bill, bills, { thresholdAmount: threshold });
-        const impact = computeBillCashImpact(bill, transactions, finance.cashBalance);
+        const impact = canSeeImpact ? computeBillCashImpact(bill, transactions, finance.cashBalance) : null;
         return (
             <View key={bill.id} style={s.card}>
                 <View style={s.cardTop}>
@@ -297,6 +348,7 @@ export default function BillsScreen() {
                         <Text style={s.cardMeta}>
                             {bill.invoiceNumber ? `${bill.invoiceNumber} · ` : ''}{bill.invoiceDate || t(language, 'noDateLabel')}
                             {bill.dueDate ? ` · ${t(language, 'duePrefix')} ${bill.dueDate}` : ''}
+                            {bill.staffNameLabel ? ` · ${t(language, 'submittedByLabel')} ${bill.staffNameLabel}` : ''}
                         </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
@@ -309,7 +361,7 @@ export default function BillsScreen() {
 
                 <FlagRow flags={flags} />
 
-                {actionable && (
+                {(actionable || (bill.status === 'pending_approval' && canApprove)) && impact && (
                     <View style={s.impactRow}>
                         <View style={[s.riskDot, { backgroundColor: RISK_META[impact.risk].color }]} />
                         <Text style={s.impactText}>
@@ -320,6 +372,7 @@ export default function BillsScreen() {
 
                 {bill.status === 'recorded' && <Text style={s.statusNote}>{t(language, 'recordedAsExpenseNote')}</Text>}
                 {bill.status === 'dismissed' && <Text style={s.statusNote}>{t(language, 'dismissedNoExpenseNote')}</Text>}
+                {bill.status === 'pending_approval' && !canApprove && <Text style={s.statusNote}>{t(language, 'awaitingApprovalText')}</Text>}
 
                 <View style={s.cardActions}>
                     {actionable && (
@@ -332,6 +385,16 @@ export default function BillsScreen() {
                             </TouchableOpacity>
                             <TouchableOpacity style={s.actionBtn} onPress={() => startEdit(bill)}>
                                 <Text style={s.actionBtnText}>{t(language, 'edit')}</Text>
+                            </TouchableOpacity>
+                        </>
+                    )}
+                    {bill.status === 'pending_approval' && canApprove && (
+                        <>
+                            <TouchableOpacity style={[s.actionBtn, s.actionBtnPrimary]} onPress={() => doApprove(bill)}>
+                                <Icon name="check" size={13} color="#fff" /><Text style={s.actionBtnPrimaryText}>{t(language, 'approveBillBtn')}</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={s.actionBtn} onPress={() => doReject(bill)}>
+                                <Text style={s.actionBtnText}>{t(language, 'rejectBillBtn')}</Text>
                             </TouchableOpacity>
                         </>
                     )}
@@ -418,6 +481,25 @@ export default function BillsScreen() {
                             <Text style={s.fieldLabel}>{t(language, 'notesOptionalLabel')}</Text>
                             <TextInput style={[s.input, s.inputMulti]} value={form.notes} onChangeText={v => setForm(f => ({ ...f, notes: v }))} placeholder="Anything worth remembering about this bill" placeholderTextColor={Colors.muted} multiline />
 
+                            {activeStaff.length > 0 && (
+                                <>
+                                    <Text style={s.fieldLabel}>{t(language, 'staffMemberLabel')}</Text>
+                                    <View style={s.chipRow}>
+                                        {activeStaff.map(member => (
+                                            <TouchableOpacity
+                                                key={member.id}
+                                                style={[s.chip, form.staffId === member.id && s.chipActive]}
+                                                onPress={() => setForm(f => ({ ...f, staffId: f.staffId === member.id ? null : member.id }))}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{ selected: form.staffId === member.id }}
+                                            >
+                                                <Text style={[s.chipText, form.staffId === member.id && s.chipTextActive]}>{member.name}</Text>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                </>
+                            )}
+
                             <FlagRow flags={liveFlags} />
                             {liveCashImpact && (
                                 <View style={s.impactRow}>
@@ -432,6 +514,13 @@ export default function BillsScreen() {
                                 <Text style={s.saveBtnText}>{editId ? t(language, 'saveChanges') : t(language, 'saveBillBtn')}</Text>
                             </TouchableOpacity>
                         </View>
+                    )}
+
+                    {pendingApproval.length > 0 && (
+                        <>
+                            <Text style={s.sectionHeading}>{t(language, 'pendingApprovalLabel')} ({pendingApproval.length})</Text>
+                            {pendingApproval.map(b => renderBillCard(b, false))}
+                        </>
                     )}
 
                     <Text style={s.sectionHeading}>{t(language, 'needsReviewLabel')} ({needsReview.length})</Text>
@@ -483,6 +572,11 @@ const s = StyleSheet.create({
     fieldLabel: { fontSize: 11.5, fontWeight: '700', color: Colors.textMuted, marginTop: 12, marginBottom: 6 },
     input: { borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.sm, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: Colors.textPrimary, backgroundColor: Colors.bg },
     inputMulti: { minHeight: 60, textAlignVertical: 'top' },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: Colors.surfaceVariant, borderWidth: 1, borderColor: Colors.border },
+    chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    chipText: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary },
+    chipTextActive: { color: '#fff' },
     row2: { flexDirection: 'row', gap: 12 },
     totalLine: { fontSize: 13.5, fontWeight: '800', color: Colors.textPrimary, marginTop: 10 },
 

@@ -26,6 +26,8 @@ export type AuditAction =
     | 'INVENTORY_UPDATE'
     | 'INVENTORY_DELETE'
     | 'BILL_DELETE'
+    | 'BILL_APPROVE'
+    | 'BILL_REJECT'
     | 'LOAN_DELETE'
     | 'LOAN_RESTRUCTURED'
     | 'DATA_EXPORT'
@@ -167,6 +169,8 @@ const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
     INVENTORY_UPDATE: 'Updated an inventory item',
     INVENTORY_DELETE: 'Deleted an inventory item',
     BILL_DELETE: 'Deleted a bill',
+    BILL_APPROVE: 'Approved a staff-submitted bill',
+    BILL_REJECT: 'Rejected a staff-submitted bill',
     LOAN_DELETE: 'Deleted a loan',
     LOAN_RESTRUCTURED: 'Restructured a loan\'s repayment terms',
     DATA_EXPORT: 'Exported data',
@@ -206,6 +210,7 @@ export function describeAuditLog(entry: AuditLogRecord): string {
     if (entry.action === 'PIPELINE_LISTING_MATCHED' && d.loanId) return `${base} (loan ${d.loanId})`;
     if (entry.action === 'INVENTORY_DELETE' && d.name) return `${base} (${d.name})`;
     if (entry.action === 'BILL_DELETE' && d.vendorName) return `${base} (${d.vendorName})`;
+    if ((entry.action === 'BILL_APPROVE' || entry.action === 'BILL_REJECT') && d.vendorName) return `${base} (${d.vendorName})`;
     if (entry.action === 'ASSET_DELETE' && d.name) return `${base} (${d.name})`;
     if ((entry.action === 'GOAL_CREATE' || entry.action === 'GOAL_DELETE') && d.title) return `${base} (${d.title})`;
     if (entry.action === 'LOAN_DELETE' && d.lenderName) return `${base} (${d.lenderName})`;
@@ -242,6 +247,8 @@ export const auditEvents = {
     // owner's own account.
     inventoryDelete: (id: string, name: string) => logAudit({ action: 'INVENTORY_DELETE', details: { id, name }, severity: 'medium' }),
     billDelete: (id: string, vendorName: string) => logAudit({ action: 'BILL_DELETE', details: { id, vendorName }, severity: 'medium' }),
+    billApprove: (id: string, vendorName: string) => logAudit({ action: 'BILL_APPROVE', details: { id, vendorName }, severity: 'low' }),
+    billReject: (id: string, vendorName: string) => logAudit({ action: 'BILL_REJECT', details: { id, vendorName }, severity: 'low' }),
     // GOAL_CREATE/UPDATE/DELETE and ASSET_DELETE already had type entries
     // and human-readable labels above but no convenience function and no
     // call site anywhere -- same half-wired-feature gap as INVENTORY_DELETE/

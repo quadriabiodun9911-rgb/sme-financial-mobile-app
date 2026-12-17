@@ -3702,6 +3702,8 @@ export function useApp() {
           status: 'pending',
           dueDate: bill.dueDate,
           vendorCustomer: bill.vendorName || undefined,
+          staffId: bill.staffId,
+          staffNameLabel: bill.staffNameLabel,
         } as any);
         bills?.updateBill(id, { status: 'recorded', linkedTransactionId: txId });
       } else {

@@ -966,7 +966,12 @@ export interface Invoice {
 // a supplier's own invoice reaching the business, captured for intake and
 // review only -- no bill-pay/scheduling here, matching the "collect, review
 // and organize" scope this was built for, not a payables system.
-export type BillStatus = 'needs_review' | 'recorded' | 'dismissed';
+// 'pending_approval' is only ever entered by a 'staff'-role submission
+// that trips billIntelligence.ts's above_threshold flag (see BillsScreen.tsx's
+// handleSave) -- every other submission goes straight to 'needs_review' as
+// before. An owner/admin/accountant/manager then approves it (-> 'needs_review',
+// rejoining the normal queue) or rejects it (-> 'dismissed').
+export type BillStatus = 'needs_review' | 'pending_approval' | 'recorded' | 'dismissed';
 
 // Computed fresh from the bill + existing bills + the business's threshold
 // every time flags are needed (see billIntelligence.ts), never stored as a
@@ -1004,6 +1009,16 @@ export interface Bill {
     // vendor's invoice number can never collide with an unrelated
     // customer-facing invoiceNumber in the same reference namespace.
     linkedTransactionId?: string;
+    // Who submitted/entered this bill -- the same optional StaffMember
+    // attribution Transaction.staffId already carries for a Checkout sale
+    // (see that field's own comment for why it's never auto-derived from
+    // the logged-in session). staffNameLabel snapshots the name at entry
+    // time for the same reason Transaction.staffNameLabel does: a
+    // later-renamed or deleted staff member shouldn't blank out whose bill
+    // this was. Carried onto the resulting Transaction when reviewBill
+    // records this bill as an expense.
+    staffId?: string;
+    staffNameLabel?: string;
 }
 
 // ─── General Ledger (double-entry bookkeeping) ─────────────────────────────

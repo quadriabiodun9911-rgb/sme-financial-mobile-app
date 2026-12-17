@@ -1,5 +1,6 @@
 import { Transaction } from '../types';
 import { localDateStr } from './localDate';
+import { INDUSTRY_BENCHMARKS } from './financialDiagnosisEngine';
 
 // Beyond this, the exact year count reads as spurious precision, not good
 // news -- a business genuinely doesn't have meaningfully-verified visibility
@@ -137,4 +138,48 @@ export function computeCashRunway(
     const runwayDays = dailyBurn > 0 ? Math.floor(cashBalance / dailyBurn) : Infinity;
 
     return { runwayDays, dailyBurn, cashBalance };
+}
+
+export interface CashImpact {
+    before: CashRunway;
+    after: CashRunway;
+    // How much runway spending this amount costs, in days -- before.runwayDays
+    // minus after.runwayDays, when both are finite; null when either side
+    // has no burn to measure against (Infinity - Infinity is meaningless).
+    runwayDaysLost: number | null;
+    risk: 'low' | 'medium' | 'high';
+}
+
+/**
+ * What paying out `amount` in full, right now, out of current cash would do
+ * to the business's runway -- current runway vs. runway with cashBalance
+ * reduced by that amount, burn rate held constant. An honest "what-if", not
+ * a prediction of when it'll actually be paid. Generic over any single
+ * outgoing amount -- a Bill (billIntelligence.ts's computeBillCashImpact)
+ * and a manually-entered expense (TransactionsScreen.tsx) both reduce to
+ * this same question, so both call this one computation rather than each
+ * inventing their own.
+ */
+export function computeCashImpact(
+    amount: number,
+    transactions: Transaction[],
+    cashBalance: number,
+    now: Date = new Date(),
+): CashImpact {
+    const before = computeCashRunway(transactions, cashBalance, now);
+    const after = computeCashRunway(transactions, cashBalance - (amount ?? 0), now);
+
+    const runwayDaysLost = Number.isFinite(before.runwayDays) && Number.isFinite(after.runwayDays)
+        ? before.runwayDays - after.runwayDays
+        : null;
+
+    const risk: CashImpact['risk'] = !Number.isFinite(after.runwayDays)
+        ? 'low'
+        : after.runwayDays < INDUSTRY_BENCHMARKS.runwayDaysCritical
+            ? 'high'
+            : after.runwayDays < INDUSTRY_BENCHMARKS.runwayDaysSafe
+                ? 'medium'
+                : 'low';
+
+    return { before, after, runwayDaysLost, risk };
 }
