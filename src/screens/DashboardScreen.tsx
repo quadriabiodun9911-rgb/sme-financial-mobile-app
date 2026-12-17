@@ -995,7 +995,7 @@ export default function DashboardScreen() {
             deadline,
         }, finance, settings, transactions, loans));
         markGoalCelebrated(goalToCelebrate.id);
-        showToast(`New goal set: ${nextGoalPreview.title}`);
+        showToast(`${t(language, 'newGoalSetPrefix')} ${nextGoalPreview.title}`);
     };
 
     const handleDismissCelebration = () => {
@@ -1358,9 +1358,9 @@ export default function DashboardScreen() {
     const submitQuickAdd = () => {
         const amt = parseFloat(qaAmount);
         const amountError = validateAmount(amt);
-        if (amountError) { showAlert('Invalid Amount', amountError.message); return; }
+        if (amountError) { showAlert(t(language, 'invalidAmountTitle'), amountError.message); return; }
         const descError = validateDescription(qaDesc.trim());
-        if (descError) { showAlert('Invalid Description', descError.message); return; }
+        if (descError) { showAlert(t(language, 'invalidDescriptionTitle'), descError.message); return; }
 
         setQaSubmitting(true);
         try {
@@ -1408,8 +1408,8 @@ export default function DashboardScreen() {
             // "money is in the bank" the way it legitimately would have for
             // every Quick Add before this toggle existed.
             showToast(wasPaid
-                ? `Saved! This month's profit: ${formatCurrency(isNaN(newProfit) ? 0 : newProfit, settings.currency)}`
-                : `Saved as owed, not yet paid. This month's profit: ${formatCurrency(isNaN(newProfit) ? 0 : newProfit, settings.currency)}`);
+                ? `${t(language, 'savedProfitPrefix')} ${formatCurrency(isNaN(newProfit) ? 0 : newProfit, settings.currency)}`
+                : `${t(language, 'savedOwedProfitPrefix')} ${formatCurrency(isNaN(newProfit) ? 0 : newProfit, settings.currency)}`);
         } finally {
             setQaSubmitting(false);
         }
@@ -1468,8 +1468,8 @@ export default function DashboardScreen() {
         <View style={styles.onboardCard}>
             <View style={styles.onboardHeader}>
                 <View>
-                    <Text style={styles.onboardTitle}>Welcome to Quad360</Text>
-                    <Text style={styles.onboardSub}>Your business finance tracker — let's get you set up in 2 minutes</Text>
+                    <Text style={styles.onboardTitle}>{t(language, 'welcomeToQuad360Title')}</Text>
+                    <Text style={styles.onboardSub}>{t(language, 'onboardingWelcomeSub')}</Text>
                 </View>
                 <TouchableOpacity onPress={dismissOnboarding} style={styles.onboardDismissBtn}>
                     <Icon name="x" size={16} color={Colors.textMuted} />
@@ -1479,15 +1479,15 @@ export default function DashboardScreen() {
                 <View style={styles.onboardCheck}>
                     <Icon name="check-circle" size={18} color={Colors.income} />
                 </View>
-                <Text style={[styles.onboardStepText, styles.onboardDone]}>Create your account</Text>
+                <Text style={[styles.onboardStepText, styles.onboardDone]}>{t(language, 'createYourAccountStep')}</Text>
             </View>
             <TouchableOpacity style={styles.onboardStep} onPress={() => openFab()}>
                 <View style={styles.onboardCheck}>
                     <Icon name={hasTransaction ? 'check-circle' : 'circle'} size={18} color={hasTransaction ? Colors.income : Colors.textMuted} />
                 </View>
                 <View style={{ flex: 1 }}>
-                    <Text style={[styles.onboardStepText, hasTransaction && styles.onboardDone]}>Add your first transaction</Text>
-                    {!hasTransaction && <Text style={styles.onboardStepHint}>Tap to add income or expense →</Text>}
+                    <Text style={[styles.onboardStepText, hasTransaction && styles.onboardDone]}>{t(language, 'addFirstTransactionStep')}</Text>
+                    {!hasTransaction && <Text style={styles.onboardStepHint}>{t(language, 'tapAddIncomeExpenseHint')}</Text>}
                 </View>
             </TouchableOpacity>
             <TouchableOpacity style={styles.onboardStep} onPress={() => setCurrentScreen('goals')}>
@@ -1495,8 +1495,8 @@ export default function DashboardScreen() {
                     <Icon name={hasGoal ? 'check-circle' : 'circle'} size={18} color={hasGoal ? Colors.income : Colors.textMuted} />
                 </View>
                 <View style={{ flex: 1 }}>
-                    <Text style={[styles.onboardStepText, hasGoal && styles.onboardDone]}>Set a financial goal</Text>
-                    {!hasGoal && <Text style={styles.onboardStepHint}>Tap to set a revenue or profit goal →</Text>}
+                    <Text style={[styles.onboardStepText, hasGoal && styles.onboardDone]}>{t(language, 'setFinancialGoalStep')}</Text>
+                    {!hasGoal && <Text style={styles.onboardStepHint}>{t(language, 'tapSetGoalHint')}</Text>}
                 </View>
             </TouchableOpacity>
             <TouchableOpacity style={styles.onboardStep} onPress={() => setCurrentScreen('invoices')}>
@@ -1504,8 +1504,8 @@ export default function DashboardScreen() {
                     <Icon name={invoices.length > 0 ? 'check-circle' : 'circle'} size={18} color={invoices.length > 0 ? Colors.income : Colors.textMuted} />
                 </View>
                 <View style={{ flex: 1 }}>
-                    <Text style={[styles.onboardStepText, invoices.length > 0 && styles.onboardDone]}>Create your first invoice</Text>
-                    {invoices.length === 0 && <Text style={styles.onboardStepHint}>Send professional invoices via WhatsApp →</Text>}
+                    <Text style={[styles.onboardStepText, invoices.length > 0 && styles.onboardDone]}>{t(language, 'createFirstInvoiceStep')}</Text>
+                    {invoices.length === 0 && <Text style={styles.onboardStepHint}>{t(language, 'sendInvoiceWhatsappHint')}</Text>}
                 </View>
             </TouchableOpacity>
         </View>
@@ -1737,7 +1737,7 @@ export default function DashboardScreen() {
                 <View style={styles.locationBanner}>
                     <Icon name="map-pin" size={12} color={Colors.primary} />
                     <Text style={styles.locationBannerText}>
-                        Showing {viewingLocation.name} only -- profit, cash, and runway below are just this location's.
+                        {t(language, 'showingLocationPrefix')} {viewingLocation.name} {t(language, 'showingLocationSuffix')}
                     </Text>
                 </View>
             )}
@@ -1770,8 +1770,8 @@ export default function DashboardScreen() {
                             <Icon name="shopping-cart" size={20} color="#fff" />
                         </View>
                         <View style={{ flex: 1 }}>
-                            <Text style={styles.posQuickActionLabel}>New Sale (POS)</Text>
-                            <Text style={styles.posQuickActionDesc}>Ring up a sale -- products, services, tabs, receipts</Text>
+                            <Text style={styles.posQuickActionLabel}>{t(language, 'newSalePosLabel')}</Text>
+                            <Text style={styles.posQuickActionDesc}>{t(language, 'newSalePosDesc')}</Text>
                         </View>
                         <Icon name="chevron-right" size={20} color="#ffffffcc" />
                     </TouchableOpacity>
@@ -1924,7 +1924,7 @@ export default function DashboardScreen() {
                                 this caveat, reusing the same derived flag. */}
                             {profitMayBeIncomplete && (
                                 <Text style={styles.healthDataCaveat}>
-                                    Some expenses may be missing — this score may improve once they're logged
+                                    {t(language, 'expensesMayBeMissingCaveat')}
                                 </Text>
                             )}
                             <TouchableOpacity
@@ -1966,9 +1966,9 @@ export default function DashboardScreen() {
                     account doesn't get a guessed narrative. */}
                 {canViewFinancials && diagnosisForNextGoal && (
                   <TouchableOpacity style={styles.narrativeCard} onPress={() => setCurrentScreen('financial-assessment')} activeOpacity={0.85}>
-                    <Text style={styles.narrativeEyebrow}>WHAT QUAD360 SEES</Text>
+                    <Text style={styles.narrativeEyebrow}>{t(language, 'whatQuad360SeesEyebrow')}</Text>
                     <Text style={styles.narrativeText}>{diagnosisForNextGoal.narrativeSummary}</Text>
-                    <NextStepLink text="Full diagnosis & what to do about it" onPress={() => setCurrentScreen('financial-assessment')} />
+                    <NextStepLink text={t(language, 'fullDiagnosisLinkText')} onPress={() => setCurrentScreen('financial-assessment')} />
                   </TouchableOpacity>
                 )}
 
@@ -1991,7 +1991,7 @@ export default function DashboardScreen() {
                   <View style={styles.topPrioritiesCard}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                       <Icon name="arrow-right-circle" size={12} color={Colors.primary} />
-                      <Text style={styles.topPrioritiesEyebrow}>START HERE — YOUR TOP PRIORIT{priorities.length > 1 ? 'IES' : 'Y'}</Text>
+                      <Text style={styles.topPrioritiesEyebrow}>{t(language, priorities.length > 1 ? 'topPrioritiesEyebrowPlural' : 'topPrioritiesEyebrowSingular')}</Text>
                     </View>
                     {priorities.slice(0, TOP_PRIORITY_COUNT).map((item, i, arr) => {
                       const kindMeta = PRIORITY_KIND_META[item.kind];
@@ -2047,7 +2047,7 @@ export default function DashboardScreen() {
                           <Icon name={isHealthy ? 'check' : insight.severity === 'critical' ? 'alert-circle' : 'alert-triangle'} size={16} color={insightColor} />
                         </View>
                         <View style={styles.priorityContent}>
-                          <Text style={styles.nextActionTitle}>{isHealthy ? 'All Clear for Today' : insight.title}</Text>
+                          <Text style={styles.nextActionTitle}>{isHealthy ? t(language, 'allClearTodayTitle') : insight.title}</Text>
                           <Text style={styles.priorityAmount}>{insight.action}</Text>
                         </View>
                       </View>
@@ -2063,7 +2063,7 @@ export default function DashboardScreen() {
                   <View style={styles.operationsSection}>
                     <TouchableOpacity style={styles.sectionTitleRow} onPress={() => setShowAllPriorities(v => !v)} activeOpacity={0.7}>
                       <Icon name="check-square" size={13} color={Colors.textMuted} />
-                      <Text style={styles.operationsSectionTitle}>What Else Needs Your Attention ({priorities.length - TOP_PRIORITY_COUNT})</Text>
+                      <Text style={styles.operationsSectionTitle}>{t(language, 'whatElseNeedsAttentionTitle')} ({priorities.length - TOP_PRIORITY_COUNT})</Text>
                       <Icon name={showAllPriorities ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.textMuted} />
                     </TouchableOpacity>
 
@@ -2075,7 +2075,7 @@ export default function DashboardScreen() {
                         <View key={tier} style={styles.priorityTierGroup}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                             <View style={[styles.priorityTierDot, { backgroundColor: tierMeta.color }]} />
-                            <Text style={[styles.priorityTierLabel, { color: tierMeta.color }]}>{tierMeta.label}</Text>
+                            <Text style={[styles.priorityTierLabel, { color: tierMeta.color }]}>{t(language, tier === 'attention' ? 'priorityTierAttentionLabel' : tier === 'watch' ? 'priorityTierWatchLabel' : 'priorityTierOpportunityLabel')}</Text>
                           </View>
                           {tierItems.map(item => {
                             const kindMeta = PRIORITY_KIND_META[item.kind];
@@ -2151,7 +2151,7 @@ export default function DashboardScreen() {
                       />
                     </View>
                     {runwayDisplay.implausible && (
-                      <Text style={styles.runwayFlagText}>Check expenses — this looks too good</Text>
+                      <Text style={styles.runwayFlagText}>{t(language, 'checkExpensesTooGoodText')}</Text>
                     )}
                     {cashTrend.length >= 2 && (
                       <View style={styles.cashTrendWrap}>
@@ -2166,9 +2166,9 @@ export default function DashboardScreen() {
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                           <Icon name="unlock" size={12} color={Colors.textPrimary} />
-                          <Text style={styles.safeToSpendLabel}>Safe to Spend</Text>
+                          <Text style={styles.safeToSpendLabel}>{t(language, 'safeToSpendLabelText')}</Text>
                         </View>
-                        <Text style={styles.safeToSpendSub}>of {currency}{Math.round(finance.cashBalance + totalCash).toLocaleString()} in the bank · tap for breakdown</Text>
+                        <Text style={styles.safeToSpendSub}>{t(language, 'ofWord')} {currency}{Math.round(finance.cashBalance + totalCash).toLocaleString()} {t(language, 'inTheBankTapBreakdownSuffix')}</Text>
                       </View>
                       <Text style={[styles.safeToSpendValue, { color: safeToSpend.discretionaryCash > 0 ? Colors.income : Colors.expense }]}>
                         {currency}{Math.round(safeToSpend.discretionaryCash).toLocaleString()}
@@ -2193,9 +2193,9 @@ export default function DashboardScreen() {
                     <View style={styles.vitalGlanceWrap}>
                       <View style={styles.glanceTabRow}>
                         {([
-                          { key: 'yesterday' as const, label: 'Yesterday' },
-                          { key: 'week' as const, label: 'This Week' },
-                          { key: 'month' as const, label: 'This Month' },
+                          { key: 'yesterday' as const, label: t(language, 'yesterdayLabel') },
+                          { key: 'week' as const, label: t(language, 'thisWeekLabel') },
+                          { key: 'month' as const, label: t(language, 'thisMonthLabel') },
                         ]).map(tab => (
                           <TouchableOpacity
                             key={tab.key}
@@ -2225,7 +2225,7 @@ export default function DashboardScreen() {
                           <>
                             <View style={styles.glanceProfitRow}>
                               <View>
-                                <Text style={styles.glanceProfitLabel}>Profit</Text>
+                                <Text style={styles.glanceProfitLabel}>{t(language, 'statProfit')}</Text>
                                 <Text style={[styles.glanceProfitValue, { color: profitColor }]}>
                                   {profit >= 0 ? '+' : '-'}{currency}{Math.round(Math.abs(profit)).toLocaleString()}
                                 </Text>
@@ -2233,8 +2233,8 @@ export default function DashboardScreen() {
                               {period.sub && <Text style={[styles.glanceSub, { color: weeklySummary.weeklyChange >= 0 ? Colors.income : Colors.expense }]}>{period.sub}</Text>}
                             </View>
                             <View style={styles.metricsGrid}>
-                              <StatTile icon="trending-up" iconColor={Colors.income} label="Revenue" value={formatCurrency(period.revenue, currency)} />
-                              <StatTile icon="trending-down" iconColor={Colors.expense} label="Expenses" value={formatCurrency(period.expense, currency)} />
+                              <StatTile icon="trending-up" iconColor={Colors.income} label={t(language, 'revenueLabel')} value={formatCurrency(period.revenue, currency)} />
+                              <StatTile icon="trending-down" iconColor={Colors.expense} label={t(language, 'totalExpenses')} value={formatCurrency(period.expense, currency)} />
                             </View>
                           </>
                         );
@@ -2254,7 +2254,7 @@ export default function DashboardScreen() {
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                       <Icon name="alert-triangle" size={13} color={Colors.warning} />
-                      <Text style={styles.personalSpendingBannerTitle}>Mixed Personal & Business Spending</Text>
+                      <Text style={styles.personalSpendingBannerTitle}>{t(language, 'mixedPersonalBusinessTitle')}</Text>
                     </View>
                     <Text style={styles.personalSpendingBannerText}>{personalSpending.summary}</Text>
                   </TouchableOpacity>
@@ -2268,7 +2268,7 @@ export default function DashboardScreen() {
                   >
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                       <Icon name="alert-triangle" size={13} color={Colors.warning} />
-                      <Text style={styles.personalSpendingBannerTitle}>Non-Revenue Money Counted as Income</Text>
+                      <Text style={styles.personalSpendingBannerTitle}>{t(language, 'nonRevenueIncomeTitle')}</Text>
                     </View>
                     <Text style={styles.personalSpendingBannerText}>{nonRevenueInflows.summary}</Text>
                   </TouchableOpacity>
@@ -2361,17 +2361,17 @@ export default function DashboardScreen() {
                     </View>
                     <Text style={styles.celebrationSubtitle}>
                       {nextGoalType && nextGoalPreview
-                        ? `Nice work! Ready for what's next? Recommended: ${nextGoalPreview.title}`
-                        : 'Nice work! Keep it up — explore new goals whenever you\'re ready.'}
+                        ? `${t(language, 'niceWorkReadyForNextPrefix')} ${nextGoalPreview.title}`
+                        : t(language, 'niceWorkKeepItUp')}
                     </Text>
                     <View style={styles.celebrationActions}>
                       {canWrite && nextGoalType && nextGoalPreview && (
                         <TouchableOpacity style={styles.celebrationPrimaryBtn} onPress={handleSetNextGoal} activeOpacity={0.85}>
-                          <Text style={styles.celebrationPrimaryBtnText}>Set This Goal</Text>
+                          <Text style={styles.celebrationPrimaryBtnText}>{t(language, 'setThisGoalBtn')}</Text>
                         </TouchableOpacity>
                       )}
                       <TouchableOpacity style={styles.celebrationSecondaryBtn} onPress={handleDismissCelebration} activeOpacity={0.7}>
-                        <Text style={styles.celebrationSecondaryBtnText}>Not Now</Text>
+                        <Text style={styles.celebrationSecondaryBtnText}>{t(language, 'notNowBtn')}</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -2395,7 +2395,7 @@ export default function DashboardScreen() {
                   >
                     <View style={styles.sectionTitleRow}>
                       <Icon name="target" size={13} color={Colors.textMuted} />
-                      <Text style={styles.operationsSectionTitle}>This Month's Mission</Text>
+                      <Text style={styles.operationsSectionTitle}>{t(language, 'thisMonthsMissionTitle')}</Text>
                     </View>
                     <Text style={styles.missionTitle}>{monthlyMission.title}</Text>
                     <View style={styles.missionBarTrack}>
@@ -2403,10 +2403,10 @@ export default function DashboardScreen() {
                     </View>
                     <View style={styles.missionStatsRow}>
                       <Text style={styles.missionStat}>
-                        {Math.round(monthlyMission.progressPct)}% cleared
+                        {Math.round(monthlyMission.progressPct)}% {t(language, 'clearedSuffix')}
                       </Text>
                       <Text style={styles.missionStat}>
-                        {(settings?.currency ?? '₦')}{Math.round(monthlyMission.currentAmount).toLocaleString()} left of {(settings?.currency ?? '₦')}{Math.round(monthlyMission.baselineAmount).toLocaleString()}
+                        {(settings?.currency ?? '₦')}{Math.round(monthlyMission.currentAmount).toLocaleString()} {t(language, 'leftOfLabel')} {(settings?.currency ?? '₦')}{Math.round(monthlyMission.baselineAmount).toLocaleString()}
                       </Text>
                     </View>
                   </TouchableOpacity>
@@ -2417,21 +2417,21 @@ export default function DashboardScreen() {
                 <View style={styles.operationsSection}>
                   <View style={styles.sectionTitleRow}>
                     <Icon name="bar-chart-2" size={13} color={Colors.textMuted} />
-                    <Text style={styles.operationsSectionTitle}>Monthly Snapshot</Text>
+                    <Text style={styles.operationsSectionTitle}>{t(language, 'monthlySnapshotTitle')}</Text>
                   </View>
                   <View style={styles.metricsGrid}>
-                    <StatTile icon="trending-up" iconColor={Colors.income} label="Total Revenue" value={formatCurrency(finance.income, currency)} badge={<ProvenanceBadge state={revenueProvenance} />} />
-                    <StatTile icon="trending-down" iconColor={Colors.expense} label="Total Expenses" value={formatCurrency(finance.expense, currency)} badge={<ProvenanceBadge state={expenseProvenance} />} />
+                    <StatTile icon="trending-up" iconColor={Colors.income} label={t(language, 'totalRevenueLabel')} value={formatCurrency(finance.income, currency)} badge={<ProvenanceBadge state={revenueProvenance} />} />
+                    <StatTile icon="trending-down" iconColor={Colors.expense} label={t(language, 'totalExpensesStatLabel')} value={formatCurrency(finance.expense, currency)} badge={<ProvenanceBadge state={expenseProvenance} />} />
                   </View>
                   <View style={styles.metricsGrid}>
                     <StatTile
                         icon="percent"
                         iconColor={finance.profit > 0 ? Colors.income : Colors.expense}
-                        label="Profit Margin"
+                        label={t(language, 'profitMarginLabel')}
                         value={`${finance.income > 0 ? ((finance.profit / finance.income) * 100).toFixed(1) : 0}%`}
                         valueColor={finance.profit > 0 ? Colors.income : Colors.expense}
                     />
-                    <StatTile icon="file-text" iconColor={Colors.primary} label="Pending Invoices" value={String(invoices.filter(i => i.status !== 'paid').length)} />
+                    <StatTile icon="file-text" iconColor={Colors.primary} label={t(language, 'pendingInvoicesLabel')} value={String(invoices.filter(i => i.status !== 'paid').length)} />
                   </View>
                 </View>
                 )}
@@ -2447,13 +2447,13 @@ export default function DashboardScreen() {
                 {overdueInvoices.length > 0 && (
                     <TouchableOpacity style={[styles.alertBanner, styles.alertBannerRow]} onPress={() => setCurrentScreen('invoices')}>
                         <Icon name="dollar-sign" size={14} color={Colors.warning} />
-                        <Text style={styles.alertText}>{overdueInvoices.length} unpaid invoice{overdueInvoices.length > 1 ? 's' : ''} overdue — tap to chase →</Text>
+                        <Text style={styles.alertText}>{overdueInvoices.length} {t(language, overdueInvoices.length > 1 ? 'unpaidInvoicePlural' : 'unpaidInvoiceSingular')} {t(language, 'overdueTapToChaseSuffix')}</Text>
                     </TouchableOpacity>
                 )}
                 {overdueCount > 0 && (
                     <TouchableOpacity style={[styles.alertBanner, styles.alertBannerRow]} onPress={() => navigate('reports', { reportSection: 'customers', reportTab: 'aging' })}>
                         <Icon name="alert-triangle" size={14} color={Colors.warning} />
-                        <Text style={styles.alertText}>{overdueCount} overdue transaction{overdueCount > 1 ? 's' : ''} — tap to review →</Text>
+                        <Text style={styles.alertText}>{overdueCount} {t(language, overdueCount > 1 ? 'overdueTransactionPlural' : 'overdueTransactionSingular')} {t(language, 'tapToReviewSuffix')}</Text>
                     </TouchableOpacity>
                 )}
 
@@ -2462,18 +2462,18 @@ export default function DashboardScreen() {
                     <View style={styles.lossGuide}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
                           <Icon name="zap" size={13} color={Colors.expense} />
-                          <Text style={[styles.lossGuideTitle, { marginBottom: 0 }]}>Recommended Action</Text>
+                          <Text style={[styles.lossGuideTitle, { marginBottom: 0 }]}>{t(language, 'recommendedActionTitle')}</Text>
                         </View>
                         {biggestLossCategory ? (
                             <Text style={styles.lossGuideText}>
-                                Your biggest cost is <Text style={styles.lossGuideHighlight}>{biggestLossCategory[0]} ({currency}{biggestLossCategory[1].toLocaleString()})</Text>.{'\n'}
-                                Can you increase prices or reduce this expense?
+                                {t(language, 'lossGuidePrefix')} <Text style={styles.lossGuideHighlight}>{biggestLossCategory[0]} ({currency}{biggestLossCategory[1].toLocaleString()})</Text>.{'\n'}
+                                {t(language, 'lossGuideSuggestion')}
                             </Text>
                         ) : (
-                            <Text style={styles.lossGuideText}>Log all expenses to identify where money goes.</Text>
+                            <Text style={styles.lossGuideText}>{t(language, 'lossGuideNoCategoryText')}</Text>
                         )}
                         <TouchableOpacity onPress={() => setCurrentScreen('transactions')} style={styles.lossGuideBtn}>
-                            <Text style={styles.lossGuideBtnText}>See expenses →</Text>
+                            <Text style={styles.lossGuideBtnText}>{t(language, 'seeExpensesBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 )}
@@ -2518,11 +2518,11 @@ export default function DashboardScreen() {
                 <View style={styles.logTodayBanner} onLayout={e => setLogTodayBannerHeight(e.nativeEvent.layout.height)}>
                     <Icon name="moon" size={15} color={Colors.textPrimary} />
                     <View style={styles.logTodayLeft}>
-                        <Text style={styles.logTodayTitle}>Log today's sales before you sleep</Text>
-                        <Text style={styles.logTodaySub}>Takes 30 seconds</Text>
+                        <Text style={styles.logTodayTitle}>{t(language, 'logTodayTitle')}</Text>
+                        <Text style={styles.logTodaySub}>{t(language, 'takes30SecondsText')}</Text>
                     </View>
                     <TouchableOpacity style={styles.logTodayBtn} onPress={() => openFab()}>
-                        <Text style={styles.logTodayBtnText}>Log →</Text>
+                        <Text style={styles.logTodayBtnText}>{t(language, 'logArrowBtn')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.logTodayDismiss} onPress={dismissLogTodayBanner} accessibilityRole="button" accessibilityLabel="Dismiss for today">
                         <Icon name="x" size={14} color={Colors.textMuted} />
@@ -2537,9 +2537,9 @@ export default function DashboardScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setFabOpen(false)} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>Quick Add</Text>
+                    <Text style={styles.modalTitle}>{t(language, 'quickAddTitle')}</Text>
                     <Text style={[styles.insightAction, { marginBottom: 12 }]}>
-                        Say what happened, in your own words — Quad360 fills in the rest.
+                        {t(language, 'quickAddSubtitle')}
                     </Text>
 
                     <TextInput
@@ -2569,7 +2569,7 @@ export default function DashboardScreen() {
                                 <Icon name={qaRecording ? 'square' : 'mic'} size={15} color={qaRecording ? '#fff' : Colors.primary} />
                             )}
                             <Text style={[styles.qaCaptureBtnText, qaRecording && { color: '#fff' }]}>
-                                {qaTranscribing ? 'Transcribing…' : qaRecording ? 'Stop recording' : 'Voice'}
+                                {qaTranscribing ? t(language, 'transcribingText') : qaRecording ? t(language, 'stopRecordingBtn') : t(language, 'voiceBtn')}
                             </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
@@ -2582,7 +2582,7 @@ export default function DashboardScreen() {
                             ) : (
                                 <Icon name="camera" size={15} color={Colors.primary} />
                             )}
-                            <Text style={styles.qaCaptureBtnText}>{qaScanning ? 'Reading…' : 'Photo receipt'}</Text>
+                            <Text style={styles.qaCaptureBtnText}>{qaScanning ? t(language, 'readingText') : t(language, 'photoReceiptBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                     {qaVoiceError ? <Text style={styles.qaCaptureError}>{qaVoiceError}</Text> : null}
@@ -2592,10 +2592,10 @@ export default function DashboardScreen() {
                     <>
                     <View style={[styles.typeRow, { marginTop: 14 }]}>
                         <TouchableOpacity style={[styles.typeBtn, qaType === 'income' && styles.typeBtnIncome]} onPress={() => setQaType('income')}>
-                            <Text style={[styles.typeBtnText, qaType === 'income' && { color: '#fff' }]}>+ Income</Text>
+                            <Text style={[styles.typeBtnText, qaType === 'income' && { color: '#fff' }]}>{t(language, 'incomeToggleBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={[styles.typeBtn, qaType === 'expense' && styles.typeBtnExpense]} onPress={() => setQaType('expense')}>
-                            <Text style={[styles.typeBtnText, qaType === 'expense' && { color: '#fff' }]}>− Expense</Text>
+                            <Text style={[styles.typeBtnText, qaType === 'expense' && { color: '#fff' }]}>{t(language, 'expenseToggleBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                     {/* The parser only flags direction as uncertain when it
@@ -2603,7 +2603,7 @@ export default function DashboardScreen() {
                         income nor an expense word appearing at all, or both
                         appearing an equal number of times. */}
                     {!qaTypeConfident && (
-                        <Text style={styles.aiSuggestHint}>Couldn't tell if this was money in or out — check the toggle above.</Text>
+                        <Text style={styles.aiSuggestHint}>{t(language, 'typeUncertainHint')}</Text>
                     )}
 
                     <TextInput
@@ -2623,7 +2623,7 @@ export default function DashboardScreen() {
                     />
 
                     {/* Category chips */}
-                    <Text style={styles.catLabel}>Category</Text>
+                    <Text style={styles.catLabel}>{t(language, 'categoryLabel')}</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
                         {categories.map(cat => (
                             <TouchableOpacity
@@ -2678,7 +2678,7 @@ export default function DashboardScreen() {
                             ? <ActivityIndicator size="small" color={Colors.primary} />
                             : <Icon name="zap" size={14} color={Colors.primary} />}
                         <Text style={styles.aiSuggestBtnText}>
-                            {qaAiSuggesting ? 'Asking AI…' : 'Suggest category with AI'}
+                            {qaAiSuggesting ? t(language, 'askingAiText') : t(language, 'suggestCategoryAiBtn')}
                         </Text>
                     </TouchableOpacity>
 
@@ -2709,14 +2709,14 @@ export default function DashboardScreen() {
                         vendorCustomer shape the Collect tab, overdue alerts,
                         and AP/AR totals already read -- same data, just a
                         fast path to it instead of a 15-field form. */}
-                    <Text style={[styles.catLabel, { marginTop: 12 }]}>Payment status</Text>
+                    <Text style={[styles.catLabel, { marginTop: 12 }]}>{t(language, 'paymentStatusLabel')}</Text>
                     <View style={{ flexDirection: 'row', gap: 8, marginBottom: qaPaid ? 16 : 10 }}>
                         <TouchableOpacity
                             style={[styles.eodPaymentChip, styles.eodPaymentChipRow, qaPaid && styles.eodPaymentChipActive]}
                             onPress={() => setQaPaid(true)}
                         >
                             <Icon name="check" size={13} color={qaPaid ? styles.eodPaymentChipTextActive.color : styles.eodPaymentChipText.color} />
-                            <Text style={[styles.eodPaymentChipText, qaPaid && styles.eodPaymentChipTextActive]}>Paid now</Text>
+                            <Text style={[styles.eodPaymentChipText, qaPaid && styles.eodPaymentChipTextActive]}>{t(language, 'paidNowChip')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={[styles.eodPaymentChip, styles.eodPaymentChipRow, !qaPaid && styles.eodPaymentChipActive]}
@@ -2724,7 +2724,7 @@ export default function DashboardScreen() {
                         >
                             <Icon name="clock" size={13} color={!qaPaid ? styles.eodPaymentChipTextActive.color : styles.eodPaymentChipText.color} />
                             <Text style={[styles.eodPaymentChipText, !qaPaid && styles.eodPaymentChipTextActive]}>
-                                {qaType === 'income' ? 'Customer owes me' : 'I owe this'}
+                                {qaType === 'income' ? t(language, 'customerOwesMeChip') : t(language, 'iOweThisChip')}
                             </Text>
                         </TouchableOpacity>
                     </View>
@@ -2748,14 +2748,14 @@ export default function DashboardScreen() {
                                 and the aging-bucket calculations in finance.ts
                                 either silently never flag as overdue or parse
                                 into a wildly wrong days-overdue count. */}
-                            <Text style={[styles.catLabel, { marginTop: 0 }]}>Due date (optional)</Text>
+                            <Text style={[styles.catLabel, { marginTop: 0 }]}>{t(language, 'dueDateOptionalLabel')}</Text>
                             <DateInput value={qaDueDate} onChange={setQaDueDate} style={{ marginBottom: 16 }} />
                         </>
                     )}
 
                     {qaPaid && (
                     <>
-                    <Text style={styles.catLabel}>Cash or bank? (optional)</Text>
+                    <Text style={styles.catLabel}>{t(language, 'cashOrBankLabel')}</Text>
                     <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
                         {(['cash', 'bank'] as const).map(m => (
                             <TouchableOpacity
@@ -2769,7 +2769,7 @@ export default function DashboardScreen() {
                                     color={qaPaymentMethod === m ? styles.eodPaymentChipTextActive.color : styles.eodPaymentChipText.color}
                                 />
                                 <Text style={[styles.eodPaymentChipText, qaPaymentMethod === m && styles.eodPaymentChipTextActive]}>
-                                    {m === 'cash' ? 'Cash' : 'Bank'}
+                                    {m === 'cash' ? t(language, 'cashWord') : t(language, 'bankWord')}
                                 </Text>
                             </TouchableOpacity>
                         ))}
@@ -2782,7 +2782,7 @@ export default function DashboardScreen() {
                         onPress={submitQuickAdd}
                         disabled={qaSubmitting || !qaDesc.trim() || !qaAmount}
                     >
-                        <Text style={styles.modalSubmitText}>Add {qaType === 'income' ? 'Income' : 'Expense'}</Text>
+                        <Text style={styles.modalSubmitText}>{t(language, 'add')} {qaType === 'income' ? t(language, 'income') : t(language, 'expense')}</Text>
                     </TouchableOpacity>
                     </>
                     )}
@@ -2826,32 +2826,32 @@ export default function DashboardScreen() {
                     <View style={styles.modalHandle} />
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, justifyContent: 'center', marginBottom: 16 }}>
                       <Icon name="moon" size={16} color={Colors.textPrimary} />
-                      <Text style={[styles.modalTitle, { marginBottom: 0 }]}>End of Day Check-In</Text>
+                      <Text style={[styles.modalTitle, { marginBottom: 0 }]}>{t(language, 'endOfDayCheckInTitle')}</Text>
                     </View>
                     <Text style={[styles.insightAction, { marginBottom: 16 }]}>
                         {todayTxns.length > 0
-                            ? "Here's what Quad360 has recorded for today — does this match what actually happened?"
-                            : "Nothing's been logged today yet — is that right?"}
+                            ? t(language, 'eodRecordedTodayQuestion')
+                            : t(language, 'eodNothingLoggedQuestion')}
                     </Text>
 
                     <View style={styles.eodSummaryRow}>
                         <View style={styles.eodSummaryItem}>
-                            <Text style={styles.eodSummaryLabel}>Received</Text>
+                            <Text style={styles.eodSummaryLabel}>{t(language, 'receivedLabel')}</Text>
                             <Text style={[styles.eodSummaryValue, { color: Colors.income }]}>+{currency}{todayIncomeTotal.toLocaleString()}</Text>
                         </View>
                         <View style={styles.eodSummaryItem}>
-                            <Text style={styles.eodSummaryLabel}>Spent</Text>
+                            <Text style={styles.eodSummaryLabel}>{t(language, 'spentLabel')}</Text>
                             <Text style={[styles.eodSummaryValue, { color: Colors.expense }]}>-{currency}{todayExpenseTotal.toLocaleString()}</Text>
                         </View>
                     </View>
 
                     <TouchableOpacity style={[styles.modalSubmit, styles.modalSubmitRow, { backgroundColor: Colors.primary, marginTop: 20 }]} onPress={confirmEod}>
                         <Icon name="check" size={16} color="#fff" />
-                        <Text style={styles.modalSubmitText}>Yes, that's everything</Text>
+                        <Text style={styles.modalSubmitText}>{t(language, 'yesEverythingBtn')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[styles.modalSubmit, styles.modalSubmitRow, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.border, marginTop: 10 }]} onPress={eodSomethingMissing}>
                         <Icon name="edit-2" size={15} color={Colors.textPrimary} />
-                        <Text style={[styles.modalSubmitText, { color: Colors.textPrimary }]}>Something's missing</Text>
+                        <Text style={[styles.modalSubmitText, { color: Colors.textPrimary }]}>{t(language, 'somethingsMissingBtn')}</Text>
                     </TouchableOpacity>
                 </KeyboardAvoidingView>
             </Modal>
