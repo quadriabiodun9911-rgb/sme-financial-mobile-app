@@ -7,32 +7,36 @@ import FooterNav from '../components/FooterNav';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { getSubscriptionStatus, isProActive, startProCheckout, cancelSubscription, SubscriptionState, PRO_MONTHLY_PRICE_LABEL } from '../utils/subscription';
+import { t } from '../utils/i18n';
 
-const PRO_FEATURES: { icon: IconName; title: string; description: string }[] = [
-    {
-        icon: 'shield', title: 'Credit-Worthiness & Lending Capacity',
-        description: 'DSCR, the Five C\'s of Credit, and an estimated lending capacity range built from your own numbers.',
-    },
-    {
-        icon: 'briefcase', title: 'Business Passport',
-        description: 'A continuously-updating, lender-ready summary of your identity, health, risk, and credit readiness — exportable in one tap.',
-    },
-    {
-        icon: 'zap', title: 'MacroShield & Risk Management',
-        description: 'Stress-test your cash position against an inflation or FX shock and see the exact month you\'d run out, before it happens.',
-    },
-    {
-        icon: 'trending-up', title: 'Future Financial Statements',
-        description: 'Multi-year projected P&L, balance sheet, and cash flow statements built from your real trends and assumptions.',
-    },
-    {
-        icon: 'activity', title: 'Full Financial Assessment',
-        description: 'Root-cause diagnosis of what\'s actually driving your numbers, SWOT analysis, and an early-warning signal feed.',
-    },
-];
+function useProFeatures(language: ReturnType<typeof useApp>['language']): { icon: IconName; title: string; description: string }[] {
+    return [
+        {
+            icon: 'shield', title: t(language, 'featureCreditWorthinessTitle'),
+            description: 'DSCR, the Five C\'s of Credit, and an estimated lending capacity range built from your own numbers.',
+        },
+        {
+            icon: 'briefcase', title: t(language, 'featureBusinessPassportTitle'),
+            description: 'A continuously-updating, lender-ready summary of your identity, health, risk, and credit readiness — exportable in one tap.',
+        },
+        {
+            icon: 'zap', title: t(language, 'featureMacroShieldTitle'),
+            description: 'Stress-test your cash position against an inflation or FX shock and see the exact month you\'d run out, before it happens.',
+        },
+        {
+            icon: 'trending-up', title: t(language, 'featureFutureStatementsTitle'),
+            description: 'Multi-year projected P&L, balance sheet, and cash flow statements built from your real trends and assumptions.',
+        },
+        {
+            icon: 'activity', title: t(language, 'featureFullAssessmentTitle'),
+            description: 'Root-cause diagnosis of what\'s actually driving your numbers, SWOT analysis, and an early-warning signal feed.',
+        },
+    ];
+}
 
 export default function UpgradeScreen() {
-    const { navigate, user, settings } = useApp();
+    const { navigate, user, settings, language } = useApp() as ReturnType<typeof useApp>;
+    const PRO_FEATURES = useProFeatures(language);
     const [state, setState] = useState<SubscriptionState | null>(null);
     const [loading, setLoading] = useState(true);
     const [checkingOut, setCheckingOut] = useState(false);
@@ -49,7 +53,7 @@ export default function UpgradeScreen() {
 
     const handleUpgrade = async () => {
         if (!user?.email) {
-            setError('Add an email to your account in Settings before subscribing.');
+            setError(t(language, 'addEmailBeforeSubscribingMsg'));
             return;
         }
         setError('');
@@ -59,7 +63,7 @@ export default function UpgradeScreen() {
             if (Platform.OS === 'web') window.location.href = authorizationUrl;
             else await Linking.openURL(authorizationUrl);
         } catch (e: any) {
-            setError(e.message || 'Could not start checkout. Please try again.');
+            setError(e.message || t(language, 'couldNotStartCheckoutMsg'));
             setCheckingOut(false);
         }
     };
@@ -71,7 +75,7 @@ export default function UpgradeScreen() {
             await cancelSubscription();
             refresh();
         } catch (e: any) {
-            setError(e.message || 'Could not cancel. Please try again.');
+            setError(e.message || t(language, 'couldNotCancelMsg'));
         } finally {
             setCanceling(false);
         }
@@ -82,9 +86,9 @@ export default function UpgradeScreen() {
             <Header />
             <View style={s.headerRow}>
                 <TouchableOpacity onPress={() => navigate('dashboard')}>
-                    <Text style={s.backBtn}>← Dashboard</Text>
+                    <Text style={s.backBtn}>{t(language, 'backToDashboardArrow')}</Text>
                 </TouchableOpacity>
-                <Text style={s.screenTitle}>Quad360 Pro</Text>
+                <Text style={s.screenTitle}>{t(language, 'quad360ProLabel')}</Text>
             </View>
 
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
@@ -93,7 +97,7 @@ export default function UpgradeScreen() {
                         <View style={s.statusRow}>
                             <Icon name="check-circle" size={18} color={Colors.income} />
                             <Text style={s.statusTitle}>
-                                {state?.status === 'past_due' ? "You're on Pro — payment issue" : "You're on Quad360 Pro"}
+                                {state?.status === 'past_due' ? t(language, 'onProPaymentIssueTitle') : t(language, 'onQuad360ProTitle')}
                             </Text>
                         </View>
                         {state?.status === 'past_due' && (
@@ -101,26 +105,26 @@ export default function UpgradeScreen() {
                         )}
                         {state?.currentPeriodEnd && (
                             <Text style={s.statusNote}>
-                                {state.status === 'past_due' ? 'Next retry' : 'Renews'} around {new Date(state.currentPeriodEnd).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.
+                                {state.status === 'past_due' ? t(language, 'nextRetryLabel') : t(language, 'renewsLabel')} around {new Date(state.currentPeriodEnd).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.
                             </Text>
                         )}
                         <TouchableOpacity style={s.cancelBtn} onPress={handleCancel} disabled={canceling}>
-                            <Text style={s.cancelBtnText}>{canceling ? 'Canceling…' : 'Cancel subscription'}</Text>
+                            <Text style={s.cancelBtnText}>{canceling ? t(language, 'cancelingText') : t(language, 'cancelSubscriptionBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 ) : (
                     <>
                         <View style={s.priceCard}>
-                            <Text style={s.priceLabel}>Quad360 Pro</Text>
-                            <Text style={s.price}>{PRO_MONTHLY_PRICE_LABEL}<Text style={s.priceUnit}>/month</Text></Text>
-                            <Text style={s.priceSub}>Cancel anytime. Billed monthly via Paystack.</Text>
+                            <Text style={s.priceLabel}>{t(language, 'quad360ProLabel')}</Text>
+                            <Text style={s.price}>{PRO_MONTHLY_PRICE_LABEL}<Text style={s.priceUnit}>{t(language, 'perMonthUnit')}</Text></Text>
+                            <Text style={s.priceSub}>{t(language, 'cancelAnytimeBilledMsg')}</Text>
                             <TouchableOpacity style={s.upgradeBtn} onPress={handleUpgrade} disabled={checkingOut || loading}>
-                                <Text style={s.upgradeBtnText}>{checkingOut ? 'Opening checkout…' : 'Upgrade to Pro →'}</Text>
+                                <Text style={s.upgradeBtnText}>{checkingOut ? t(language, 'openingCheckoutText') : t(language, 'upgradeToProBtn')}</Text>
                             </TouchableOpacity>
                             {!!error && <Text style={s.errorText}>{error}</Text>}
                         </View>
 
-                        <Text style={s.sectionTitle}>What you get</Text>
+                        <Text style={s.sectionTitle}>{t(language, 'whatYouGetTitle')}</Text>
                         {PRO_FEATURES.map(f => (
                             <View key={f.title} style={s.featureRow}>
                                 <View style={s.featureIcon}><Icon name={f.icon} size={16} color={Colors.primary} /></View>

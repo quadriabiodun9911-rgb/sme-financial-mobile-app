@@ -14,6 +14,7 @@ import { Transaction } from '../types';
 import { CheckoutPaymentMethod, PAYMENT_METHOD_OPTIONS } from '../utils/checkoutCart';
 import { splitTransactionPayment, CollectPaymentError } from '../utils/collectPayment';
 import { canWriteBusinessData } from '../utils/rolePermissions';
+import { t } from '../utils/i18n';
 
 function SummaryCard({ label, value, color }: { label: string; value: string; color: string }) {
     return (
@@ -30,13 +31,14 @@ function CollectPaymentForm({ item, currency, onConfirm, onCancel }: {
     onConfirm: (amount: number, paymentMethod: CheckoutPaymentMethod) => void;
     onCancel: () => void;
 }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const [amount, setAmount] = useState(String(item.amount));
     const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash');
     const amountNum = parseFloat(amount);
     const canConfirm = !isNaN(amountNum) && amountNum > 0;
     return (
         <View style={s.collectForm}>
-            <Text style={s.collectLabel}>Amount received</Text>
+            <Text style={s.collectLabel}>{t(language, 'amountReceivedLabel')}</Text>
             <TextInput
                 style={s.collectInput}
                 value={amount}
@@ -59,14 +61,14 @@ function CollectPaymentForm({ item, currency, onConfirm, onCancel }: {
             </View>
             <View style={s.collectActions}>
                 <TouchableOpacity style={s.collectCancelBtn} onPress={onCancel}>
-                    <Text style={s.collectCancelBtnText}>Cancel</Text>
+                    <Text style={s.collectCancelBtnText}>{t(language, 'cancel')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[s.collectConfirmBtn, !canConfirm && { opacity: 0.5 }]}
                     onPress={() => canConfirm && onConfirm(amountNum, paymentMethod)}
                     disabled={!canConfirm}
                 >
-                    <Text style={s.collectConfirmBtnText}>Confirm</Text>
+                    <Text style={s.collectConfirmBtnText}>{t(language, 'confirm')}</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -95,6 +97,7 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
     // customer"), just never the money figures.
     canViewFinancials: boolean;
 }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const hasOverdue = entry.overdueTotal > 0;
     return (
         <View style={[s.card, hasOverdue && s.cardOverdue]}>
@@ -109,7 +112,7 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
                                     {entry.oldestDaysOutstanding > 0 ? ` · ${entry.oldestDaysOutstanding}d` : ''}
                                 </Text>
                             ) : (
-                                <Text style={s.currentText}>Not yet due</Text>
+                                <Text style={s.currentText}>{t(language, 'notYetDueLabel')}</Text>
                             )
                         )}
                         <Text style={s.itemCount}>{canViewFinancials ? '· ' : ''}{entry.items.length} item{entry.items.length === 1 ? '' : 's'}</Text>
@@ -124,7 +127,7 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
             {entry.phone && (
                 <TouchableOpacity style={s.callBtn} onPress={() => Linking.openURL('tel:' + entry.phone)}>
                     <Icon name="phone" size={11} color="#fff" />
-                    <Text style={s.callBtnText}>Call</Text>
+                    <Text style={s.callBtnText}>{t(language, 'callBtnLabel')}</Text>
                 </TouchableOpacity>
             )}
 
@@ -139,7 +142,7 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
                                     <View style={{ flex: 1 }}>
                                         <Text style={s.itemLabel} numberOfLines={1}>{item.label}</Text>
                                         <Text style={s.itemMeta}>
-                                            {item.source === 'invoice' ? 'Invoice' : 'Sale on credit'} · since {item.sinceDate}
+                                            {item.source === 'invoice' ? t(language, 'invoiceSourceLabel') : t(language, 'saleOnCreditLabel')} · since {item.sinceDate}
                                             {canViewFinancials && item.dueDate ? ` · due ${item.dueDate}` : ''}
                                         </Text>
                                     </View>
@@ -148,7 +151,7 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
                                         {canViewFinancials && item.isOverdue && <Text style={s.itemOverdueTag}>{item.daysOverdue}d overdue</Text>}
                                         {canCollect && item.source === 'sale' && collectingId !== item.id && (
                                             <TouchableOpacity style={s.collectBtn} onPress={() => onStartCollect(item)}>
-                                                <Text style={s.collectBtnText}>Collect Payment</Text>
+                                                <Text style={s.collectBtnText}>{t(language, 'collectPayment')}</Text>
                                             </TouchableOpacity>
                                         )}
                                     </View>
@@ -170,7 +173,7 @@ function CustomerCard({ entry, currency, expanded, onToggle, collectingId, onSta
 }
 
 export default function CustomerLedgerScreen() {
-    const { transactions, invoices, settings, navigate, canViewFinancials, userRole, updateTransaction, addTransaction } = useApp();
+    const { transactions, invoices, settings, navigate, canViewFinancials, userRole, updateTransaction, addTransaction, language } = useApp() as ReturnType<typeof useApp>;
     const { currency } = settings;
     const [expandedKey, setExpandedKey] = useState<string | null>(null);
     const [collectingId, setCollectingId] = useState<string | null>(null);
@@ -189,13 +192,13 @@ export default function CustomerLedgerScreen() {
         if (collectingRef.current) return;
         collectingRef.current = true;
         try {
-            const tx = transactions.find((t: Transaction) => t.id === item.id);
-            if (!tx) { showAlert('Not found', 'This sale no longer exists.'); setCollectingId(null); return; }
+            const tx = transactions.find((tr: Transaction) => tr.id === item.id);
+            if (!tx) { showAlert(t(language, 'notFoundTitle'), t(language, 'saleNoLongerExistsText')); setCollectingId(null); return; }
             let result;
             try {
                 result = splitTransactionPayment(tx, amount, paymentMethod, localDateStr());
             } catch (e) {
-                showAlert('Cannot record payment', e instanceof CollectPaymentError ? e.message : 'Something went wrong.');
+                showAlert(t(language, 'cannotRecordPaymentTitle'), e instanceof CollectPaymentError ? e.message : t(language, 'somethingWentWrongText'));
                 return;
             }
             updateTransaction(tx.id, result.updatedOriginal);
@@ -207,7 +210,7 @@ export default function CustomerLedgerScreen() {
             // figure was "collected" -- it overstates the recorded payment with
             // no trace of the difference anywhere.
             const actuallyCollected = result.newPaidTransaction ? result.newPaidTransaction.amount : tx.amount;
-            showAlert('Payment recorded', result.newPaidTransaction
+            showAlert(t(language, 'paymentRecordedTitle'), result.newPaidTransaction
                 ? `${formatCurrency(actuallyCollected, currency)} collected — ${formatCurrency(result.updatedOriginal.amount, currency)} still owed.`
                 : `${formatCurrency(actuallyCollected, currency)} collected in full.`);
         } finally {
@@ -228,28 +231,28 @@ export default function CustomerLedgerScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 <TouchableOpacity onPress={() => navigate('invoices')}>
-                    <Text style={s.backLink}>← Invoices</Text>
+                    <Text style={s.backLink}>{t(language, 'backToInvoicesLink')}</Text>
                 </TouchableOpacity>
 
                 <View style={s.titleRow}>
                     <Icon name="users" size={22} color={Colors.textPrimary} />
-                    <Text style={s.title}>Customer Ledger</Text>
+                    <Text style={s.title}>{t(language, 'customerLedgerTitle')}</Text>
                 </View>
                 <Text style={s.subtitle}>
-                    Everyone who owes you money right now — unpaid invoices and credit sales logged without one, in one place.
+                    {t(language, 'customerLedgerSubtitle')}
                 </Text>
 
                 {canViewFinancials && (
                     <View style={s.summaryRow}>
-                        <SummaryCard label="Owed to you" value={formatCurrency(ledger.totalOutstanding, currency)} color={Colors.primary} />
-                        <SummaryCard label="Overdue" value={formatCurrency(ledger.totalOverdue, currency)} color={Colors.expense} />
-                        <SummaryCard label="Customers" value={String(ledger.customerCount)} color={Colors.textPrimary} />
+                        <SummaryCard label={t(language, 'owedToYouLabel')} value={formatCurrency(ledger.totalOutstanding, currency)} color={Colors.primary} />
+                        <SummaryCard label={t(language, 'overdue')} value={formatCurrency(ledger.totalOverdue, currency)} color={Colors.expense} />
+                        <SummaryCard label={t(language, 'customersLabel')} value={String(ledger.customerCount)} color={Colors.textPrimary} />
                     </View>
                 )}
 
                 {ledger.entries.length === 0 && (
                     <View style={s.emptyCard}>
-                        <Text style={s.emptyTitle}>All clear</Text>
+                        <Text style={s.emptyTitle}>{t(language, 'allClearLabel')}</Text>
                         <Text style={s.emptyText}>
                             No one currently owes you money. A sale logged as "Pending" or "Overdue" with a customer
                             name, or an unpaid invoice, will show up here.

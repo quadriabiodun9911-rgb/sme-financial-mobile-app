@@ -18,6 +18,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Image } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing } from '../theme/tokens';
 import Icon from '../components/ui/Icon';
@@ -71,7 +72,7 @@ const SECTIONS: { title: string; body: string }[] = [
 ];
 
 export default function PrivacyPolicyScreen() {
-    const { navigate, user } = useApp();
+    const { navigate, user, language } = useApp() as ReturnType<typeof useApp>;
     // Reachable two ways now: pre-login (landing/signup consent link) and
     // post-login (Settings -> Privacy Policy & Data Rights, added
     // alongside the NDPA section above) -- `user` tells which one got us
@@ -91,7 +92,7 @@ export default function PrivacyPolicyScreen() {
 
                 <TouchableOpacity onPress={goBack} style={s.backLink}>
                     <Icon name="arrow-left" size={13} color={Colors.textMuted} />
-                    <Text style={s.backLinkText}>Back</Text>
+                    <Text style={s.backLinkText}>{t(language, 'back')}</Text>
                 </TouchableOpacity>
 
                 <View style={s.draftBanner}>
@@ -101,7 +102,7 @@ export default function PrivacyPolicyScreen() {
                     </Text>
                 </View>
 
-                <Text style={s.heading}>Privacy Policy</Text>
+                <Text style={s.heading}>{t(language, 'privacyPolicyLink')}</Text>
 
                 {SECTIONS.map(section => (
                     <View key={section.title} style={s.section}>

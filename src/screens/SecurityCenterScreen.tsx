@@ -10,15 +10,15 @@ import { getTwoFactorStatus, TwoFactorStatus } from '../utils/twoFactorAuth';
 import { countMyActiveLoanMonitoringShares } from '../utils/loanMonitoringShare';
 import { computeSecurityPosture, PostureStatus } from '../utils/securityPosture';
 import { confirmAction } from '../utils/webAlert';
-
-const STATUS_META: Record<PostureStatus, { color: string; label: string; icon: IconName }> = {
-    on:      { color: Colors.income,  label: 'Active',  icon: 'check-circle' },
-    partial: { color: Colors.warning, label: 'Partial',  icon: 'alert-triangle' },
-    off:     { color: Colors.expense, label: 'Off',      icon: 'x-circle' },
-};
+import { t } from '../utils/i18n';
 
 export default function SecurityCenterScreen() {
-    const { setCurrentScreen, settings, signOutEverywhere } = useApp();
+    const { setCurrentScreen, settings, signOutEverywhere, language } = useApp() as ReturnType<typeof useApp>;
+    const STATUS_META: Record<PostureStatus, { color: string; label: string; icon: IconName }> = {
+        on:      { color: Colors.income,  label: t(language, 'statusActive'),  icon: 'check-circle' },
+        partial: { color: Colors.warning, label: t(language, 'statusPartial'),  icon: 'alert-triangle' },
+        off:     { color: Colors.expense, label: t(language, 'statusOff'),      icon: 'x-circle' },
+    };
     const currency = settings?.currency ?? '₦';
     const [twoFactorStatus, setTwoFactorStatus] = useState<TwoFactorStatus | null>(null);
     const [activeShares, setActiveShares] = useState<number | null>(null);
@@ -26,9 +26,9 @@ export default function SecurityCenterScreen() {
 
     const handleSignOutEverywhere = () => {
         confirmAction(
-            'Sign out everywhere',
+            t(language, 'signOutEverywhereTitle'),
             "This signs out this device and any other device where you're currently logged in. You'll need your PIN to sign back in.",
-            'Sign Out Everywhere',
+            t(language, 'signOutEverywhereBtn'),
             async () => {
                 setSigningOut(true);
                 try { await signOutEverywhere(); } finally { setSigningOut(false); }
@@ -53,7 +53,7 @@ export default function SecurityCenterScreen() {
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
                 <View style={styles.titleRow}>
                     <Icon name="shield" size={20} color={Colors.textPrimary} />
-                    <Text style={styles.title}>Your Financial Data</Text>
+                    <Text style={styles.title}>{t(language, 'yourFinancialDataLabel')}</Text>
                 </View>
                 <Text style={styles.subtitle}>
                     What's actually protecting your business's data right now — no jargon, nothing overstated.
@@ -96,7 +96,7 @@ export default function SecurityCenterScreen() {
                         <View style={styles.card}>
                             <View style={styles.cardHeaderRow}>
                                 <Icon name="log-out" size={14} color={Colors.textPrimary} />
-                                <Text style={styles.cardTitle}>Session Security</Text>
+                                <Text style={styles.cardTitle}>{t(language, 'sessionSecurityTitle')}</Text>
                             </View>
                             <Text style={styles.cardBody}>
                                 Signed in somewhere you don't recognize, or just lost a device? This ends every active
@@ -108,7 +108,7 @@ export default function SecurityCenterScreen() {
                                 onPress={handleSignOutEverywhere}
                                 disabled={signingOut}
                             >
-                                <Text style={styles.signOutBtnText}>{signingOut ? 'Signing out…' : 'Sign Out Everywhere'}</Text>
+                                <Text style={styles.signOutBtnText}>{signingOut ? t(language, 'signingOutText') : t(language, 'signOutEverywhereBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     </>

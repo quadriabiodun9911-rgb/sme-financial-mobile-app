@@ -18,21 +18,22 @@ import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { trackInsightViewed } from '../utils/analytics';
 import { localDateStr } from '../utils/localDate';
 import { isOverdueTransaction } from '../utils/overdueTransactions';
+import { t, TranslationKey } from '../utils/i18n';
 
 if (Platform.OS === 'android') {
     UIManager.setLayoutAnimationEnabledExperimental?.(true);
 }
 
-const BUCKET_CONFIG: Record<DecisionBucket, { label: string; color: string; bg: string; icon: IconName }> = {
-    'act-now':  { label: 'ACT NOW',  color: Colors.expense, bg: 'rgba(239,68,68,0.1)',  icon: 'alert-circle' },
-    watch:      { label: 'WATCH',    color: Colors.warning, bg: 'rgba(245,158,11,0.1)', icon: 'alert-triangle' },
-    improving:  { label: 'IMPROVING', color: Colors.income,  bg: 'rgba(16,185,129,0.1)', icon: 'trending-up' },
+const BUCKET_CONFIG: Record<DecisionBucket, { labelKey: TranslationKey; color: string; bg: string; icon: IconName }> = {
+    'act-now':  { labelKey: 'actNowLabel',    color: Colors.expense, bg: 'rgba(239,68,68,0.1)',  icon: 'alert-circle' },
+    watch:      { labelKey: 'watchLabel',     color: Colors.warning, bg: 'rgba(245,158,11,0.1)', icon: 'alert-triangle' },
+    improving:  { labelKey: 'improvingLabel', color: Colors.income,  bg: 'rgba(16,185,129,0.1)', icon: 'trending-up' },
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function InsightsScreen() {
-    const { finance, settings, transactions, invoices, loans, inventory, assets, setCurrentScreen, navigate, isDemoMode } = useApp();
+    const { finance, settings, transactions, invoices, loans, inventory, assets, setCurrentScreen, navigate, isDemoMode, language } = useApp() as ReturnType<typeof useApp>;
     const { currency, targetMargin, minReserve } = settings;
 
     const [decisionCentreExpanded, setDecisionCentreExpanded] = useState(true);
@@ -71,19 +72,19 @@ export default function InsightsScreen() {
     const reserveOk = finance.cashBalance >= parseFloat(minReserve);
 
     const { pendingAR, pendingAP, totalAR, totalAP, recurringCount, overdueCount } = useMemo(() => {
-        const ar = transactions.filter(t => t.type === 'income' && (t.status === 'pending' || t.status === 'overdue'));
-        const ap = transactions.filter(t => t.type === 'expense' && (t.status === 'pending' || t.status === 'overdue'));
+        const ar = transactions.filter(tx => tx.type === 'income' && (tx.status === 'pending' || tx.status === 'overdue'));
+        const ap = transactions.filter(tx => tx.type === 'expense' && (tx.status === 'pending' || tx.status === 'overdue'));
         return {
             pendingAR: ar,
             pendingAP: ap,
-            totalAR: ar.reduce((s, t) => s + (t.amount ?? 0), 0),
-            totalAP: ap.reduce((s, t) => s + (t.amount ?? 0), 0),
-            recurringCount: transactions.filter(t => t.isRecurring).length,
+            totalAR: ar.reduce((s, tx) => s + (tx.amount ?? 0), 0),
+            totalAP: ap.reduce((s, tx) => s + (tx.amount ?? 0), 0),
+            recurringCount: transactions.filter(tx => tx.isRecurring).length,
             // isOverdueTransaction, not a raw status check -- nothing ever
             // writes status: 'overdue' onto a real transaction, so this
             // always read 0 regardless of how much AR/AP was genuinely
             // overdue.
-            overdueCount: transactions.filter(t => isOverdueTransaction(t)).length,
+            overdueCount: transactions.filter(tx => isOverdueTransaction(tx)).length,
         };
     }, [transactions]);
 
@@ -115,16 +116,16 @@ export default function InsightsScreen() {
             <Header />
             <ScrollView style={styles.scroll}>
                 <View style={styles.pad}>
-                    <Text style={styles.title}>Financial Insights</Text>
+                    <Text style={styles.title}>{t(language, 'insightsScreenTitle')}</Text>
 
                     {/* Quick stat cards */}
                     <View style={styles.statRow}>
-                        <StatCard label="Money Owed to You" value={totalAR} format={n => formatCurrency(n, currency)} sub={`${pendingAR.length} invoices`} color={Colors.income} />
-                        <StatCard label="Money You Owe" value={totalAP} format={n => formatCurrency(n, currency)} sub={`${pendingAP.length} bills`} color={Colors.expense} />
+                        <StatCard label={t(language, 'moneyOwedToYouLabel')} value={totalAR} format={n => formatCurrency(n, currency)} sub={`${pendingAR.length} ${t(language, 'invoicesLowerLabel')}`} color={Colors.income} />
+                        <StatCard label={t(language, 'moneyYouOweLabel')} value={totalAP} format={n => formatCurrency(n, currency)} sub={`${pendingAP.length} ${t(language, 'billsLowerLabel')}`} color={Colors.expense} />
                     </View>
                     <View style={styles.statRow}>
-                        <StatCard label="Recurring Entries" value={recurringCount} format={n => `${Math.round(n)}`} sub="auto-tracked" color={Colors.primary} />
-                        <StatCard label="Overdue Items" value={overdueCount} format={n => `${Math.round(n)}`} sub="need attention" color={overdueCount > 0 ? Colors.expense : Colors.income} />
+                        <StatCard label={t(language, 'recurringEntriesLabel')} value={recurringCount} format={n => `${Math.round(n)}`} sub={t(language, 'autoTrackedLabel')} color={Colors.primary} />
+                        <StatCard label={t(language, 'overdueItemsLabel')} value={overdueCount} format={n => `${Math.round(n)}`} sub={t(language, 'needAttention')} color={overdueCount > 0 ? Colors.expense : Colors.income} />
                     </View>
 
                     {overdueCount > 0 && (
@@ -134,7 +135,7 @@ export default function InsightsScreen() {
                         >
                             <Icon name="alert-triangle" size={14} color={Colors.expense} />
                             <Text style={styles.alertText}>
-                                {overdueCount} overdue transaction{overdueCount > 1 ? 's' : ''} — tap to see who owes what, and for how long
+                                {overdueCount} {overdueCount > 1 ? t(language, 'overdueTransactionPlural') : t(language, 'overdueTransactionSingular')} {t(language, 'tapToSeeWhoOwesSuffix')}
                             </Text>
                         </TouchableOpacity>
                     )}
@@ -151,10 +152,10 @@ export default function InsightsScreen() {
                         <View>
                             <View style={styles.swotHeaderTitleRow}>
                                 <Icon name="zap" size={16} color={Colors.textPrimary} />
-                                <Text style={styles.swotHeaderTitle}>Decision Centre</Text>
+                                <Text style={styles.swotHeaderTitle}>{t(language, 'decisionCentreTitle')}</Text>
                             </View>
                             <Text style={styles.swotHeaderSub}>
-                                Know what actually needs a decision right now — grouped by urgency, not just a wall of numbers
+                                {t(language, 'decisionCentreSub')}
                             </Text>
                         </View>
                         <Icon name={decisionCentreExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.textMuted} />
@@ -163,16 +164,16 @@ export default function InsightsScreen() {
                     {decisionCentreExpanded && (
                         <View style={styles.swotBody}>
                             <View style={styles.actionSummaryRow}>
-                                <ActionBadge count={decisionCentre.actNow.length} label="Act Now" color={Colors.expense} />
-                                <ActionBadge count={decisionCentre.watch.length} label="Watch" color={Colors.warning} />
-                                <ActionBadge count={decisionCentre.improving.length} label="Improving" color={Colors.income} />
+                                <ActionBadge count={decisionCentre.actNow.length} label={t(language, 'actNowLabel')} color={Colors.expense} />
+                                <ActionBadge count={decisionCentre.watch.length} label={t(language, 'watchLabel')} color={Colors.warning} />
+                                <ActionBadge count={decisionCentre.improving.length} label={t(language, 'improvingLabel')} color={Colors.income} />
                             </View>
 
                             {decisionItems.length === 0 && (
                                 <Text style={styles.empty}>
                                     {!decisionCentre.directionAvailable && decisionCentre.actNow.length === 0 && decisionCentre.watch.length === 0
-                                        ? 'Log more transactions to populate your Decision Centre.'
-                                        : 'Nothing urgent right now — check back as your numbers update.'}
+                                        ? t(language, 'logMoreTransactionsEmptyText')
+                                        : t(language, 'nothingUrgentEmptyText')}
                                 </Text>
                             )}
 
@@ -194,7 +195,7 @@ export default function InsightsScreen() {
                                                 </View>
                                                 <View style={styles.actionTitleBlock}>
                                                     <View style={[styles.urgencyPill, { backgroundColor: cfg.bg }]}>
-                                                        <Text style={[styles.urgencyLabel, { color: cfg.color }]}>{cfg.label}</Text>
+                                                        <Text style={[styles.urgencyLabel, { color: cfg.color }]}>{t(language, cfg.labelKey).toUpperCase()}</Text>
                                                     </View>
                                                     <Text style={styles.actionTitle}>{item.title}</Text>
                                                 </View>
@@ -219,7 +220,7 @@ export default function InsightsScreen() {
                                                     finding, so they skip this link. */}
                                                 {item.bucket !== 'improving' && (
                                                     <TouchableOpacity onPress={() => navigate('analysis', { tab: 'diagnosis' })}>
-                                                        <Text style={styles.goalLink}>Dig into why & what to do →</Text>
+                                                        <Text style={styles.goalLink}>{t(language, 'digIntoWhyLink')}</Text>
                                                     </TouchableOpacity>
                                                 )}
                                                 {item.recommendedAction && (
@@ -243,7 +244,7 @@ export default function InsightsScreen() {
                                                             // owner can still change, not a blank field to guess at.
                                                             goalDeadline: localDateStr(new Date(Date.now() + 90 * 86400000)),
                                                         })}>
-                                                            <Text style={styles.goalLink}>Set a goal →</Text>
+                                                            <Text style={styles.goalLink}>{t(language, 'setAGoalLink')}</Text>
                                                         </TouchableOpacity>
                                                     </View>
                                                 )}
@@ -254,14 +255,14 @@ export default function InsightsScreen() {
                             })}
 
                             {!decisionCentre.directionAvailable && (
-                                <Text style={styles.note}>{decisionCentre.directionUnavailableReason} (Improving)</Text>
+                                <Text style={styles.note}>{decisionCentre.directionUnavailableReason} {t(language, 'improvingSuffixParen')}</Text>
                             )}
 
                             <TouchableOpacity
                                 style={styles.fullSwotBtn}
                                 onPress={() => setCurrentScreen('financial-assessment')}
                             >
-                                <Text style={styles.fullSwotText}>See full Early Warning Signals & diagnosis →</Text>
+                                <Text style={styles.fullSwotText}>{t(language, 'seeFullEarlyWarningLink')}</Text>
                             </TouchableOpacity>
                         </View>
                     )}
@@ -270,12 +271,12 @@ export default function InsightsScreen() {
                         for why this moved here from Fractional CFO. */}
                     {paymentActions.length > 0 && (
                         <View style={styles.card}>
-                            <Text style={styles.cardTitle}>Payments & Collections Due</Text>
+                            <Text style={styles.cardTitle}>{t(language, 'paymentsCollectionsDueTitle')}</Text>
                             {paymentActions.map((a, i) => (
                                 <View key={i} style={[styles.payRow, { borderLeftColor: a.urgency === 'urgent' ? Colors.expense : a.urgency === 'soon' ? Colors.warning : Colors.income }]}>
                                     <View style={styles.payTop}>
                                         <Text style={[styles.payAction, { color: a.action === 'collect' ? Colors.income : Colors.expense }]}>
-                                            {a.action === 'collect' ? '↓ COLLECT' : '↑ PAY'}
+                                            {a.action === 'collect' ? `↓ ${t(language, 'collect').toUpperCase()}` : `↑ ${t(language, 'payWord').toUpperCase()}`}
                                         </Text>
                                         <View style={[styles.urgencyBadge, { backgroundColor: a.urgency === 'urgent' ? Colors.expense + '20' : a.urgency === 'soon' ? Colors.warning + '20' : Colors.income + '20' }]}>
                                             <Text style={[styles.urgencyText, { color: a.urgency === 'urgent' ? Colors.expense : a.urgency === 'soon' ? Colors.warning : Colors.income }]}>
@@ -296,10 +297,10 @@ export default function InsightsScreen() {
                     <View style={isWideInsights && styles.insightsGrid}>
                     {/* ── Performance ─────────────────────────────────────── */}
                     <View style={[styles.card, isWideInsights && styles.insightsGridItem]}>
-                        <Text style={styles.cardTitle}>Performance Overview</Text>
-                        <Row label="Current Margin" value={`${(isNaN(finance.margin) ? 0 : finance.margin).toFixed(2)}%`} valueStyle={(isNaN(finance.margin) ? 0 : finance.margin) >= (parseFloat(targetMargin) || 0) ? styles.green : styles.red} />
-                        <Row label="Target Margin" value={`${targetMargin}%`} valueStyle={styles.normal} />
-                        <Row label="Difference" value={`${marginDiff >= 0 ? '+' : ''}${marginDiff.toFixed(2)}%`} valueStyle={marginDiff >= 0 ? styles.green : styles.red} />
+                        <Text style={styles.cardTitle}>{t(language, 'performanceOverviewTitle')}</Text>
+                        <Row label={t(language, 'currentMarginLabel')} value={`${(isNaN(finance.margin) ? 0 : finance.margin).toFixed(2)}%`} valueStyle={(isNaN(finance.margin) ? 0 : finance.margin) >= (parseFloat(targetMargin) || 0) ? styles.green : styles.red} />
+                        <Row label={t(language, 'targetMarginLabel')} value={`${targetMargin}%`} valueStyle={styles.normal} />
+                        <Row label={t(language, 'differenceLabel')} value={`${marginDiff >= 0 ? '+' : ''}${marginDiff.toFixed(2)}%`} valueStyle={marginDiff >= 0 ? styles.green : styles.red} />
                     </View>
 
                     {/* ── Cash Reserve Check ───────────────────────────────── — the
@@ -308,21 +309,21 @@ export default function InsightsScreen() {
                         What's actually unique here is the reserve threshold check
                         against your Settings target, so that's all that's left. */}
                     <View style={[styles.card, isWideInsights && styles.insightsGridItem]}>
-                        <Text style={styles.cardTitle}>Cash Reserve Check</Text>
-                        <Row label="Min. Reserve Target" value={`${currency}${minReserve}`} valueStyle={styles.normal} />
+                        <Text style={styles.cardTitle}>{t(language, 'cashReserveCheckTitle')}</Text>
+                        <Row label={t(language, 'minReserveTargetLabel')} value={`${currency}${minReserve}`} valueStyle={styles.normal} />
                         <View style={[styles.badge, reserveOk ? styles.badgeGreen : styles.badgeRed]}>
-                            <Text style={styles.badgeText}>{reserveOk ? 'Reserve threshold met' : 'Below minimum reserve'}</Text>
+                            <Text style={styles.badgeText}>{reserveOk ? t(language, 'reserveThresholdMetLabel') : t(language, 'belowMinimumReserveLabel')}</Text>
                         </View>
                     </View>
 
                     {/* ── Tax ──────────────────────────────────────────────── */}
                     <View style={[styles.card, isWideInsights && styles.insightsGridItem]}>
-                        <Text style={styles.cardTitle}>Tax Position</Text>
-                        <Row label="Tax Collected" value={formatCurrency(finance.totalTaxCollected, currency)} valueStyle={styles.yellow} />
-                        <Row label="Tax Paid" value={formatCurrency(finance.totalTaxPaid, currency)} valueStyle={styles.yellow} />
-                        <Row label="Net Tax Position" value={`${finance.netTaxPosition >= 0 ? '+' : ''}${formatCurrency(finance.netTaxPosition, currency)}`} valueStyle={finance.netTaxPosition >= 0 ? styles.green : styles.red} />
+                        <Text style={styles.cardTitle}>{t(language, 'taxPositionTitle')}</Text>
+                        <Row label={t(language, 'taxCollected')} value={formatCurrency(finance.totalTaxCollected, currency)} valueStyle={styles.yellow} />
+                        <Row label={t(language, 'taxPaid')} value={formatCurrency(finance.totalTaxPaid, currency)} valueStyle={styles.yellow} />
+                        <Row label={t(language, 'netTaxPositionLabel')} value={`${finance.netTaxPosition >= 0 ? '+' : ''}${formatCurrency(finance.netTaxPosition, currency)}`} valueStyle={finance.netTaxPosition >= 0 ? styles.green : styles.red} />
                         <TouchableOpacity onPress={() => navigate('reports', { reportSection: 'tax', reportTab: 'tax' })}>
-                            <Text style={styles.linkText}>View full Tax Summary →</Text>
+                            <Text style={styles.linkText}>{t(language, 'viewFullTaxSummaryLink')}</Text>
                         </TouchableOpacity>
                     </View>
                     </View>
@@ -335,7 +336,7 @@ export default function InsightsScreen() {
                         style={styles.fullSwotBtn}
                         onPress={() => navigate('reports', { reportSection: 'statements', reportTab: 'balancesheet' })}
                     >
-                        <Text style={styles.fullSwotText}>See full balance sheet (assets, liabilities, equity) →</Text>
+                        <Text style={styles.fullSwotText}>{t(language, 'seeFullBalanceSheetLink')}</Text>
                     </TouchableOpacity>
 
                     {/* These 2 cards flow into a 2-column grid on a wide
@@ -343,8 +344,8 @@ export default function InsightsScreen() {
                     <View style={isWideInsights && styles.insightsGrid}>
                     {/* ── Top Expenses ─────────────────────────────────────── */}
                     <View style={[styles.card, isWideInsights && styles.insightsGridItem]}>
-                        <Text style={styles.cardTitle}>Top Expense Categories</Text>
-                        {topExpenses.length === 0 && <Text style={styles.empty}>No expense transactions yet.</Text>}
+                        <Text style={styles.cardTitle}>{t(language, 'topExpenseCategoriesTitle')}</Text>
+                        {topExpenses.length === 0 && <Text style={styles.empty}>{t(language, 'noExpenseTransactionsYet')}</Text>}
                         {topExpenses.map(({ category, amount }) => (
                             <Row key={category} label={category} value={formatCurrency(amount, currency)} valueStyle={styles.red} />
                         ))}
@@ -352,8 +353,8 @@ export default function InsightsScreen() {
 
                     {/* ── Income Sources ────────────────────────────────────── */}
                     <View style={[styles.card, isWideInsights && styles.insightsGridItem]}>
-                        <Text style={styles.cardTitle}>Income Sources</Text>
-                        {topIncome.length === 0 && <Text style={styles.empty}>No income transactions yet.</Text>}
+                        <Text style={styles.cardTitle}>{t(language, 'incomeSourcesTitle')}</Text>
+                        {topIncome.length === 0 && <Text style={styles.empty}>{t(language, 'noIncomeTransactionsYet')}</Text>}
                         {topIncome.map(({ category, amount }) => (
                             <Row key={category} label={category} value={formatCurrency(amount, currency)} valueStyle={styles.green} />
                         ))}

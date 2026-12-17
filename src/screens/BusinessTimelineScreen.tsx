@@ -9,6 +9,7 @@ import FooterNav from '../components/FooterNav';
 import { computeBusinessTimeline, TimelineEventType } from '../utils/businessTimeline';
 import { loadRecentAuditLogs, AuditLogRecord } from '../utils/auditLog';
 import { computeOutcomeMetricsRollup, describeMetricChange } from '../utils/outcomeMetricsRollup';
+import { t } from '../utils/i18n';
 
 const EVENT_META: Record<TimelineEventType, { icon: IconName; color: string }> = {
     account_created: { icon: 'flag', color: Colors.primary },
@@ -33,7 +34,7 @@ function monthLabel(iso: string): string {
 }
 
 export default function BusinessTimelineScreen() {
-    const { transactions, loans, goals, readinessHistory, settings, user, invoices, inventory } = useApp();
+    const { transactions, loans, goals, readinessHistory, settings, user, invoices, inventory, language } = useApp() as ReturnType<typeof useApp>;
     const currency = settings?.currency ?? '₦';
     const [auditEntries, setAuditEntries] = useState<AuditLogRecord[]>([]);
 
@@ -83,7 +84,7 @@ export default function BusinessTimelineScreen() {
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
                 <View style={styles.titleRow}>
                     <Icon name="clock" size={20} color={Colors.textPrimary} />
-                    <Text style={styles.title}>Business Timeline</Text>
+                    <Text style={styles.title}>{t(language, 'businessTimelineTitle')}</Text>
                 </View>
                 <Text style={styles.subtitle}>
                     The story of your business's finances so far — built from what's actually recorded, not a guess.
@@ -91,7 +92,7 @@ export default function BusinessTimelineScreen() {
 
                 {(outcomeLines.length > 0 || rollup.financingObtained.totalPrincipalEverTaken > 0 || rollup.current.overdueInvoiceCount > 0 || rollup.current.inventoryTurnoverRatio !== null) && (
                     <View style={styles.outcomesCard}>
-                        <Text style={styles.outcomesTitle}>Real Outcomes, Not Vanity Metrics</Text>
+                        <Text style={styles.outcomesTitle}>{t(language, 'realOutcomesTitle')}</Text>
                         {outcomeLines.length > 0 ? (
                             outcomeLines.map(line => <Text key={line} style={styles.outcomeLine}>• {line}</Text>)
                         ) : (
@@ -119,7 +120,7 @@ export default function BusinessTimelineScreen() {
                 {events.length === 0 ? (
                     <View style={styles.emptyCard}>
                         <Icon name="clock" size={28} color={Colors.textMuted} />
-                        <Text style={styles.emptyTitle}>No Milestones Yet</Text>
+                        <Text style={styles.emptyTitle}>{t(language, 'noMilestonesYetTitle')}</Text>
                         <Text style={styles.emptyText}>Once you have some transaction history, loans or goals, they'll show up here as a timeline.</Text>
                     </View>
                 ) : (

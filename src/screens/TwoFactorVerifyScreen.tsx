@@ -14,12 +14,13 @@ import {
     StyleSheet, ActivityIndicator,
 } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import Icon from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 
 export default function TwoFactorVerifyScreen() {
-    const { pendingTwoFactorProfile, completeTwoFactorLogin, cancelTwoFactorLogin } = useApp();
+    const { pendingTwoFactorProfile, completeTwoFactorLogin, cancelTwoFactorLogin, language } = useApp() as ReturnType<typeof useApp>;
     const isNative = pendingTwoFactorProfile?.mfaMode === 'native';
     const nativeFactors = pendingTwoFactorProfile?.nativeFactors ?? [];
     const [factorIndex, setFactorIndex] = useState(0);
@@ -38,7 +39,7 @@ export default function TwoFactorVerifyScreen() {
         const trimmed = code.trim();
         setCodeError('');
         if (!trimmed) {
-            setCodeError(useBackupCode ? 'Enter one of your backup codes.' : 'Enter your 6-digit authenticator code.');
+            setCodeError(useBackupCode ? t(language, 'enterBackupCodeError') : t(language, 'enterAuthenticatorCodeError'));
             return;
         }
         setSubmitting(true);
@@ -47,7 +48,7 @@ export default function TwoFactorVerifyScreen() {
                 ? await completeTwoFactorLogin(trimmed, 'totp', false, activeFactor?.id)
                 : await completeTwoFactorLogin(trimmed, 'totp', useBackupCode);
             if (!ok) {
-                setCodeError(useBackupCode ? 'That backup code is invalid or already used.' : 'That code is incorrect or has expired. Try again.');
+                setCodeError(useBackupCode ? t(language, 'backupCodeInvalidError') : t(language, 'authenticatorCodeIncorrectError'));
                 setCode('');
             }
         } finally {
@@ -61,9 +62,9 @@ export default function TwoFactorVerifyScreen() {
                 <View style={s.iconWrap}>
                     <Icon name="lock" size={40} color={Colors.primary} />
                 </View>
-                <Text style={s.title}>Two-Factor Verification</Text>
+                <Text style={s.title}>{t(language, 'twoFactorVerificationTitle')}</Text>
                 <Text style={s.subtitle}>
-                    {pendingTwoFactorProfile?.email ? `Signing in as ${pendingTwoFactorProfile.email}` : 'Enter the code from your authenticator app'}
+                    {pendingTwoFactorProfile?.email ? `${t(language, 'signingInAsPrefix')} ${pendingTwoFactorProfile.email}` : t(language, 'enterCodeFromAuthenticatorText')}
                     {isNative && activeFactor?.friendlyName ? ` — ${activeFactor.friendlyName}` : ''}
                 </Text>
 
@@ -81,7 +82,7 @@ export default function TwoFactorVerifyScreen() {
                 {codeError ? <Text style={s.errorText}>{codeError}</Text> : null}
 
                 <TouchableOpacity style={s.primaryBtn} onPress={handleVerify} disabled={submitting}>
-                    {submitting ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryBtnText}>Verify</Text>}
+                    {submitting ? <ActivityIndicator color="#fff" /> : <Text style={s.primaryBtnText}>{t(language, 'verifyBtn')}</Text>}
                 </TouchableOpacity>
 
                 {isNative ? (
@@ -91,17 +92,17 @@ export default function TwoFactorVerifyScreen() {
                     // here instead of typing a one-time code.
                     nativeFactors.length > 1 && (
                         <TouchableOpacity onPress={() => { setFactorIndex((factorIndex + 1) % nativeFactors.length); setCode(''); setCodeError(''); }}>
-                            <Text style={s.link}>Use {nativeFactors[(factorIndex + 1) % nativeFactors.length].friendlyName} instead</Text>
+                            <Text style={s.link}>{t(language, 'useFactorPrefix')} {nativeFactors[(factorIndex + 1) % nativeFactors.length].friendlyName} {t(language, 'insteadSuffix')}</Text>
                         </TouchableOpacity>
                     )
                 ) : (
                     <TouchableOpacity onPress={() => { setUseBackupCode(!useBackupCode); setCode(''); }}>
-                        <Text style={s.link}>{useBackupCode ? 'Use authenticator code instead' : "Can't access your authenticator? Use a backup code"}</Text>
+                        <Text style={s.link}>{useBackupCode ? t(language, 'useAuthenticatorCodeInsteadText') : t(language, 'cantAccessAuthenticatorText')}</Text>
                     </TouchableOpacity>
                 )}
 
                 <TouchableOpacity onPress={cancelTwoFactorLogin} style={{ marginTop: 24 }}>
-                    <Text style={s.cancelLink}>← Back to login</Text>
+                    <Text style={s.cancelLink}>{t(language, 'backToLoginArrow')}</Text>
                 </TouchableOpacity>
             </View>
         </SafeAreaView>

@@ -26,18 +26,19 @@ import { showAlert, confirmAction } from '../utils/webAlert';
 import { Bill, BillFlag } from '../types';
 import { detectBillFlags, computeBillCashImpact } from '../utils/billIntelligence';
 import { scanStatementImage, ScanMediaType, ScannedBillDetails } from '../utils/statementScan';
+import { t, TranslationKey } from '../utils/i18n';
 
-const FLAG_META: Record<BillFlag, { label: string; icon: IconName; color: string }> = {
-    duplicate: { label: 'Possible duplicate', icon: 'copy', color: Colors.danger },
-    above_threshold: { label: 'Above your threshold', icon: 'alert-triangle', color: Colors.warning },
-    new_vendor: { label: 'New vendor', icon: 'user-plus', color: Colors.primary },
-    missing_info: { label: 'Missing details', icon: 'help-circle', color: Colors.textMuted },
+const FLAG_META: Record<BillFlag, { labelKey: TranslationKey; icon: IconName; color: string }> = {
+    duplicate: { labelKey: 'billFlagDuplicate', icon: 'copy', color: Colors.danger },
+    above_threshold: { labelKey: 'billFlagAboveThreshold', icon: 'alert-triangle', color: Colors.warning },
+    new_vendor: { labelKey: 'billFlagNewVendor', icon: 'user-plus', color: Colors.primary },
+    missing_info: { labelKey: 'billFlagMissingDetails', icon: 'help-circle', color: Colors.textMuted },
 };
 
-const RISK_META: Record<'low' | 'medium' | 'high', { label: string; color: string }> = {
-    low: { label: 'Low cash impact', color: Colors.income },
-    medium: { label: 'Watch cash impact', color: Colors.warning },
-    high: { label: 'High cash impact', color: Colors.expense },
+const RISK_META: Record<'low' | 'medium' | 'high', { labelKey: TranslationKey; color: string }> = {
+    low: { labelKey: 'billRiskLow', color: Colors.income },
+    medium: { labelKey: 'billRiskWatch', color: Colors.warning },
+    high: { labelKey: 'billRiskHigh', color: Colors.expense },
 };
 
 interface FormState {
@@ -53,13 +54,14 @@ interface FormState {
 const EMPTY_FORM: FormState = { vendorName: '', invoiceNumber: '', invoiceDate: '', dueDate: '', subtotal: '', taxTotal: '', notes: '' };
 
 function FlagRow({ flags }: { flags: BillFlag[] }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     if (flags.length === 0) return null;
     return (
         <View style={s.flagRow}>
             {flags.map(f => (
                 <View key={f} style={[s.flagChip, { borderColor: FLAG_META[f].color }]}>
                     <Icon name={FLAG_META[f].icon} size={11} color={FLAG_META[f].color} />
-                    <Text style={[s.flagChipText, { color: FLAG_META[f].color }]}>{FLAG_META[f].label}</Text>
+                    <Text style={[s.flagChipText, { color: FLAG_META[f].color }]}>{t(language, FLAG_META[f].labelKey)}</Text>
                 </View>
             ))}
         </View>
@@ -69,7 +71,7 @@ function FlagRow({ flags }: { flags: BillFlag[] }) {
 export default function BillsScreen() {
     const {
         bills, addBill, updateBill, deleteBill, reviewBill,
-        transactions, finance, settings, navParams, userRole, isDemoMode,
+        transactions, finance, settings, navParams, userRole, isDemoMode, language,
     } = useApp() as ReturnType<typeof useApp>;
     // Same tier as deleting a transaction, invoice or inventory item (see
     // canDeleteRecords's own doc comment) -- a purchase/bill record is just
@@ -217,8 +219,8 @@ export default function BillsScreen() {
 
     const handleSave = () => {
         if (savingBillRef.current) return;
-        if (!form.vendorName.trim()) { showAlert('Required', "Vendor name can't be blank."); return; }
-        if (totalNum <= 0) { showAlert('Invalid amount', 'Enter a subtotal or tax amount greater than zero.'); return; }
+        if (!form.vendorName.trim()) { showAlert(t(language, 'required'), "Vendor name can't be blank."); return; }
+        if (totalNum <= 0) { showAlert(t(language, 'invalidAmountTitle'), 'Enter a subtotal or tax amount greater than zero.'); return; }
         savingBillRef.current = true;
 
         const payload = {
@@ -258,23 +260,23 @@ export default function BillsScreen() {
     };
 
     const doRecord = (bill: Bill) => confirmAction(
-        'Record as expense?',
+        t(language, 'recordExpenseConfirmTitle'),
         `This adds a ${cur}${bill.total.toLocaleString()} expense to your ledger (due ${bill.dueDate || 'no date set'}). You can review it any time in Transactions.`,
-        'Record',
+        t(language, 'recordBtn'),
         () => reviewBill(bill.id, 'record'),
         false,
     );
     const doDismiss = (bill: Bill) => confirmAction(
-        'Dismiss this bill?',
+        t(language, 'dismissBillConfirmTitle'),
         'It stays on record as reviewed, but no expense is created.',
-        'Dismiss',
+        t(language, 'dismissBtn'),
         () => reviewBill(bill.id, 'dismiss'),
         false,
     );
     const doDelete = (bill: Bill) => confirmAction(
-        'Delete this bill?',
+        t(language, 'deleteBillConfirmTitle'),
         bill.linkedTransactionId ? 'This also removes the expense it created from Transactions.' : 'This cannot be undone.',
-        'Delete',
+        t(language, 'delete'),
         () => {
             deleteBill(bill.id);
             if (!isDemoMode) auditEvents.billDelete(bill.id, bill.vendorName);
@@ -291,16 +293,16 @@ export default function BillsScreen() {
             <View key={bill.id} style={s.card}>
                 <View style={s.cardTop}>
                     <View style={{ flex: 1 }}>
-                        <Text style={s.cardVendor}>{bill.vendorName || 'Unnamed vendor'}</Text>
+                        <Text style={s.cardVendor}>{bill.vendorName || t(language, 'unnamedVendorLabel')}</Text>
                         <Text style={s.cardMeta}>
-                            {bill.invoiceNumber ? `${bill.invoiceNumber} · ` : ''}{bill.invoiceDate || 'No date'}
-                            {bill.dueDate ? ` · Due ${bill.dueDate}` : ''}
+                            {bill.invoiceNumber ? `${bill.invoiceNumber} · ` : ''}{bill.invoiceDate || t(language, 'noDateLabel')}
+                            {bill.dueDate ? ` · ${t(language, 'duePrefix')} ${bill.dueDate}` : ''}
                         </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
                         <Text style={s.cardAmount}>{bill.currency}{bill.total.toLocaleString()}</Text>
                         {bill.source === 'scanned' && (
-                            <View style={s.scannedTag}><Icon name="camera" size={10} color={Colors.textMuted} /><Text style={s.scannedTagText}>AI-read</Text></View>
+                            <View style={s.scannedTag}><Icon name="camera" size={10} color={Colors.textMuted} /><Text style={s.scannedTagText}>{t(language, 'aiReadTag')}</Text></View>
                         )}
                     </View>
                 </View>
@@ -311,25 +313,25 @@ export default function BillsScreen() {
                     <View style={s.impactRow}>
                         <View style={[s.riskDot, { backgroundColor: RISK_META[impact.risk].color }]} />
                         <Text style={s.impactText}>
-                            {RISK_META[impact.risk].label} — runway {Number.isFinite(impact.before.runwayDays) ? `${Math.round(impact.before.runwayDays)}d` : '∞'} → {Number.isFinite(impact.after.runwayDays) ? `${Math.round(impact.after.runwayDays)}d` : '∞'} if paid now
+                            {t(language, RISK_META[impact.risk].labelKey)} — runway {Number.isFinite(impact.before.runwayDays) ? `${Math.round(impact.before.runwayDays)}d` : '∞'} → {Number.isFinite(impact.after.runwayDays) ? `${Math.round(impact.after.runwayDays)}d` : '∞'} if paid now
                         </Text>
                     </View>
                 )}
 
-                {bill.status === 'recorded' && <Text style={s.statusNote}>Recorded as an expense</Text>}
-                {bill.status === 'dismissed' && <Text style={s.statusNote}>Dismissed — no expense created</Text>}
+                {bill.status === 'recorded' && <Text style={s.statusNote}>{t(language, 'recordedAsExpenseNote')}</Text>}
+                {bill.status === 'dismissed' && <Text style={s.statusNote}>{t(language, 'dismissedNoExpenseNote')}</Text>}
 
                 <View style={s.cardActions}>
                     {actionable && (
                         <>
                             <TouchableOpacity style={[s.actionBtn, s.actionBtnPrimary]} onPress={() => doRecord(bill)}>
-                                <Icon name="check" size={13} color="#fff" /><Text style={s.actionBtnPrimaryText}>Record as expense</Text>
+                                <Icon name="check" size={13} color="#fff" /><Text style={s.actionBtnPrimaryText}>{t(language, 'recordAsExpenseBtn')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={s.actionBtn} onPress={() => doDismiss(bill)}>
-                                <Text style={s.actionBtnText}>Dismiss</Text>
+                                <Text style={s.actionBtnText}>{t(language, 'dismissBtn')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={s.actionBtn} onPress={() => startEdit(bill)}>
-                                <Text style={s.actionBtnText}>Edit</Text>
+                                <Text style={s.actionBtnText}>{t(language, 'edit')}</Text>
                             </TouchableOpacity>
                         </>
                     )}
@@ -351,23 +353,23 @@ export default function BillsScreen() {
                     <FocusTaskBanner focusTask={navParams?.focusTask} />
                     <View style={s.titleRow}>
                         <View>
-                            <Text style={s.title}>Vendor Bills</Text>
-                            <Text style={s.subtitle}>Collect, review, and turn supplier invoices into real expense data — not a payables system, just intake.</Text>
+                            <Text style={s.title}>{t(language, 'navVendorBills')}</Text>
+                            <Text style={s.subtitle}>{t(language, 'billsSubtitle')}</Text>
                         </View>
                     </View>
 
                     <View style={s.captureRow}>
                         <TouchableOpacity style={s.captureBtn} onPress={() => captureBill('camera')} disabled={scanning}>
                             {scanning ? <ActivityIndicator size="small" color={Colors.primary} /> : <Icon name="camera" size={16} color={Colors.primary} />}
-                            <Text style={s.captureBtnText}>{scanning ? 'Reading…' : 'Photo a bill'}</Text>
+                            <Text style={s.captureBtnText}>{scanning ? t(language, 'readingText') : t(language, 'photoABillBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={s.captureBtn} onPress={() => captureBill('library')} disabled={scanning}>
                             <Icon name="upload" size={16} color={Colors.primary} />
-                            <Text style={s.captureBtnText}>Upload</Text>
+                            <Text style={s.captureBtnText}>{t(language, 'uploadBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={[s.captureBtn, s.captureBtnGhost]} onPress={openManual}>
                             <Icon name="plus" size={16} color={Colors.textPrimary} />
-                            <Text style={s.captureBtnGhostText}>Enter by hand</Text>
+                            <Text style={s.captureBtnGhostText}>{t(language, 'enterByHandBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                     {scanError && (
@@ -377,43 +379,43 @@ export default function BillsScreen() {
                     {showForm && (
                         <View style={s.formCard}>
                             <View style={s.formHead}>
-                                <Text style={s.formTitle}>{editId ? 'Edit bill' : fromScan ? 'Confirm what was read' : 'New bill'}</Text>
+                                <Text style={s.formTitle}>{editId ? t(language, 'editBillTitle') : fromScan ? t(language, 'confirmScannedTitle') : t(language, 'newBillTitle')}</Text>
                                 <TouchableOpacity onPress={closeForm}><Icon name="x" size={18} color={Colors.textMuted} /></TouchableOpacity>
                             </View>
                             {fromScan && !editId && (
-                                <Text style={s.formHint}>AI-read from the photo — please check every field before saving.</Text>
+                                <Text style={s.formHint}>{t(language, 'aiReadCheckHint')}</Text>
                             )}
 
-                            <Text style={s.fieldLabel}>Vendor name</Text>
+                            <Text style={s.fieldLabel}>{t(language, 'vendorNameLabel')}</Text>
                             <TextInput style={s.input} value={form.vendorName} onChangeText={v => setForm(f => ({ ...f, vendorName: v }))} placeholder="e.g. Acme Supplies" placeholderTextColor={Colors.muted} />
 
-                            <Text style={s.fieldLabel}>Vendor's invoice number</Text>
+                            <Text style={s.fieldLabel}>{t(language, 'vendorInvoiceNumberLabel')}</Text>
                             <TextInput style={s.input} value={form.invoiceNumber} onChangeText={v => setForm(f => ({ ...f, invoiceNumber: v }))} placeholder="e.g. INV-2451" placeholderTextColor={Colors.muted} />
 
                             <View style={s.row2}>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={s.fieldLabel}>Invoice date</Text>
+                                    <Text style={s.fieldLabel}>{t(language, 'invoiceDateLabel')}</Text>
                                     <DateInput value={form.invoiceDate} onChange={v => setForm(f => ({ ...f, invoiceDate: v }))} />
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={s.fieldLabel}>Due date</Text>
+                                    <Text style={s.fieldLabel}>{t(language, 'dueDate')}</Text>
                                     <DateInput value={form.dueDate} onChange={v => setForm(f => ({ ...f, dueDate: v }))} />
                                 </View>
                             </View>
 
                             <View style={s.row2}>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={s.fieldLabel}>Amount before tax ({cur})</Text>
+                                    <Text style={s.fieldLabel}>{t(language, 'amountBeforeTaxLabel')} ({cur})</Text>
                                     <TextInput style={s.input} value={form.subtotal} onChangeText={v => setForm(f => ({ ...f, subtotal: v }))} keyboardType="numeric" placeholder="0" placeholderTextColor={Colors.muted} />
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={s.fieldLabel}>Tax ({cur})</Text>
+                                    <Text style={s.fieldLabel}>{t(language, 'taxSectionLabel')} ({cur})</Text>
                                     <TextInput style={s.input} value={form.taxTotal} onChangeText={v => setForm(f => ({ ...f, taxTotal: v }))} keyboardType="numeric" placeholder="0" placeholderTextColor={Colors.muted} />
                                 </View>
                             </View>
-                            <Text style={s.totalLine}>Total: {cur}{totalNum.toLocaleString()}</Text>
+                            <Text style={s.totalLine}>{t(language, 'totalColon')} {cur}{totalNum.toLocaleString()}</Text>
 
-                            <Text style={s.fieldLabel}>Notes (optional)</Text>
+                            <Text style={s.fieldLabel}>{t(language, 'notesOptionalLabel')}</Text>
                             <TextInput style={[s.input, s.inputMulti]} value={form.notes} onChangeText={v => setForm(f => ({ ...f, notes: v }))} placeholder="Anything worth remembering about this bill" placeholderTextColor={Colors.muted} multiline />
 
                             <FlagRow flags={liveFlags} />
@@ -421,28 +423,28 @@ export default function BillsScreen() {
                                 <View style={s.impactRow}>
                                     <View style={[s.riskDot, { backgroundColor: RISK_META[liveCashImpact.risk].color }]} />
                                     <Text style={s.impactText}>
-                                        {RISK_META[liveCashImpact.risk].label} — runway {Number.isFinite(liveCashImpact.before.runwayDays) ? `${Math.round(liveCashImpact.before.runwayDays)}d` : '∞'} → {Number.isFinite(liveCashImpact.after.runwayDays) ? `${Math.round(liveCashImpact.after.runwayDays)}d` : '∞'} if paid now
+                                        {t(language, RISK_META[liveCashImpact.risk].labelKey)} — runway {Number.isFinite(liveCashImpact.before.runwayDays) ? `${Math.round(liveCashImpact.before.runwayDays)}d` : '∞'} → {Number.isFinite(liveCashImpact.after.runwayDays) ? `${Math.round(liveCashImpact.after.runwayDays)}d` : '∞'} if paid now
                                     </Text>
                                 </View>
                             )}
 
                             <TouchableOpacity style={s.saveBtn} onPress={handleSave}>
-                                <Text style={s.saveBtnText}>{editId ? 'Save changes' : 'Save bill'}</Text>
+                                <Text style={s.saveBtnText}>{editId ? t(language, 'saveChanges') : t(language, 'saveBillBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     )}
 
-                    <Text style={s.sectionHeading}>Needs review ({needsReview.length})</Text>
+                    <Text style={s.sectionHeading}>{t(language, 'needsReviewLabel')} ({needsReview.length})</Text>
                     {needsReview.length === 0 ? (
                         <View style={s.emptyBox}>
                             <Icon name="inbox" size={22} color={Colors.textMuted} />
-                            <Text style={s.emptyText}>No bills waiting on review. Photograph or upload one to get started.</Text>
+                            <Text style={s.emptyText}>{t(language, 'noBillsEmptyText')}</Text>
                         </View>
                     ) : needsReview.map(b => renderBillCard(b, true))}
 
                     {resolved.length > 0 && (
                         <>
-                            <Text style={s.sectionHeading}>Reviewed</Text>
+                            <Text style={s.sectionHeading}>{t(language, 'reviewedLabel')}</Text>
                             {resolved.map(b => renderBillCard(b, false))}
                         </>
                     )}

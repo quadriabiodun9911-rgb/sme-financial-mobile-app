@@ -26,6 +26,7 @@ import { computeLedgerReconciliation } from '../utils/ledgerReconciliation';
 import { localDateStr } from '../utils/localDate';
 import { Account, AccountType, JournalLine } from '../types';
 import { formatCurrency } from '../utils/finance';
+import { t, TranslationKey, Language } from '../utils/i18n';
 
 function fmt(currency: string, value: number): string {
     const sign = value < 0 ? '-' : '';
@@ -35,15 +36,19 @@ function fmt(currency: string, value: number): string {
     return `${sign}${formatCurrency(abs, currency)}`;
 }
 
-const TYPE_LABELS: Record<AccountType, string> = {
-    asset: 'Assets', liability: 'Liabilities', equity: 'Equity', revenue: 'Revenue', expense: 'Expenses',
+const TYPE_LABEL_KEYS: Record<AccountType, TranslationKey> = {
+    asset: 'assets', liability: 'liabilitiesLabel', equity: 'equityLabel', revenue: 'revenueLabel', expense: 'totalExpenses',
 };
 const TYPE_ORDER: AccountType[] = ['asset', 'liability', 'equity', 'revenue', 'expense'];
 
-const SOURCE_LABELS: Record<string, string> = {
-    transaction: 'Transaction', invoice: 'Invoice', bill: 'Bill',
-    payroll: 'Payroll', loan_payment: 'Loan Payment', inventory: 'Inventory', manual: 'Manual',
+const SOURCE_LABEL_KEYS: Record<string, TranslationKey> = {
+    transaction: 'sourceTransactionLabel', invoice: 'sourceInvoiceLabel', bill: 'sourceBillLabel',
+    payroll: 'navPayroll', loan_payment: 'sourceLoanPaymentLabel', inventory: 'navInventory', manual: 'sourceManualLabel',
 };
+function sourceLabel(language: Language, source: string): string {
+    const key = SOURCE_LABEL_KEYS[source];
+    return key ? t(language, key) : source;
+}
 
 interface DraftLine { accountId: string; side: 'debit' | 'credit'; amount: string }
 
@@ -64,6 +69,7 @@ function SectionCard({ icon, title, subtitle, children }: { icon: string; title:
 
 export default function GeneralLedgerScreen() {
     const { accounts, journalEntries, postManualJournalEntry, settings, userRole, transactions, badDebtProvisions, receivableWriteOffs } = useApp();
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const cur = settings.currency || '';
     const canWrite = canWriteBusinessData(userRole);
     const { width: windowWidth } = useWindowDimensions();
@@ -95,7 +101,7 @@ export default function GeneralLedgerScreen() {
         () => [...journalEntries].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
         [journalEntries]
     );
-    const accountName = (id: string) => accounts.find(a => a.id === id)?.name ?? 'Unknown account';
+    const accountName = (id: string) => accounts.find(a => a.id === id)?.name ?? t(language, 'unknownAccountLabel');
 
     // --- New Journal Entry form state ---
     const [showForm, setShowForm] = useState(false);
@@ -131,11 +137,11 @@ export default function GeneralLedgerScreen() {
 
     const handlePost = () => {
         if (postingEntryRef.current) return;
-        if (!memo.trim()) { setPostError('Add a memo describing this entry.'); return; }
-        if (!draftBalanced) { setPostError('Debits and credits must be equal before this can be posted.'); return; }
+        if (!memo.trim()) { setPostError(t(language, 'addMemoError')); return; }
+        if (!draftBalanced) { setPostError(t(language, 'debitsCreditsEqualError')); return; }
         postingEntryRef.current = true;
         const result = postManualJournalEntry(date, memo.trim(), draftLines);
-        if (!result.ok) { setPostError(result.error ?? 'Could not post this entry.'); postingEntryRef.current = false; return; }
+        if (!result.ok) { setPostError(result.error ?? t(language, 'couldNotPostEntryError')); postingEntryRef.current = false; return; }
         setShowForm(false);
         resetForm();
     };
@@ -145,23 +151,23 @@ export default function GeneralLedgerScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={{ paddingBottom: 48 }}>
                 <View style={s.pad}>
-                    <Text style={s.title}>General Ledger</Text>
+                    <Text style={s.title}>{t(language, 'navGeneralLedger')}</Text>
                     <Text style={s.subtitle}>
-                        Every journal entry posted from your everyday records, and the Trial Balance it rolls up to.
+                        {t(language, 'ledgerSubtitle')}
                     </Text>
 
                     {/* Trial Balance */}
-                    <SectionCard icon="bar-chart-2" title="Trial Balance" subtitle="Every account's net position, grouped by type">
+                    <SectionCard icon="bar-chart-2" title={t(language, 'trialBalanceTitle')} subtitle={t(language, 'trialBalanceSubtitle')}>
                         {trialBalance.every(r => r.debitBalance === 0 && r.creditBalance === 0) ? (
                             <View style={s.emptyBox}>
                                 <Icon name="inbox" size={18} color={Colors.textMuted} />
-                                <Text style={s.emptyText}>No journal entries posted yet — this fills in as you record transactions, invoices, bills, and payroll.</Text>
+                                <Text style={s.emptyText}>{t(language, 'noEntriesYetText')}</Text>
                             </View>
                         ) : (
                             <>
-                                {TYPE_ORDER.filter(t => rowsByType.has(t)).map(type => (
+                                {TYPE_ORDER.filter(ty => rowsByType.has(ty)).map(type => (
                                     <View key={type} style={s.tbGroup}>
-                                        <Text style={s.tbGroupTitle}>{TYPE_LABELS[type]}</Text>
+                                        <Text style={s.tbGroupTitle}>{t(language, TYPE_LABEL_KEYS[type])}</Text>
                                         {rowsByType.get(type)!.map(row => (
                                             <View key={row.accountId} style={s.tbRow}>
                                                 <Text style={s.tbAccount} numberOfLines={1}>{row.code} · {row.name}</Text>
@@ -172,14 +178,14 @@ export default function GeneralLedgerScreen() {
                                     </View>
                                 ))}
                                 <View style={s.tbTotalRow}>
-                                    <Text style={s.tbTotalLabel}>Total</Text>
+                                    <Text style={s.tbTotalLabel}>{t(language, 'totalWord')}</Text>
                                     <Text style={s.tbTotalValue}>{fmt(cur, totalDebit)}</Text>
                                     <Text style={s.tbTotalValue}>{fmt(cur, totalCredit)}</Text>
                                 </View>
                                 {Math.abs(totalDebit - totalCredit) > 0.01 && (
                                     <View style={s.warnBox}>
                                         <Icon name="alert-triangle" size={16} color={Colors.warning} />
-                                        <Text style={s.warnText}>Debits and credits don't match — this shouldn't happen; every entry is checked before posting.</Text>
+                                        <Text style={s.warnText}>{t(language, 'debitsCreditsMismatchText')}</Text>
                                     </View>
                                 )}
                             </>
@@ -191,8 +197,8 @@ export default function GeneralLedgerScreen() {
                     {reconciliation.hasLedgerData && (
                         <SectionCard
                             icon={reconciliation.allMatch ? 'check-circle' : 'alert-triangle'}
-                            title="Reconciliation"
-                            subtitle={`Ledger vs. your statements, as of today -- ${reconciliation.allMatch ? 'everything ties out' : 'a difference needs a look'}`}
+                            title={t(language, 'navReconciliation')}
+                            subtitle={`${t(language, 'reconciliationSubtitlePrefix')} ${reconciliation.allMatch ? t(language, 'reconciliationAllMatchText') : t(language, 'reconciliationNeedsLookText')}`}
                         >
                             {reconciliation.checks.map(c => (
                                 <View key={c.id} style={s.reconRow}>
@@ -201,11 +207,11 @@ export default function GeneralLedgerScreen() {
                                         <Text style={s.reconLabel}>{c.label}</Text>
                                     </View>
                                     <View style={s.reconValuesRow}>
-                                        <Text style={s.reconValueText}>Ledger: {fmt(cur, c.ledgerAmount)}</Text>
-                                        <Text style={s.reconValueText}>Statement: {fmt(cur, c.statementAmount)}</Text>
+                                        <Text style={s.reconValueText}>{t(language, 'ledgerColonLabel')} {fmt(cur, c.ledgerAmount)}</Text>
+                                        <Text style={s.reconValueText}>{t(language, 'statementColonLabel')} {fmt(cur, c.statementAmount)}</Text>
                                     </View>
                                     {!c.matches && (
-                                        <Text style={s.reconDiffText}>Off by {fmt(cur, Math.abs(c.difference))}</Text>
+                                        <Text style={s.reconDiffText}>{t(language, 'offByLabel')} {fmt(cur, Math.abs(c.difference))}</Text>
                                     )}
                                 </View>
                             ))}
@@ -216,11 +222,11 @@ export default function GeneralLedgerScreen() {
                     )}
 
                     {/* Journal Entries */}
-                    <SectionCard icon="list" title="Journal Entries" subtitle="Most recent 20, newest first">
+                    <SectionCard icon="list" title={t(language, 'journalEntriesTitle')} subtitle={t(language, 'journalEntriesSubtitle')}>
                         {recentEntries.length === 0 ? (
                             <View style={s.emptyBox}>
                                 <Icon name="inbox" size={18} color={Colors.textMuted} />
-                                <Text style={s.emptyText}>Nothing posted yet.</Text>
+                                <Text style={s.emptyText}>{t(language, 'nothingPostedYetText')}</Text>
                             </View>
                         ) : (
                             recentEntries.map(entry => (
@@ -230,15 +236,15 @@ export default function GeneralLedgerScreen() {
                                             <Text style={s.jeMemo} numberOfLines={1}>{entry.memo}</Text>
                                             <View style={[s.jeBadge, entry.postedBy === 'bookkeeper' && s.jeBadgeManual]}>
                                                 <Text style={[s.jeBadgeText, entry.postedBy === 'bookkeeper' && s.jeBadgeTextManual]}>
-                                                    {SOURCE_LABELS[entry.source] ?? entry.source}
+                                                    {sourceLabel(language, entry.source)}
                                                 </Text>
                                             </View>
-                                            {entry.reversedByEntryId && <View style={s.jeBadgeReversed}><Text style={s.jeBadgeReversedText}>Reversed</Text></View>}
+                                            {entry.reversedByEntryId && <View style={s.jeBadgeReversed}><Text style={s.jeBadgeReversedText}>{t(language, 'reversedLabel')}</Text></View>}
                                         </View>
                                         <Text style={s.jeDate}>{entry.date}</Text>
                                         {entry.lines.map((l, i) => (
                                             <Text key={i} style={s.jeLine}>
-                                                {l.debit > 0 ? `Dr ${accountName(l.accountId)} ${fmt(cur, l.debit)}` : `Cr ${accountName(l.accountId)} ${fmt(cur, l.credit)}`}
+                                                {l.debit > 0 ? `${t(language, 'drAbbrev')} ${accountName(l.accountId)} ${fmt(cur, l.debit)}` : `${t(language, 'crAbbrev')} ${accountName(l.accountId)} ${fmt(cur, l.credit)}`}
                                             </Text>
                                         ))}
                                     </View>
@@ -250,7 +256,7 @@ export default function GeneralLedgerScreen() {
                     {canWrite && (
                         <TouchableOpacity style={s.newEntryBtn} onPress={() => { postingEntryRef.current = false; setShowForm(true); }}>
                             <Icon name="plus" size={16} color="#fff" />
-                            <Text style={s.newEntryBtnText}>New Journal Entry</Text>
+                            <Text style={s.newEntryBtnText}>{t(language, 'newJournalEntryTitle')}</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -261,15 +267,15 @@ export default function GeneralLedgerScreen() {
                 <TouchableOpacity style={s.overlay} activeOpacity={1} onPress={() => setShowForm(false)} />
                 <ScrollView style={[s.sheet, constrainSheetWidth && s.sheetWide]} contentContainerStyle={{ paddingBottom: Spacing.xl }}>
                     <View style={s.sheetHandle} />
-                    <Text style={s.sheetTitle}>New Journal Entry</Text>
+                    <Text style={s.sheetTitle}>{t(language, 'newJournalEntryTitle')}</Text>
 
-                    <Text style={s.fieldLabel}>Date</Text>
+                    <Text style={s.fieldLabel}>{t(language, 'dateLabel')}</Text>
                     <TextInput style={s.input} value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" placeholderTextColor={Colors.textMuted} />
 
-                    <Text style={s.fieldLabel}>Memo</Text>
+                    <Text style={s.fieldLabel}>{t(language, 'memoLabel')}</Text>
                     <TextInput style={s.input} value={memo} onChangeText={setMemo} placeholder="What is this entry for?" placeholderTextColor={Colors.textMuted} />
 
-                    <Text style={[s.fieldLabel, { marginTop: Spacing.md }]}>Lines</Text>
+                    <Text style={[s.fieldLabel, { marginTop: Spacing.md }]}>{t(language, 'linesLabel')}</Text>
                     {lines.map((line, i) => (
                         <View key={i} style={s.lineRow}>
                             <TouchableOpacity
@@ -277,7 +283,7 @@ export default function GeneralLedgerScreen() {
                                 onPress={() => setPickerForLine(pickerForLine === i ? null : i)}
                             >
                                 <Text style={[s.lineAccountText, !line.accountId && { color: Colors.textMuted }]} numberOfLines={1}>
-                                    {line.accountId ? accountName(line.accountId) : 'Select account...'}
+                                    {line.accountId ? accountName(line.accountId) : t(language, 'selectAccountPlaceholder')}
                                 </Text>
                                 <Icon name={pickerForLine === i ? 'chevron-up' : 'chevron-down'} size={14} color={Colors.textMuted} />
                             </TouchableOpacity>
@@ -305,7 +311,7 @@ export default function GeneralLedgerScreen() {
                                             style={[s.sideBtn, line.side === side && s.sideBtnActive]}
                                             onPress={() => setLines(prev => prev.map((l, li) => (li === i ? { ...l, side } : l)))}
                                         >
-                                            <Text style={[s.sideBtnText, line.side === side && s.sideBtnTextActive]}>{side === 'debit' ? 'Dr' : 'Cr'}</Text>
+                                            <Text style={[s.sideBtnText, line.side === side && s.sideBtnTextActive]}>{side === 'debit' ? t(language, 'drAbbrev') : t(language, 'crAbbrev')}</Text>
                                         </TouchableOpacity>
                                     ))}
                                 </View>
@@ -327,14 +333,14 @@ export default function GeneralLedgerScreen() {
                     ))}
                     <TouchableOpacity style={s.addLineBtn} onPress={() => setLines(prev => [...prev, { accountId: '', side: 'debit', amount: '' }])}>
                         <Icon name="plus" size={14} color={Colors.primary} />
-                        <Text style={s.addLineBtnText}>Add line</Text>
+                        <Text style={s.addLineBtnText}>{t(language, 'addLineBtn')}</Text>
                     </TouchableOpacity>
 
                     <View style={s.balanceRow}>
-                        <Text style={s.balanceLabel}>Debits {fmt(cur, draftDebitTotal)} · Credits {fmt(cur, draftCreditTotal)}</Text>
+                        <Text style={s.balanceLabel}>{t(language, 'debitsLabel')} {fmt(cur, draftDebitTotal)} · {t(language, 'creditsLabel')} {fmt(cur, draftCreditTotal)}</Text>
                         {draftLines.length > 0 && (
                             <Text style={[s.balanceStatus, draftBalanced ? s.balanceOk : s.balanceOff]}>
-                                {draftBalanced ? 'Balanced' : 'Not balanced'}
+                                {draftBalanced ? t(language, 'balancedLabel') : t(language, 'notBalancedLabel')}
                             </Text>
                         )}
                     </View>
@@ -347,7 +353,7 @@ export default function GeneralLedgerScreen() {
                     )}
 
                     <TouchableOpacity style={[s.postBtn, !draftBalanced && s.postBtnDisabled]} onPress={handlePost} disabled={!draftBalanced}>
-                        <Text style={s.postBtnText}>Post Entry</Text>
+                        <Text style={s.postBtnText}>{t(language, 'postEntryBtn')}</Text>
                     </TouchableOpacity>
                 </ScrollView>
             </Modal>

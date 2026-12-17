@@ -6,6 +6,7 @@ import Icon from '../components/ui/Icon';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { canManageTeam } from '../utils/rolePermissions';
 import { loadRecentAuditLogs, describeAuditLog, AuditLogRecord } from '../utils/auditLog';
 import { getAuthUserId } from '../utils/storage';
@@ -25,7 +26,7 @@ function formatEntryDate(iso: string): string {
 }
 
 export default function AuditLogScreen() {
-    const { userRole } = useApp();
+    const { userRole, language } = useApp() as ReturnType<typeof useApp>;
     const [entries, setEntries] = useState<AuditLogRecord[] | null>(null);
     const [myUserId, setMyUserId] = useState<string | null>(null);
     // Owner/admin get every teammate's entries back from loadRecentAuditLogs
@@ -45,7 +46,7 @@ export default function AuditLogScreen() {
         <SafeAreaView style={styles.safe}>
             <Header />
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
-                <Text style={styles.title}>Activity Log</Text>
+                <Text style={styles.title}>{t(language, 'activityLogLabel')}</Text>
                 <Text style={styles.subtitle}>
                     {sharedVisibility
                         ? "A record of security-relevant actions across your whole team — logins, PIN changes, team changes, data exports/imports, and anyone deleting a transaction, invoice, inventory item, or bill."
@@ -59,8 +60,8 @@ export default function AuditLogScreen() {
                 ) : entries.length === 0 ? (
                     <View style={styles.emptyCard}>
                         <Icon name="shield" size={28} color={Colors.textMuted} />
-                        <Text style={styles.emptyTitle}>No Activity Yet</Text>
-                        <Text style={styles.emptyText}>Security-relevant actions on this account will show up here.</Text>
+                        <Text style={styles.emptyTitle}>{t(language, 'noActivityYetTitle')}</Text>
+                        <Text style={styles.emptyText}>{t(language, 'securityActionsWillShowHereText')}</Text>
                     </View>
                 ) : (
                     entries.map(entry => {

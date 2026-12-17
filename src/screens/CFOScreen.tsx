@@ -1,6 +1,7 @@
 import React from 'react';
 import { SafeAreaView, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
@@ -34,33 +35,33 @@ import CFOQuestionsTab from '../components/CFOQuestionsTab';
  * is now just that, renamed to say so.
  */
 export default function CFOScreen() {
-    const { transactions, setCurrentScreen, navigate } = useApp();
+    const { transactions, setCurrentScreen, navigate, language } = useApp() as ReturnType<typeof useApp>;
     const hasEnoughData = transactions.length >= 3;
 
     return (
         <SafeAreaView style={s.safe}>
             <Header />
             <TouchableOpacity style={s.backLinkRow} onPress={() => navigate('dashboard')}>
-                <Text style={s.backBtn}>← Dashboard</Text>
+                <Text style={s.backBtn}>{t(language, 'backToDashboardArrow')}</Text>
             </TouchableOpacity>
             <View style={s.headerRow}>
-                <Text style={s.screenTitle}>Ask Advisor</Text>
-                <Text style={s.screenSub}>Ask about your numbers, get a straight answer — CFO-level insight on demand</Text>
+                <Text style={s.screenTitle}>{t(language, 'navAdvisor')}</Text>
+                <Text style={s.screenSub}>{t(language, 'navAdvisorDesc')}</Text>
             </View>
 
             {!hasEnoughData && (
                 <View style={s.emptyState}>
                     <Text style={s.emptyIcon}>🧠</Text>
-                    <Text style={s.emptyTitle}>Your Advisor is ready when you are</Text>
+                    <Text style={s.emptyTitle}>{t(language, 'advisorReadyTitle')}</Text>
                     <Text style={s.emptyBody}>
-                        Add at least 3 transactions so there's something real to ask about.
+                        {t(language, 'addTransactionsToAskText')}
                     </Text>
-                    <Text style={s.emptyProgress}>{transactions.length}/3 transactions added</Text>
+                    <Text style={s.emptyProgress}>{transactions.length}{t(language, 'ofThreeTransactionsAddedSuffix')}</Text>
                     <View style={s.emptyProgressBarBg}>
                         <View style={[s.emptyProgressBarFill, { width: `${Math.min(100, (transactions.length / 3) * 100)}%` as any }]} />
                     </View>
                     <TouchableOpacity style={s.emptyBtn} onPress={() => setCurrentScreen('transactions')}>
-                        <Text style={s.emptyBtnText}>Add Transactions →</Text>
+                        <Text style={s.emptyBtnText}>{t(language, 'addTransactionsArrow')}</Text>
                     </TouchableOpacity>
                 </View>
             )}
