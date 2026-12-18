@@ -22,19 +22,26 @@ import { showAlert } from '../utils/webAlert';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { localDateStr } from '../utils/localDate';
+import { t, TranslationKey } from '../utils/i18n';
 
 const EXECUTIONS_KEY = 'quad360_tactic_executions_v1';
 const OUTCOMES_KEY = 'quad360_tactic_outcomes_v1';
 const SHOWN_TACTICS_KEY = 'quad360_tactics_shown_v1';
 
-const PROGRESS_TREND_LABEL: Record<'accelerating' | 'on-track' | 'lagging', string> = {
-  accelerating: 'Accelerating', 'on-track': 'On Track', lagging: 'Lagging',
+const PROGRESS_TREND_LABELKEY: Record<'accelerating' | 'on-track' | 'lagging', TranslationKey> = {
+  accelerating: 'progressTrendAcceleratingLabel', 'on-track': 'progressTrendOnTrackLabel', lagging: 'progressTrendLaggingLabel',
 };
 const PROGRESS_TREND_COLOR: Record<'accelerating' | 'on-track' | 'lagging', string> = {
   accelerating: Colors.income, 'on-track': Colors.primary, lagging: Colors.warning,
 };
 const PROGRESS_TREND_ICON: Record<'accelerating' | 'on-track' | 'lagging', IconName> = {
   accelerating: 'trending-up', 'on-track': 'check-circle', lagging: 'alert-triangle',
+};
+const DIFFICULTY_LABELKEY: Record<'easy' | 'medium' | 'hard', TranslationKey> = {
+  easy: 'difficultyEasyLabel', medium: 'difficultyMediumLabel', hard: 'difficultyHardLabel',
+};
+const IMPACT_TYPE_LABELKEY: Record<'revenue' | 'expense_reduction' | 'cash_improvement', TranslationKey> = {
+  revenue: 'revenueIncreaseLabel', expense_reduction: 'monthlySavingsLabel', cash_improvement: 'cashImprovementLabel',
 };
 
 // finance.income/expense/profit are all-time cumulative totals, not a
@@ -50,11 +57,11 @@ function trailingSnapshot(transactions: { type: string; amount: number; date: st
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - OUTCOME_MEASUREMENT_WINDOW_DAYS);
   const cutoffStr = localDateStr(cutoff);
-  const recent = transactions.filter(t => t.date >= cutoffStr && t.status !== 'pending' && t.status !== 'overdue');
-  const income = recent.filter(t => t.type === 'income').reduce((s, t) => s + (t.amount ?? 0), 0);
+  const recent = transactions.filter(tx => tx.date >= cutoffStr && tx.status !== 'pending' && tx.status !== 'overdue');
+  const income = recent.filter(tx => tx.type === 'income').reduce((s, tx) => s + (tx.amount ?? 0), 0);
   // Loan principal excluded so a tactic's measured "actual impact" isn't
   // thrown off by an unrelated loan payment landing inside the window.
-  const expense = recent.filter(t => t.type === 'expense').reduce((s, t) => s + (t.amount ?? 0) - (t.principalPortion || 0), 0);
+  const expense = recent.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (tx.amount ?? 0) - (tx.principalPortion || 0), 0);
   return { income, expense, profit: income - expense };
 }
 
@@ -82,7 +89,7 @@ function ProbabilityBar({ pct, color }: { pct: number; color: string }) {
 }
 
 export default function ActionTrackerScreen() {
-  const { transactions, invoices, finance, settings, setCurrentScreen, navigate, loans, inventory, assets } = useApp();
+  const { transactions, invoices, finance, settings, setCurrentScreen, navigate, loans, inventory, assets, language } = useApp() as ReturnType<typeof useApp>;
   const [activeTab, setActiveTab] = useState<'immediate' | 'shortterm' | 'strategic'>('immediate');
   const [expandedActionId, setExpandedActionId] = useState<string | null>(null);
 
@@ -343,33 +350,33 @@ export default function ActionTrackerScreen() {
         {/* Title */}
         <View style={styles.titleRow}>
           <Icon name="zap" size={20} color={Colors.textPrimary} />
-          <Text style={styles.title}>Action Tracker</Text>
+          <Text style={styles.title}>{t(language, 'actionTrackerTitle')}</Text>
         </View>
-        <Text style={styles.subtitle}>Prioritized tactics to reach your goals</Text>
+        <Text style={styles.subtitle}>{t(language, 'actionTrackerSubtitle')}</Text>
 
         {/* Total Impact Banner */}
         <View style={styles.impactBanner}>
           <View style={styles.impactBannerTextRow}>
             <Icon name="dollar-sign" size={13} color={Colors.textSecondary} />
             <Text style={styles.impactBannerText}>
-              {actionPlan.immediateActions.length + actionPlan.shortTermActions.length + actionPlan.strategicActions.length} tactics identified across this week, this month, and this quarter
+              {actionPlan.immediateActions.length + actionPlan.shortTermActions.length + actionPlan.strategicActions.length} {t(language, 'tacticsIdentifiedAcrossSuffix')}
             </Text>
           </View>
           <Text style={styles.impactBannerValue}>
-            +{formatCurrency(actionPlan.estimatedTotalImpact, settings.currency)} potential
+            +{formatCurrency(actionPlan.estimatedTotalImpact, settings.currency)} {t(language, 'potentialSuffix')}
           </Text>
           {(inProgressCount > 0 || completedCount > 0) && (
             <View style={styles.impactBannerTrackedRow}>
               {completedCount > 0 && (
                 <View style={styles.trackedItem}>
                   <Icon name="check-circle" size={11} color={Colors.textSecondary} />
-                  <Text style={styles.impactBannerTracked}>{completedCount} completed</Text>
+                  <Text style={styles.impactBannerTracked}>{completedCount} {t(language, 'completedSuffix')}</Text>
                 </View>
               )}
               {inProgressCount > 0 && (
                 <View style={styles.trackedItem}>
                   <View style={styles.progressDot} />
-                  <Text style={styles.impactBannerTracked}>{inProgressCount} in progress</Text>
+                  <Text style={styles.impactBannerTracked}>{inProgressCount} {t(language, 'inProgressSuffix')}</Text>
                 </View>
               )}
             </View>
@@ -387,7 +394,7 @@ export default function ActionTrackerScreen() {
           <View style={styles.trackRecordCard}>
             <View style={[styles.titleRow, { marginBottom: 3 }]}>
               <Icon name="zap" size={15} color={Colors.textPrimary} />
-              <Text style={styles.trackRecordTitle}>Does This Actually Change What You Do?</Text>
+              <Text style={styles.trackRecordTitle}>{t(language, 'doesThisChangeWhatYouDoTitle')}</Text>
             </View>
             <Text style={styles.trackRecordSub}>
               You've acted on {conversion.actedOn} of {conversion.shown} recommendation{conversion.shown === 1 ? '' : 's'} we've surfaced
@@ -403,20 +410,20 @@ export default function ActionTrackerScreen() {
           <View style={styles.trackRecordCard}>
             <View style={[styles.titleRow, { marginBottom: 3 }]}>
               <Icon name="activity" size={15} color={Colors.textPrimary} />
-              <Text style={styles.trackRecordTitle}>Overall Progress</Text>
+              <Text style={styles.trackRecordTitle}>{t(language, 'overallProgressTitle')}</Text>
             </View>
             <View style={styles.progressHeaderRow}>
               <Text style={styles.progressPct}>{progressTracker.overallProgress}%</Text>
               <View style={[styles.trendBadge, { backgroundColor: PROGRESS_TREND_COLOR[progressTracker.progressTrend] + '22' }]}>
                 <Icon name={PROGRESS_TREND_ICON[progressTracker.progressTrend]} size={12} color={PROGRESS_TREND_COLOR[progressTracker.progressTrend]} />
                 <Text style={[styles.trendBadgeText, { color: PROGRESS_TREND_COLOR[progressTracker.progressTrend] }]}>
-                  {PROGRESS_TREND_LABEL[progressTracker.progressTrend]}
+                  {t(language, PROGRESS_TREND_LABELKEY[progressTracker.progressTrend])}
                 </Text>
               </View>
             </View>
             <Text style={styles.trackRecordSub}>
-              {progressTracker.completedTactics} completed · {progressTracker.activeTactics} in progress
-              {progressTracker.abandonedTactics > 0 ? ` · ${progressTracker.abandonedTactics} abandoned` : ''}
+              {progressTracker.completedTactics} {t(language, 'completedSuffix')} · {progressTracker.activeTactics} {t(language, 'inProgressSuffix')}
+              {progressTracker.abandonedTactics > 0 ? ` · ${progressTracker.abandonedTactics} ${t(language, 'abandonedSuffix')}` : ''}
             </Text>
             {progressTracker.recommendedAdjustments.slice(0, 2).map((rec, i) => (
               // The trend badge above already carries the icon for this --
@@ -433,7 +440,7 @@ export default function ActionTrackerScreen() {
           <View style={styles.trackRecordCard}>
             <View style={[styles.titleRow, { marginBottom: 3 }]}>
               <Icon name="trending-up" size={15} color={Colors.textPrimary} />
-              <Text style={styles.trackRecordTitle}>What's Worked For You Before</Text>
+              <Text style={styles.trackRecordTitle}>{t(language, 'whatsWorkedForYouBeforeTitle')}</Text>
             </View>
             <Text style={styles.trackRecordSub}>
               {succeededOutcomes.length} of {outcomes.length} completed tactic{outcomes.length === 1 ? '' : 's'} hit at least 60% of its target impact.
@@ -454,13 +461,13 @@ export default function ActionTrackerScreen() {
                   </Text>
                   {o.healthDelta !== undefined && (
                     <Text style={[styles.trackRecordHealth, { color: o.healthDelta >= 0 ? Colors.income : Colors.expense }]}>
-                      Business health: {o.healthBefore} → {o.healthAfter} ({o.healthDelta >= 0 ? '+' : ''}{o.healthDelta})
+                      {t(language, 'businessHealthColonLabel')} {o.healthBefore} → {o.healthAfter} ({o.healthDelta >= 0 ? '+' : ''}{o.healthDelta})
                     </Text>
                   )}
                 </View>
               </View>
             ))}
-            <NextStepLink text="See this reflected in your Business Health Score" onPress={() => setCurrentScreen('scoreboard')} />
+            <NextStepLink text={t(language, 'seeReflectedInBusinessHealthScoreLink')} onPress={() => setCurrentScreen('scoreboard')} />
           </View>
         )}
 
@@ -473,7 +480,7 @@ export default function ActionTrackerScreen() {
             <View style={styles.tabLabelRow}>
               <Icon name="alert-circle" size={11} color={activeTab === 'immediate' ? '#fff' : Colors.textSecondary} />
               <Text style={[styles.tabLabel, activeTab === 'immediate' && styles.tabLabelActive]}>
-                Immediate
+                {t(language, 'immediateTabLabel')}
               </Text>
             </View>
             <Text style={[styles.tabCount, activeTab === 'immediate' && styles.tabCountActive]}>
@@ -488,7 +495,7 @@ export default function ActionTrackerScreen() {
             <View style={styles.tabLabelRow}>
               <Icon name="calendar" size={11} color={activeTab === 'shortterm' ? '#fff' : Colors.textSecondary} />
               <Text style={[styles.tabLabel, activeTab === 'shortterm' && styles.tabLabelActive]}>
-                This Month
+                {t(language, 'thisMonthLabel')}
               </Text>
             </View>
             <Text style={[styles.tabCount, activeTab === 'shortterm' && styles.tabCountActive]}>
@@ -503,7 +510,7 @@ export default function ActionTrackerScreen() {
             <View style={styles.tabLabelRow}>
               <Icon name="target" size={11} color={activeTab === 'strategic' ? '#fff' : Colors.textSecondary} />
               <Text style={[styles.tabLabel, activeTab === 'strategic' && styles.tabLabelActive]}>
-                Quarter
+                {t(language, 'quarterTabLabel')}
               </Text>
             </View>
             <Text style={[styles.tabCount, activeTab === 'strategic' && styles.tabCountActive]}>
@@ -536,10 +543,10 @@ export default function ActionTrackerScreen() {
                       <View style={styles.actionItemMeta}>
                         <View style={[styles.difficultyBadge, { backgroundColor: getDifficultyColor(action.difficulty) + '22', borderColor: getDifficultyColor(action.difficulty) }]}>
                           <Text style={[styles.difficultyText, { color: getDifficultyColor(action.difficulty) }]}>
-                            {action.difficulty}
+                            {t(language, DIFFICULTY_LABELKEY[action.difficulty])}
                           </Text>
                         </View>
-                        <Text style={styles.timeframeText}>{action.timelineWeeks} weeks</Text>
+                        <Text style={styles.timeframeText}>{action.timelineWeeks} {t(language, 'weeksSuffix')}</Text>
                         {executions[action.id] && (
                           <View style={[styles.statusBadge, { backgroundColor: (executions[action.id].status === 'completed' ? Colors.income : Colors.primary) + '22' }]}>
                             <View style={styles.statusBadgeRow}>
@@ -549,7 +556,7 @@ export default function ActionTrackerScreen() {
                                 color={executions[action.id].status === 'completed' ? Colors.income : Colors.primary}
                               />
                               <Text style={[styles.statusBadgeText, { color: executions[action.id].status === 'completed' ? Colors.income : Colors.primary }]}>
-                                {executions[action.id].status === 'completed' ? `Completed` : `${executions[action.id].progressPercentage}% in progress`}
+                                {executions[action.id].status === 'completed' ? t(language, 'completedStatusBadgeLabel') : `${executions[action.id].progressPercentage}${t(language, 'pctInProgressSuffix')}`}
                               </Text>
                             </View>
                           </View>
@@ -566,22 +573,22 @@ export default function ActionTrackerScreen() {
                 {expandedActionId === action.id && (
                   <View style={styles.actionItemDetails}>
                     <View style={styles.detailSection}>
-                      <Text style={styles.detailLabel}>Description</Text>
+                      <Text style={styles.detailLabel}>{t(language, 'descriptionFieldLabel')}</Text>
                       <Text style={styles.detailText}>{action.description}</Text>
                     </View>
 
                     <View style={styles.detailSection}>
-                      <Text style={styles.detailLabel}>Expected Impact</Text>
+                      <Text style={styles.detailLabel}>{t(language, 'expectedImpactLabel')}</Text>
                       <Text style={[styles.detailValue, { color: action.impactType === 'revenue' ? Colors.income : Colors.expense }]}>
                         +{formatCurrency(action.expectedImpact, settings.currency)}
                       </Text>
                       <Text style={styles.detailSubtext}>
-                        {action.impactType === 'revenue' ? 'Revenue increase' : action.impactType === 'expense_reduction' ? 'Monthly savings' : 'Cash improvement'}
+                        {t(language, IMPACT_TYPE_LABELKEY[action.impactType])}
                       </Text>
                     </View>
 
                     <View style={styles.detailSection}>
-                      <Text style={styles.detailLabel}>Rationale</Text>
+                      <Text style={styles.detailLabel}>{t(language, 'rationaleLabel')}</Text>
                       <Text style={styles.detailText}>{action.rationale}</Text>
                     </View>
 
@@ -590,7 +597,7 @@ export default function ActionTrackerScreen() {
                         <View style={styles.detailLabelRow}>
                           <Icon name={action.pastAttempt.succeeded ? 'check-circle' : 'alert-triangle'} size={11} color={action.pastAttempt.succeeded ? Colors.income : Colors.warning} />
                           <Text style={[styles.detailLabel, { color: action.pastAttempt.succeeded ? Colors.income : Colors.warning }]}>
-                            You tried this before
+                            {t(language, 'youTriedThisBeforeLabel')}
                           </Text>
                         </View>
                         <Text style={styles.detailText}>
@@ -602,7 +609,7 @@ export default function ActionTrackerScreen() {
                     )}
 
                     <View style={styles.detailSection}>
-                      <Text style={styles.detailLabel}>Steps ({action.steps.length})</Text>
+                      <Text style={styles.detailLabel}>{t(language, 'stepsLabel')} ({action.steps.length})</Text>
                       {action.steps.map((step, stepIdx) => (
                         <View key={stepIdx} style={styles.stepItem}>
                           <Text style={styles.stepNumber}>{stepIdx + 1}.</Text>
@@ -612,13 +619,13 @@ export default function ActionTrackerScreen() {
                     </View>
 
                     <View style={styles.detailSection}>
-                      <Text style={styles.detailLabel}>Success Probability</Text>
+                      <Text style={styles.detailLabel}>{t(language, 'successProbabilityLabel')}</Text>
                       <ProbabilityBar
                         pct={action.successProbability * 100}
                         color={action.successProbability > 0.7 ? Colors.income : action.successProbability > 0.4 ? Colors.warning : Colors.expense}
                       />
                       <Text style={styles.probabilityText}>
-                        {(action.successProbability * 100).toFixed(0)}% likely to succeed
+                        {(action.successProbability * 100).toFixed(0)}{t(language, 'pctLikelyToSucceedSuffix')}
                       </Text>
                       {communityStats && expandedActionId === action.id && (
                         <Text style={styles.communityStatText}>
@@ -632,7 +639,7 @@ export default function ActionTrackerScreen() {
                       <View style={[styles.detailSection, { backgroundColor: Colors.expense + '12', borderLeftWidth: 3, borderLeftColor: Colors.expense }]}>
                         <View style={styles.detailLabelRow}>
                           <Icon name="alert-triangle" size={11} color={Colors.expense} />
-                          <Text style={[styles.detailLabel, { color: Colors.expense }]}>Potential Blockers</Text>
+                          <Text style={[styles.detailLabel, { color: Colors.expense }]}>{t(language, 'potentialBlockersLabel')}</Text>
                         </View>
                         {action.blockers.map((blocker, idx) => (
                           <Text key={idx} style={styles.blockerText}>• {blocker}</Text>
@@ -646,12 +653,12 @@ export default function ActionTrackerScreen() {
                         <View style={[styles.detailSection, { backgroundColor: Colors.primary + '12', borderLeftWidth: 3, borderLeftColor: Colors.primary }]}>
                           <View style={styles.detailLabelRow}>
                             <Icon name="link" size={11} color={Colors.primary} />
-                            <Text style={[styles.detailLabel, { color: Colors.primary }]}>Prerequisite</Text>
+                            <Text style={[styles.detailLabel, { color: Colors.primary }]}>{t(language, 'prerequisiteLabel')}</Text>
                           </View>
-                          <Text style={styles.detailText}>Complete this first: {prereq?.tactic.title || action.prerequisite}</Text>
+                          <Text style={styles.detailText}>{t(language, 'completeThisFirstPrefix')} {prereq?.tactic.title || action.prerequisite}</Text>
                           {prereq && (
                             <NextStepLink
-                              text={`Go to "${prereq.tactic.title}"`}
+                              text={`${t(language, 'goToQuotedPrefix')} "${prereq.tactic.title}"`}
                               onPress={() => { setActiveTab(prereq.tab); setExpandedActionId(prereq.tactic.id); }}
                             />
                           )}
@@ -661,7 +668,7 @@ export default function ActionTrackerScreen() {
 
                     {action.screen && (
                       <NextStepLink
-                        text={action.actionLabel || 'Go do this'}
+                        text={action.actionLabel || t(language, 'goDoThisBtn')}
                         emphasis="button"
                         onPress={() => navigate(action.screen!, { ...action.screenParams, focusTask: action.title })}
                       />
@@ -678,18 +685,18 @@ export default function ActionTrackerScreen() {
                       >
                         <View style={styles.btnIconRow}>
                           <Icon name="play" size={12} color="#fff" />
-                          <Text style={styles.startButtonText}>Start This Action</Text>
+                          <Text style={styles.startButtonText}>{t(language, 'startThisActionBtn')}</Text>
                         </View>
                       </TouchableOpacity>
                     ) : executions[action.id].status !== 'completed' ? (
                       <View style={styles.trackRow}>
                         <TouchableOpacity style={styles.trackBtn} onPress={() => advanceTracking(action, 50)}>
-                          <Text style={styles.trackBtnText}>Halfway There</Text>
+                          <Text style={styles.trackBtnText}>{t(language, 'halfwayThereBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={[styles.trackBtn, styles.trackBtnComplete]} onPress={() => advanceTracking(action, 100)}>
                           <View style={styles.btnIconRow}>
                             <Icon name="check" size={12} color="#fff" />
-                            <Text style={[styles.trackBtnText, { color: '#fff' }]}>Mark Complete</Text>
+                            <Text style={[styles.trackBtnText, { color: '#fff' }]}>{t(language, 'markCompleteBtn')}</Text>
                           </View>
                         </TouchableOpacity>
                       </View>
@@ -697,7 +704,7 @@ export default function ActionTrackerScreen() {
                       <View style={styles.completedBanner}>
                         <View style={styles.btnIconRow}>
                           <Icon name="check-circle" size={13} color={Colors.income} />
-                          <Text style={styles.completedBannerText}>Completed — impact measured, see Track Record above.</Text>
+                          <Text style={styles.completedBannerText}>{t(language, 'completedImpactMeasuredText')}</Text>
                         </View>
                       </View>
                     ) : (
@@ -716,8 +723,8 @@ export default function ActionTrackerScreen() {
             ))
           ) : (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyStateText}>No actions in this timeframe</Text>
-              <Text style={styles.emptyStateSubtext}>Check another period</Text>
+              <Text style={styles.emptyStateText}>{t(language, 'noActionsInThisTimeframeText')}</Text>
+              <Text style={styles.emptyStateSubtext}>{t(language, 'checkAnotherPeriodText')}</Text>
             </View>
           )}
         </View>
@@ -726,34 +733,34 @@ export default function ActionTrackerScreen() {
         <View style={styles.section}>
           <View style={[styles.titleRow, { marginBottom: Spacing.md }]}>
             <Icon name="bar-chart-2" size={14} color={Colors.textPrimary} />
-            <Text style={styles.sectionTitle}>Key Metrics to Monitor</Text>
+            <Text style={styles.sectionTitle}>{t(language, 'keyMetricsToMonitorTitle')}</Text>
           </View>
           <View style={styles.metricsToTrack}>
             <View style={styles.metricToTrackBox}>
               <View style={styles.metricToTrackIconWrap}>
                 <Icon name="dollar-sign" size={22} color={Colors.textMuted} />
               </View>
-              <Text style={styles.metricToTrackName}>Cash Position</Text>
+              <Text style={styles.metricToTrackName}>{t(language, 'cashPositionLabel')}</Text>
               <Text style={styles.metricToTrackValue}>{formatCurrency(finance.cashBalance, settings.currency)}</Text>
             </View>
             <View style={styles.metricToTrackBox}>
               <View style={styles.metricToTrackIconWrap}>
                 <Icon name="trending-up" size={22} color={Colors.textMuted} />
               </View>
-              <Text style={styles.metricToTrackName}>Runway</Text>
-              <Text style={styles.metricToTrackValue}>{Number.isFinite(cashRunwayDays) ? cashRunwayDays : '∞'} days</Text>
+              <Text style={styles.metricToTrackName}>{t(language, 'runwayLabel')}</Text>
+              <Text style={styles.metricToTrackValue}>{Number.isFinite(cashRunwayDays) ? cashRunwayDays : '∞'} {t(language, 'daysSuffix')}</Text>
             </View>
             <View style={styles.metricToTrackBox}>
               <View style={styles.metricToTrackIconWrap}>
                 <Icon name="bar-chart-2" size={22} color={Colors.textMuted} />
               </View>
-              <Text style={styles.metricToTrackName}>Profit</Text>
+              <Text style={styles.metricToTrackName}>{t(language, 'statProfit')}</Text>
               <Text style={[styles.metricToTrackValue, { color: finance.profit > 0 ? Colors.income : Colors.expense }]}>
                 {formatCurrency(finance.profit, settings.currency)}
               </Text>
             </View>
           </View>
-          <NextStepLink text="See these numbers projected forward" onPress={() => setCurrentScreen('cashflow')} />
+          <NextStepLink text={t(language, 'seeNumbersProjectedForwardLink')} onPress={() => setCurrentScreen('cashflow')} />
         </View>
       </ScrollView>
       <FooterNav />

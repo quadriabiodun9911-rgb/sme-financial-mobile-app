@@ -32,42 +32,43 @@ import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Icon, { IconName } from '../components/ui/Icon';
 import QuickHealthCheckWidget from '../components/QuickHealthCheckWidget';
+import { t, TranslationKey } from '../utils/i18n';
 
 // Feather icons (via Icon.tsx), not emoji -- emoji renders inconsistently
 // across OS/browser combinations and reads as an unpolished, hobbyist
 // choice on a marketing page. Same icon set the rest of the app uses.
-const JOURNEY_STEPS: { icon: IconName; title: string; desc: string; loopDesc: string }[] = [
-    { icon: 'edit-3', title: 'Data', desc: 'Sales, expenses, invoices, payments, and cash flows — the everyday record of the business.', loopDesc: 'The everyday record of the business.' },
-    { icon: 'search', title: 'Diagnose', desc: "What's actually driving a number — the real root cause, not just that it moved.", loopDesc: 'The real root cause, not just that it moved.' },
-    { icon: 'activity', title: 'Understand', desc: "The true state of the business today — profit, cash flow, who owes you, what's slipping.", loopDesc: 'The true state of the business today.' },
-    { icon: 'compass', title: 'Anticipate', desc: 'Where cash, risk, and growth are headed before they become a problem.', loopDesc: 'Where cash and risk are headed next.' },
-    { icon: 'git-branch', title: 'Decide', desc: 'What to do next, and what happens if you do it — checked before you commit.', loopDesc: 'What happens if you do it — checked first.' },
-    { icon: 'play', title: 'Act', desc: 'Put the decision into practice — a budget, a goal, a change to how the business runs.', loopDesc: 'Put the decision into practice.' },
-    { icon: 'trending-up', title: 'Improve', desc: "Track whether it actually worked, and adjust the plan when it didn't.", loopDesc: 'Track whether it actually worked.' },
-    { icon: 'dollar-sign', title: 'Fund', desc: 'Financing matched to what the business can now prove, not what it asks for.', loopDesc: 'Financing matched to what you can prove.' },
+const JOURNEY_STEPS: { icon: IconName; titleKey: TranslationKey; desc: string; loopDesc: string }[] = [
+    { icon: 'edit-3', titleKey: 'journeyDataTitle', desc: 'Sales, expenses, invoices, payments, and cash flows — the everyday record of the business.', loopDesc: 'The everyday record of the business.' },
+    { icon: 'search', titleKey: 'journeyDiagnoseTitle', desc: "What's actually driving a number — the real root cause, not just that it moved.", loopDesc: 'The real root cause, not just that it moved.' },
+    { icon: 'activity', titleKey: 'sectionUnderstand', desc: "The true state of the business today — profit, cash flow, who owes you, what's slipping.", loopDesc: 'The true state of the business today.' },
+    { icon: 'compass', titleKey: 'sectionAnticipate', desc: 'Where cash, risk, and growth are headed before they become a problem.', loopDesc: 'Where cash and risk are headed next.' },
+    { icon: 'git-branch', titleKey: 'sectionDecide', desc: 'What to do next, and what happens if you do it — checked before you commit.', loopDesc: 'What happens if you do it — checked first.' },
+    { icon: 'play', titleKey: 'journeyActTitle', desc: 'Put the decision into practice — a budget, a goal, a change to how the business runs.', loopDesc: 'Put the decision into practice.' },
+    { icon: 'trending-up', titleKey: 'journeyImproveTitle', desc: "Track whether it actually worked, and adjust the plan when it didn't.", loopDesc: 'Track whether it actually worked.' },
+    { icon: 'dollar-sign', titleKey: 'sectionFund', desc: 'Financing matched to what the business can now prove, not what it asks for.', loopDesc: 'Financing matched to what you can prove.' },
 ];
 
 // One tool working off one shared ledger, not eight disconnected screens --
 // a representative slice of what's actually in the app, not the full
 // feature list (Goals/Insights/Advisor/Scoreboard etc. all left out
 // deliberately so this stays scannable).
-const FEATURE_ITEMS: { icon: IconName; title: string; desc: string }[] = [
-    { icon: 'droplet', title: 'Cash Flow & Runway', desc: 'Real-time runway, a 13-week forecast, and stress-testing against inflation or FX shocks.' },
-    { icon: 'package', title: 'Inventory', desc: 'FIFO costing, batch and expiry tracking, and reorder intelligence.' },
-    { icon: 'file-text', title: 'Invoicing & Collections', desc: 'Automatic aging and a live who-owes-you dashboard.' },
-    { icon: 'users', title: 'Payroll', desc: 'Scheduled runs, reminders, and labor-cost intelligence.' },
-    { icon: 'sliders', title: 'Budgeting & Forecasting', desc: 'Rolling forecasts, a budget health score, and what-if scenarios.' },
-    { icon: 'credit-card', title: 'Credit Worthiness', desc: "The Five C's of Credit, computed from real activity." },
-    { icon: 'search', title: 'Financing Marketplace', desc: 'Matched to lenders who actually fit — not one blind application.' },
-    { icon: 'smartphone', title: 'Quick Capture', desc: 'WhatsApp, voice notes, or a receipt photo — no typing required.' },
-    { icon: 'shield', title: 'Margin Watch', desc: 'Supplier price pressure, FX purchase impact, and hidden growth risk — surfaced before inflation quietly erodes your margin.' },
+const FEATURE_ITEMS: { icon: IconName; titleKey: TranslationKey; desc: string }[] = [
+    { icon: 'droplet', titleKey: 'cashFlowAndRunwayFeatureTitle', desc: 'Real-time runway, a 13-week forecast, and stress-testing against inflation or FX shocks.' },
+    { icon: 'package', titleKey: 'navInventory', desc: 'FIFO costing, batch and expiry tracking, and reorder intelligence.' },
+    { icon: 'file-text', titleKey: 'invoicingAndCollectionsFeatureTitle', desc: 'Automatic aging and a live who-owes-you dashboard.' },
+    { icon: 'users', titleKey: 'navPayroll', desc: 'Scheduled runs, reminders, and labor-cost intelligence.' },
+    { icon: 'sliders', titleKey: 'budgetingAndForecastingFeatureTitle', desc: 'Rolling forecasts, a budget health score, and what-if scenarios.' },
+    { icon: 'credit-card', titleKey: 'creditWorthinessFeatureTitle', desc: "The Five C's of Credit, computed from real activity." },
+    { icon: 'search', titleKey: 'financingMarketplaceTitle', desc: 'Matched to lenders who actually fit — not one blind application.' },
+    { icon: 'smartphone', titleKey: 'quickCaptureFeatureTitle', desc: 'WhatsApp, voice notes, or a receipt photo — no typing required.' },
+    { icon: 'shield', titleKey: 'navMarginWatch', desc: 'Supplier price pressure, FX purchase impact, and hidden growth risk — surfaced before inflation quietly erodes your margin.' },
 ];
 
-const LENDER_STEPS: { icon: IconName; title: string; desc: string }[] = [
-    { icon: 'compass', title: 'Discover', desc: 'Publish your financing products directly — reach businesses actively seeking relevant capital.' },
-    { icon: 'target', title: 'Match', desc: "Only see businesses that fit your criteria, not every applicant with every loan you don't offer." },
-    { icon: 'bar-chart-2', title: 'Assess', desc: 'A structured readiness profile per business — revenue, DSCR, history — before you ever open a file.' },
-    { icon: 'radio', title: 'Monitor', desc: "Ongoing status on what you've funded — a status, a trend, and what's flagged, for consenting borrowers." },
+const LENDER_STEPS: { icon: IconName; titleKey: TranslationKey; desc: string }[] = [
+    { icon: 'compass', titleKey: 'lenderStepDiscoverTitle', desc: 'Publish your financing products directly — reach businesses actively seeking relevant capital.' },
+    { icon: 'target', titleKey: 'lenderStepMatchTitle', desc: "Only see businesses that fit your criteria, not every applicant with every loan you don't offer." },
+    { icon: 'bar-chart-2', titleKey: 'lenderStepAssessTitle', desc: 'A structured readiness profile per business — revenue, DSCR, history — before you ever open a file.' },
+    { icon: 'radio', titleKey: 'lenderStepMonitorTitle', desc: "Ongoing status on what you've funded — a status, a trend, and what's flagged, for consenting borrowers." },
 ];
 
 // What a funded loan actually gets once it's live, beyond the four
@@ -83,7 +84,7 @@ const LOOP_RADIUS = 210;
 const LOOP_SIZE = LOOP_RADIUS * 2 + 140;
 
 export default function LandingScreen() {
-    const { navigate, enterLenderDemo } = useApp();
+    const { navigate, enterLenderDemo, language } = useApp() as ReturnType<typeof useApp>;
     const { width } = useWindowDimensions();
     const isWide = Platform.OS === 'web' && width >= 900;
     // Logo + "Blog" + "Contact" + "Log In" + "Sign Up" don't all fit on a
@@ -134,29 +135,29 @@ export default function LandingScreen() {
                         {!isNarrow && (
                             <>
                                 <TouchableOpacity onPress={goGuide} style={s.navContactBtn}>
-                                    <Text style={[s.navContactText, body('semibold')]}>How It Works</Text>
+                                    <Text style={[s.navContactText, body('semibold')]}>{t(language, 'howItWorksLabel')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity onPress={goBlog} style={s.navContactBtn}>
-                                    <Text style={[s.navContactText, body('semibold')]}>Blog</Text>
+                                    <Text style={[s.navContactText, body('semibold')]}>{t(language, 'blogTitle')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity onPress={goContact} style={s.navContactBtn}>
-                                    <Text style={[s.navContactText, body('semibold')]}>Contact</Text>
+                                    <Text style={[s.navContactText, body('semibold')]}>{t(language, 'contactNavLabel')}</Text>
                                 </TouchableOpacity>
                             </>
                         )}
                         <TouchableOpacity onPress={goLogin} style={s.navLoginBtn}>
-                            <Text style={[s.navLoginText, body('semibold')]}>Log In</Text>
+                            <Text style={[s.navLoginText, body('semibold')]}>{t(language, 'navLoginBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={() => goSignup()} style={s.navSignupBtn}>
-                            <Text style={[s.navSignupText, body('bold')]}>Sign Up</Text>
+                            <Text style={[s.navSignupText, body('bold')]}>{t(language, 'navSignupBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
 
                 <View style={[s.hero, isWide && s.heroWide]}>
-                    <Text style={[s.eyebrow, body('bold')]}>SME FINANCE CLARITY — OFFLINE-FIRST, RISK BEFORE IT HITS.</Text>
+                    <Text style={[s.eyebrow, body('bold')]}>{t(language, 'heroEyebrowLabel')}</Text>
                     <Text style={[s.headline, isWide && s.headlineWide, display('bold')]}>
-                        Stop guessing.{'\n'}Start <Text style={[s.headlineAccent, display('italic')]}>understanding</Text> your business.
+                        {t(language, 'heroHeadlineStopGuessing')}{'\n'}<Text style={[s.headlineAccent, display('italic')]}>{t(language, 'heroHeadlineStartUnderstanding')}</Text>
                     </Text>
                     <Text style={[s.subhead, isWide && s.subheadWide, body('regular')]}>
                         Most small business owners know their daily sales and expenses — but still can't answer
@@ -175,10 +176,10 @@ export default function LandingScreen() {
 
                     <View style={s.ctaRow}>
                         <TouchableOpacity onPress={() => goSignup()} style={s.ctaBtn}>
-                            <Text style={[s.ctaText, body('extrabold')]}>Get Started Free →</Text>
+                            <Text style={[s.ctaText, body('extrabold')]}>{t(language, 'getStartedFreeBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={goDemo} style={s.demoBtn}>
-                            <Text style={[s.demoText, body('bold')]}>Try Guest Mode (No sign-up needed)</Text>
+                            <Text style={[s.demoText, body('bold')]}>{t(language, 'tryGuestModeBtn')}</Text>
                         </TouchableOpacity>
                     </View>
 
@@ -192,16 +193,16 @@ export default function LandingScreen() {
                             onPress={() => Linking.openURL('https://www.producthunt.com/products/quad360')}
                         >
                             <Icon name="award" size={12} color="#DA552F" />
-                            <Text style={[s.trustChipText, body('semibold')]}>Live on Product Hunt →</Text>
+                            <Text style={[s.trustChipText, body('semibold')]}>{t(language, 'liveOnProductHuntChip')}</Text>
                         </TouchableOpacity>
-                        <View style={s.trustChip}><Text style={[s.trustChipText, body('semibold')]}>Built for SMEs across Africa & beyond</Text></View>
+                        <View style={s.trustChip}><Text style={[s.trustChipText, body('semibold')]}>{t(language, 'builtForSmesChip')}</Text></View>
                         {/* Tappable, not just a claim -- "trust me" chips are
                             worth nothing to an owner deciding whether to hand
                             over real financial data; a one-tap link to the
                             actual privacy policy at the exact moment they're
                             weighing that decision is worth something. */}
                         <TouchableOpacity style={s.trustChip} onPress={() => navigate('privacy-policy')}>
-                            <Text style={[s.trustChipText, body('semibold')]}>Your data stays private — see how →</Text>
+                            <Text style={[s.trustChipText, body('semibold')]}>{t(language, 'dataStaysPrivateChip')}</Text>
                         </TouchableOpacity>
                     </View>
 
@@ -225,7 +226,7 @@ export default function LandingScreen() {
                                 resizeMode="cover"
                             />
                         </View>
-                        <Text style={[s.heroShotCaption, body('regular')]}>The actual Quad360 dashboard — shown here with sample data.</Text>
+                        <Text style={[s.heroShotCaption, body('regular')]}>{t(language, 'heroShotCaption')}</Text>
                     </View>
                 </View>
 
@@ -239,7 +240,7 @@ export default function LandingScreen() {
                 <View style={[s.positioningCard, isWide && s.positioningCardWide]}>
                     <Text style={[s.positioningEyebrow, body('extrabold')]}>QUAD360</Text>
                     <Text style={[s.positioningHeadline, isWide && s.positioningHeadlineWide, display('bold')]}>
-                        Understand your business. Know what to do next.
+                        {t(language, 'positioningHeadline')}
                     </Text>
                     <Text style={[s.positioningBody, body('regular')]}>
                         Quad360 diagnoses your business's financial health, flags risk before it hits, and gives you
@@ -259,20 +260,20 @@ export default function LandingScreen() {
                     "diagnoses your business's financial health" can see the
                     actual diagnosis, not just the claim. */}
                 <View style={s.showcaseSection}>
-                    <Text style={[s.sectionEyebrow, body('bold')]}>SEE IT IN ACTION</Text>
-                    <Text style={[s.sectionTitle, display('semibold')]}>Not a dashboard of numbers. An answer.</Text>
+                    <Text style={[s.sectionEyebrow, body('bold')]}>{t(language, 'seeItInActionEyebrow')}</Text>
+                    <Text style={[s.sectionTitle, display('semibold')]}>{t(language, 'notADashboardTitle')}</Text>
                     <Text style={[s.sectionSubtitle, body('regular')]}>Every screen below is the real app, with sample data — nothing staged for this page.</Text>
                     <View style={[s.showcaseGrid, isWide && s.showcaseGridWide]}>
-                        {[
-                            { src: require('../../assets/landing-health-report.png'), title: 'Business Health Report', desc: "What's actually driving your score, in plain language — not just a number." },
-                            { src: require('../../assets/landing-pos-preview.png'), title: 'Built-In POS', desc: 'Ring up a sale and your books update themselves — no second entry, no reconciling later.' },
-                            { src: require('../../assets/landing-balance-sheet.png'), title: 'Real Financial Statements', desc: 'A proper Balance Sheet, generated from your transactions — not a spreadsheet you build by hand.' },
-                        ].map(item => (
-                            <View key={item.title} style={[s.showcaseCard, isWide && s.showcaseCardWide]}>
+                        {([
+                            { src: require('../../assets/landing-health-report.png'), titleKey: 'businessHealthReportTitle' as TranslationKey, desc: "What's actually driving your score, in plain language — not just a number." },
+                            { src: require('../../assets/landing-pos-preview.png'), titleKey: 'builtInPosTitle' as TranslationKey, desc: 'Ring up a sale and your books update themselves — no second entry, no reconciling later.' },
+                            { src: require('../../assets/landing-balance-sheet.png'), titleKey: 'realFinancialStatementsTitle' as TranslationKey, desc: 'A proper Balance Sheet, generated from your transactions — not a spreadsheet you build by hand.' },
+                        ]).map(item => (
+                            <View key={item.titleKey} style={[s.showcaseCard, isWide && s.showcaseCardWide]}>
                                 <View style={s.showcaseFrame}>
                                     <Image source={item.src} style={s.showcaseImage} resizeMode="cover" />
                                 </View>
-                                <Text style={[s.showcaseTitle, display('semibold')]}>{item.title}</Text>
+                                <Text style={[s.showcaseTitle, display('semibold')]}>{t(language, item.titleKey)}</Text>
                                 <Text style={[s.showcaseDesc, body('regular')]}>{item.desc}</Text>
                             </View>
                         ))}
@@ -286,11 +287,11 @@ export default function LandingScreen() {
                             cash flows — but that activity rarely becomes a clear, trusted picture of the health,
                             capacity and readiness of the business.
                         </Text>
-                        <Text style={[s.sectionTitle, display('semibold')]}>Turn business activity into financial evidence</Text>
+                        <Text style={[s.sectionTitle, display('semibold')]}>{t(language, 'turnActivityIntoEvidenceTitle')}</Text>
                         <View style={[s.bridgeFlow, isWide && s.bridgeFlowWide]}>
-                            {['Recorded activity', 'Financial history', 'Financial health score', 'Financing readiness', 'Financing opportunities'].map((step, i, arr) => (
-                                <React.Fragment key={step}>
-                                    <View style={s.bridgeStep}><Text style={[s.bridgeStepText, body('bold')]}>{step}</Text></View>
+                            {(['recordedActivityStep', 'financialHistoryStep', 'financialHealthScoreStep', 'financingReadinessStep', 'financingOpportunitiesStep'] as TranslationKey[]).map((stepKey, i, arr) => (
+                                <React.Fragment key={stepKey}>
+                                    <View style={s.bridgeStep}><Text style={[s.bridgeStepText, body('bold')]}>{t(language, stepKey)}</Text></View>
                                     {i < arr.length - 1 && <Text style={s.bridgeArrow}>{isWide ? '→' : '↓'}</Text>}
                                 </React.Fragment>
                             ))}
@@ -304,8 +305,8 @@ export default function LandingScreen() {
                 </View>
 
                 <View style={s.journeySection}>
-                    <Text style={[s.sectionEyebrow, body('bold')]}>YOUR CORE JOURNEY</Text>
-                    <Text style={[s.sectionTitle, display('semibold')]}>One continuous loop, not eight separate apps</Text>
+                    <Text style={[s.sectionEyebrow, body('bold')]}>{t(language, 'yourCoreJourneyEyebrow')}</Text>
+                    <Text style={[s.sectionTitle, display('semibold')]}>{t(language, 'oneContinuousLoopTitle')}</Text>
                     <Text style={[s.sectionSubtitle, body('regular')]}>Most SME apps stop at recording what happened. Quad360 carries it all the way to capital — then folds what happens next back into the record.</Text>
 
                     {isWide ? (
@@ -313,13 +314,13 @@ export default function LandingScreen() {
                             <View style={s.loopRing}>
                                 <View style={s.loopCenter}>
                                     <Image source={require('../../assets/icon.png')} style={s.loopCenterLogo} />
-                                    <Text style={[s.loopCenterLabel, display('semibold')]}>The Loop</Text>
+                                    <Text style={[s.loopCenterLabel, display('semibold')]}>{t(language, 'theLoopLabel')}</Text>
                                 </View>
                                 {JOURNEY_STEPS.map((step, i) => {
                                     const angle = -90 + i * 45;
                                     return (
                                         <View
-                                            key={step.title}
+                                            key={step.titleKey}
                                             style={[
                                                 s.loopNode,
                                                 { transform: [{ rotate: `${angle}deg` }, { translateY: -LOOP_RADIUS }, { rotate: `${-angle}deg` }] },
@@ -328,7 +329,7 @@ export default function LandingScreen() {
                                             <View style={s.loopNodeDot}>
                                                 <Icon name={step.icon} size={18} color={Colors.primary} />
                                             </View>
-                                            <Text style={[s.loopNodeTitle, display('semibold')]}>{step.title}</Text>
+                                            <Text style={[s.loopNodeTitle, display('semibold')]}>{t(language, step.titleKey)}</Text>
                                             <Text style={[s.loopNodeDesc, body('regular')]}>{step.loopDesc}</Text>
                                         </View>
                                     );
@@ -338,11 +339,11 @@ export default function LandingScreen() {
                     ) : (
                         <View style={s.journeyRow}>
                             {JOURNEY_STEPS.map(step => (
-                                <View key={step.title} style={s.journeyCard}>
+                                <View key={step.titleKey} style={s.journeyCard}>
                                     <View style={s.stepIconBadge}>
                                         <Icon name={step.icon} size={20} color={Colors.primary} />
                                     </View>
-                                    <Text style={[s.journeyTitle, display('semibold')]}>{step.title}</Text>
+                                    <Text style={[s.journeyTitle, display('semibold')]}>{t(language, step.titleKey)}</Text>
                                     <Text style={[s.journeyDesc, body('regular')]}>{step.desc}</Text>
                                 </View>
                             ))}
@@ -351,16 +352,16 @@ export default function LandingScreen() {
                 </View>
 
                 <View style={s.featureSection}>
-                    <Text style={[s.sectionEyebrow, body('bold')]}>WHAT'S INSIDE</Text>
-                    <Text style={[s.sectionTitle, display('semibold')]}>Built for how an SME actually runs</Text>
+                    <Text style={[s.sectionEyebrow, body('bold')]}>{t(language, 'whatsInsideEyebrow')}</Text>
+                    <Text style={[s.sectionTitle, display('semibold')]}>{t(language, 'builtForHowSmeRunsTitle')}</Text>
                     <Text style={[s.sectionSubtitle, body('regular')]}>{FEATURE_ITEMS.length} tools working off one shared ledger, not {FEATURE_ITEMS.length} disconnected apps that each need their own login.</Text>
                     <View style={[s.featureGrid, isWide && s.featureGridWide]}>
                         {FEATURE_ITEMS.map(item => (
-                            <View key={item.title} style={[s.featureCard, isWide && s.featureCardWide]}>
+                            <View key={item.titleKey} style={[s.featureCard, isWide && s.featureCardWide]}>
                                 <View style={s.stepIconBadge}>
                                     <Icon name={item.icon} size={18} color={Colors.primary} />
                                 </View>
-                                <Text style={[s.featureTitle, display('semibold')]}>{item.title}</Text>
+                                <Text style={[s.featureTitle, display('semibold')]}>{t(language, item.titleKey)}</Text>
                                 <Text style={[s.featureDesc, body('regular')]}>{item.desc}</Text>
                             </View>
                         ))}
@@ -369,9 +370,9 @@ export default function LandingScreen() {
 
                 <View style={s.lenderSection}>
                     <View style={[s.lenderInner, isWide && s.lenderInnerWide]}>
-                        <Text style={[s.lenderEyebrow, body('bold')]}>FOR BANKS · MFBS · FUNDS · DFIS</Text>
+                        <Text style={[s.lenderEyebrow, body('bold')]}>{t(language, 'forBanksMfbsFundsDfisEyebrow')}</Text>
                         <Text style={[s.lenderHeadline, isWide && s.lenderHeadlineWide, display('semibold')]}>
-                            Don't just receive SME loan applications. Understand the businesses behind them.
+                            {t(language, 'lenderHeroHeadline')}
                         </Text>
                         <Text style={[s.lenderSubhead, body('regular')]}>
                             Quad360 helps financial institutions discover, match, assess, and monitor SMEs using
@@ -381,18 +382,18 @@ export default function LandingScreen() {
 
                         <View style={[s.lenderStepRow, isWide && s.lenderStepRowWide]}>
                             {LENDER_STEPS.map(step => (
-                                <View key={step.title} style={[s.lenderStepCard, isWide && s.lenderStepCardWide]}>
+                                <View key={step.titleKey} style={[s.lenderStepCard, isWide && s.lenderStepCardWide]}>
                                     <View style={s.lenderStepIconBadge}>
                                         <Icon name={step.icon} size={20} color={Colors.secondary} />
                                     </View>
-                                    <Text style={[s.journeyTitle, display('semibold')]}>{step.title}</Text>
+                                    <Text style={[s.journeyTitle, display('semibold')]}>{t(language, step.titleKey)}</Text>
                                     <Text style={[s.journeyDesc, body('regular')]}>{step.desc}</Text>
                                 </View>
                             ))}
                         </View>
 
                         <View style={[s.lenderCallout, isWide && s.lenderCalloutWide]}>
-                            <Text style={[s.lenderCalloutTitle, display('semibold')]}>The relationship doesn't end at disbursement</Text>
+                            <Text style={[s.lenderCalloutTitle, display('semibold')]}>{t(language, 'relationshipDoesntEndTitle')}</Text>
                             {POST_FINANCING_POINTS.map(line => (
                                 <View key={line} style={s.lenderCalloutRow}>
                                     <Icon name="check-circle" size={14} color={Colors.secondary} />
@@ -412,13 +413,13 @@ export default function LandingScreen() {
                                 resizeMode="cover"
                             />
                         </View>
-                        <Text style={[s.lenderPreviewCaption, body('regular')]}>A real Quad360 lender view, shown with sample data.</Text>
+                        <Text style={[s.lenderPreviewCaption, body('regular')]}>{t(language, 'lenderPreviewCaption')}</Text>
 
                         <TouchableOpacity onPress={goLender} style={s.lenderCtaBtn}>
-                            <Text style={[s.lenderCtaText, body('extrabold')]}>Join as Lender →</Text>
+                            <Text style={[s.lenderCtaText, body('extrabold')]}>{t(language, 'joinAsLenderBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={goLenderDemo}>
-                            <Text style={[s.lenderDemoLink, body('bold')]}>Preview as Lender (Demo) →</Text>
+                            <Text style={[s.lenderDemoLink, body('bold')]}>{t(language, 'previewAsLenderDemoLink')}</Text>
                         </TouchableOpacity>
                         <Text style={[s.lenderDisclaimer, body('regular')]}>
                             Underwriting, credit policy, and approval decisions always remain entirely yours.
@@ -436,9 +437,9 @@ export default function LandingScreen() {
                     the first cohort." */}
                 <View style={s.pilotSection}>
                     <View style={[s.pilotInner, isWide && s.pilotInnerWide]}>
-                        <Text style={[s.pilotEyebrow, body('bold')]}>EARLY ACCESS</Text>
+                        <Text style={[s.pilotEyebrow, body('bold')]}>{t(language, 'earlyAccessEyebrow')}</Text>
                         <Text style={[s.pilotHeadline, isWide && s.pilotHeadlineWide, display('semibold')]}>
-                            We're onboarding a small pilot of business owners right now.
+                            {t(language, 'onboardingPilotHeadline')}
                         </Text>
                         <Text style={[s.pilotSubhead, body('regular')]}>
                             Join now and you're using the same diagnostic engine every other business on Quad360
@@ -459,7 +460,7 @@ export default function LandingScreen() {
                         </View>
 
                         <TouchableOpacity onPress={() => goSignup()} style={s.pilotCtaBtn}>
-                            <Text style={[s.pilotCtaText, body('extrabold')]}>Join the Pilot →</Text>
+                            <Text style={[s.pilotCtaText, body('extrabold')]}>{t(language, 'joinThePilotBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -469,15 +470,15 @@ export default function LandingScreen() {
                     <View style={s.footerLinks}>
                         <TouchableOpacity onPress={goGuide} style={s.footerContactLink}>
                             <Icon name="compass" size={13} color={Colors.primary} />
-                            <Text style={[s.footerContactLinkText, body('bold')]}>How It Works →</Text>
+                            <Text style={[s.footerContactLinkText, body('bold')]}>{t(language, 'howItWorksLabel')} →</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={goBlog} style={s.footerContactLink}>
                             <Icon name="file-text" size={13} color={Colors.primary} />
-                            <Text style={[s.footerContactLinkText, body('bold')]}>Blog →</Text>
+                            <Text style={[s.footerContactLinkText, body('bold')]}>{t(language, 'blogTitle')} →</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={goContact} style={s.footerContactLink}>
                             <Icon name="message-circle" size={13} color={Colors.primary} />
-                            <Text style={[s.footerContactLinkText, body('bold')]}>Contact Us →</Text>
+                            <Text style={[s.footerContactLinkText, body('bold')]}>{t(language, 'contactUsTitle')} →</Text>
                         </TouchableOpacity>
                     </View>
                 </View>

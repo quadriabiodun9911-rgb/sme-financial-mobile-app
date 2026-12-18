@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp } from '../contexts/AppContext';
+import { t, Language } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FocusTaskBanner from '../components/FocusTaskBanner';
@@ -30,7 +31,13 @@ import { isInvoiceOverdue } from '../utils/overdueTransactions';
 type Tab = 'forecast' | 'runway' | 'ar' | 'breakeven' | 'safety';
 
 const TAB_ICON: Record<Tab, IconName> = { forecast: 'calendar', runway: 'clock', ar: 'mail', breakeven: 'crosshair', safety: 'shield' };
-const TAB_LABEL: Record<Tab, string> = { forecast: 'Forecast', runway: 'Runway', ar: 'AR Risk', breakeven: 'Break-Even', safety: 'Safety & Reserve' };
+const TAB_LABEL_KEY: Record<Tab, Parameters<typeof t>[1]> = {
+    forecast: 'navForecast', runway: 'cashFlowTabRunway', ar: 'cashFlowTabArRisk',
+    breakeven: 'cashFlowTabBreakeven', safety: 'cashFlowTabSafetyReserve',
+};
+function getTabLabel(language: Language, tab: Tab): string {
+    return t(language, TAB_LABEL_KEY[tab]);
+}
 
 // One animated inflow/outflow bar in the weekly forecast chart -- owns its
 // own Animated.Value so each row grows in from 0 independently, the same
@@ -56,7 +63,7 @@ function WeekBar({ pct, color }: { pct: number; color: string }) {
 }
 
 export default function CashFlowScreen() {
-    const { transactions, loans, invoices, budgets, finance, settings, setCurrentScreen, navigate, navParams, cashPockets, inventory } = useApp();
+    const { transactions, loans, invoices, budgets, finance, settings, setCurrentScreen, navigate, navParams, cashPockets, inventory, language } = useApp() as ReturnType<typeof useApp>;
     const [tab, setTab] = useState<Tab>(
         (['forecast', 'runway', 'ar', 'breakeven', 'safety'] as Tab[]).includes(navParams?.tab as Tab) ? (navParams!.tab as Tab) : 'forecast'
     );
@@ -267,16 +274,16 @@ export default function CashFlowScreen() {
 
             {/* Tabs */}
             <View style={styles.tabRow}>
-                {(['forecast', 'runway', 'ar', 'breakeven', 'safety'] as Tab[]).map(t => (
+                {(['forecast', 'runway', 'ar', 'breakeven', 'safety'] as Tab[]).map(tb => (
                     <TouchableOpacity
-                        key={t}
-                        style={[styles.tab, tab === t && styles.tabActive]}
-                        onPress={() => setTab(t)}
+                        key={tb}
+                        style={[styles.tab, tab === tb && styles.tabActive]}
+                        onPress={() => setTab(tb)}
                     >
                         <View style={styles.tabLabelRow}>
-                            <Icon name={TAB_ICON[t]} size={13} color={tab === t ? Colors.primary : Colors.muted} />
-                            <Text style={[styles.tabLabel, tab === t && styles.tabLabelActive]}>
-                                {TAB_LABEL[t]}
+                            <Icon name={TAB_ICON[tb]} size={13} color={tab === tb ? Colors.primary : Colors.muted} />
+                            <Text style={[styles.tabLabel, tab === tb && styles.tabLabelActive]}>
+                                {getTabLabel(language, tb)}
                             </Text>
                         </View>
                     </TouchableOpacity>
@@ -298,7 +305,7 @@ export default function CashFlowScreen() {
                             and this forecast is therefore flat -- never a
                             silent assumption the owner can't see. */}
                         <View style={styles.infoCard}>
-                            <Text style={styles.sectionTitle}>How This Forecast Is Built</Text>
+                            <Text style={styles.sectionTitle}>{t(language, 'cashFlowHowForecastBuiltTitle')}</Text>
                             <View style={styles.infoRowLine}>
                                 <Icon name="trending-up" size={13} color={Colors.income} />
                                 <Text style={styles.infoRow}>
@@ -332,15 +339,15 @@ export default function CashFlowScreen() {
                         {/* Summary cards */}
                         <View style={styles.row3}>
                             <View style={styles.miniCard}>
-                                <Text style={styles.miniLabel}>90-Day Inflow</Text>
+                                <Text style={styles.miniLabel}>{t(language, 'cashFlow90DayInflowLabel')}</Text>
                                 <Text style={[styles.miniVal, { color: Colors.income }]}>{fmt(totalInflow)}</Text>
                             </View>
                             <View style={styles.miniCard}>
-                                <Text style={styles.miniLabel}>90-Day Outflow</Text>
+                                <Text style={styles.miniLabel}>{t(language, 'cashFlow90DayOutflowLabel')}</Text>
                                 <Text style={[styles.miniVal, { color: Colors.expense }]}>{fmt(totalOutflow)}</Text>
                             </View>
                             <View style={styles.miniCard}>
-                                <Text style={styles.miniLabel}>Alert Weeks</Text>
+                                <Text style={styles.miniLabel}>{t(language, 'cashFlowAlertWeeksLabel')}</Text>
                                 <Text style={[styles.miniVal, { color: alertWeeks > 0 ? Colors.expense : Colors.income }]}>
                                     {alertWeeks}
                                 </Text>
@@ -366,17 +373,17 @@ export default function CashFlowScreen() {
                                         <Text style={styles.solutionTitle}>{solution.title}</Text>
                                     </View>
                                     <Text style={styles.solutionDetail}>{solution.detail}</Text>
-                                    <NextStepLink text="See the full profit → cash picture" onPress={() => setCurrentScreen('scoreboard')} />
+                                    <NextStepLink text={t(language, 'cashFlowSeeProfitCashPictureLink')} onPress={() => setCurrentScreen('scoreboard')} />
                                 </View>
                             );
                         })()}
 
                         <View style={styles.weeklyHeaderRow}>
-                            <Text style={styles.sectionTitle}>Weekly Cash Flow — Next 13 Weeks</Text>
+                            <Text style={styles.sectionTitle}>{t(language, 'cashFlowWeeklyCashFlowTitle')}</Text>
                             <View style={styles.viewToggle}>
                                 {(['chart', 'table'] as const).map(v => (
                                     <TouchableOpacity key={v} style={[styles.viewToggleBtn, weeklyView === v && styles.viewToggleBtnActive]} onPress={() => setWeeklyView(v)}>
-                                        <Text style={[styles.viewToggleText, weeklyView === v && styles.viewToggleTextActive]}>{v === 'chart' ? 'Chart' : 'Table'}</Text>
+                                        <Text style={[styles.viewToggleText, weeklyView === v && styles.viewToggleTextActive]}>{v === 'chart' ? t(language, 'cashFlowChartViewLabel') : t(language, 'cashFlowTableViewLabel')}</Text>
                                     </TouchableOpacity>
                                 ))}
                             </View>
@@ -409,11 +416,11 @@ export default function CashFlowScreen() {
                                 <View style={styles.legend}>
                                     <View style={styles.legendItem}>
                                         <View style={[styles.legendDot, { backgroundColor: Colors.income }]} />
-                                        <Text style={styles.legendLabel}>Projected Inflow</Text>
+                                        <Text style={styles.legendLabel}>{t(language, 'cashFlowProjectedInflowLabel')}</Text>
                                     </View>
                                     <View style={styles.legendItem}>
                                         <View style={[styles.legendDot, { backgroundColor: Colors.expense }]} />
-                                        <Text style={styles.legendLabel}>Projected Outflow</Text>
+                                        <Text style={styles.legendLabel}>{t(language, 'cashFlowProjectedOutflowLabel')}</Text>
                                     </View>
                                 </View>
                             </>
@@ -421,12 +428,12 @@ export default function CashFlowScreen() {
                             <>
                                 <View style={styles.table}>
                                     <View style={styles.tableHeaderRow}>
-                                        <Text style={[styles.tableHeaderCell, styles.tableColWeek]}>Week</Text>
-                                        <Text style={[styles.tableHeaderCell, styles.tableColMoney]}>Opening</Text>
-                                        <Text style={[styles.tableHeaderCell, styles.tableColMoney]}>In</Text>
-                                        <Text style={[styles.tableHeaderCell, styles.tableColMoney]}>Out</Text>
-                                        <Text style={[styles.tableHeaderCell, styles.tableColMoney]}>Closing</Text>
-                                        <Text style={[styles.tableHeaderCell, styles.tableColRunway]}>Runway</Text>
+                                        <Text style={[styles.tableHeaderCell, styles.tableColWeek]}>{t(language, 'cashFlowTableWeekHeader')}</Text>
+                                        <Text style={[styles.tableHeaderCell, styles.tableColMoney]}>{t(language, 'cashFlowTableOpeningHeader')}</Text>
+                                        <Text style={[styles.tableHeaderCell, styles.tableColMoney]}>{t(language, 'cashFlowTableInHeader')}</Text>
+                                        <Text style={[styles.tableHeaderCell, styles.tableColMoney]}>{t(language, 'cashFlowTableOutHeader')}</Text>
+                                        <Text style={[styles.tableHeaderCell, styles.tableColMoney]}>{t(language, 'cashFlowTableClosingHeader')}</Text>
+                                        <Text style={[styles.tableHeaderCell, styles.tableColRunway]}>{t(language, 'cashFlowTableRunwayHeader')}</Text>
                                     </View>
                                     {weeks.map((w, i) => (
                                         <View key={i} style={[styles.tableRow, w.closingCash < 0 && styles.tableRowAlert]}>
@@ -465,7 +472,7 @@ export default function CashFlowScreen() {
 
                         <NextStepLink
                             emphasis="button"
-                            text={usesBudget ? 'This forecast reflects your budget — Review it' : 'Set a budget to sharpen this forecast'}
+                            text={usesBudget ? t(language, 'cashFlowReviewBudgetLink') : t(language, 'cashFlowSetBudgetLink')}
                             onPress={() => setCurrentScreen('budget')}
                         />
                     </>
@@ -483,7 +490,7 @@ export default function CashFlowScreen() {
                             the thing actually promised. The gauge is useful
                             context, not the answer to that specific question. */}
                         <View style={[styles.runwayCard, { borderColor: horizonGap >= 0 ? Colors.income : Colors.expense, alignItems: 'stretch' }]}>
-                            <Text style={[styles.runwayLabel, { textAlign: 'center' }]}>What It Costs To Run Your Business</Text>
+                            <Text style={[styles.runwayLabel, { textAlign: 'center' }]}>{t(language, 'cashFlowCostToRunBusinessTitle')}</Text>
                             <Text style={[styles.card2Val, { fontSize: 24, textAlign: 'center', marginBottom: 2 }]}>
                                 {fmt(monthlyOperatingCost)}<Text style={styles.card2Sub}> /month</Text>
                             </Text>
@@ -491,7 +498,7 @@ export default function CashFlowScreen() {
                                 Your trailing average monthly operating expense — rent, wages, supplies, recurring bills and loan payments — regardless of how much comes in.
                             </Text>
 
-                            <Text style={styles.card2Label}>Forecast cash needed for the next:</Text>
+                            <Text style={styles.card2Label}>{t(language, 'cashFlowForecastCashNeededLabel')}</Text>
                             <View style={styles.horizonRow}>
                                 {([1, 3, 6] as const).map(m => (
                                     <TouchableOpacity
@@ -500,7 +507,7 @@ export default function CashFlowScreen() {
                                         onPress={() => setCostHorizonMonths(m)}
                                     >
                                         <Text style={[styles.horizonBtnText, costHorizonMonths === m && styles.horizonBtnTextActive]}>
-                                            {m} {m === 1 ? 'Month' : 'Months'}
+                                            {m} {m === 1 ? t(language, 'cashFlowMonthUnit') : t(language, 'cashFlowMonthsUnit')}
                                         </Text>
                                     </TouchableOpacity>
                                 ))}
@@ -522,7 +529,7 @@ export default function CashFlowScreen() {
                         </View>
 
                         <View style={[styles.runwayCard, { borderColor: runwayColor }]}>
-                            <Text style={styles.runwayLabel}>Cash Runway</Text>
+                            <Text style={styles.runwayLabel}>{t(language, 'cashFlowCashRunwayLabel')}</Text>
                             <RadialGauge
                                 displayValue={runwayDisplay.value}
                                 label={runwayDisplay.unit}
@@ -541,12 +548,12 @@ export default function CashFlowScreen() {
                                 />
                                 <Text style={styles.runwaySub}>
                                     {!Number.isFinite(runwayDays)
-                                        ? (hasCashCushion ? 'No burn history yet — nothing has been drawing this down' : 'No cash and no burn history yet — not enough data')
+                                        ? (hasCashCushion ? t(language, 'cashFlowRunwayStatusNoBurnHistory') : t(language, 'cashFlowRunwayStatusNoDataAtAll'))
                                         : runwayDays < 30
-                                        ? 'Critical — less than 30 days of cash remaining'
+                                        ? t(language, 'cashFlowRunwayStatusCritical')
                                         : runwayDays < 90
-                                        ? 'Caution — less than 3 months of runway'
-                                        : 'Healthy — more than 3 months of runway'}
+                                        ? t(language, 'cashFlowRunwayStatusCaution')
+                                        : t(language, 'cashFlowRunwayStatusHealthy')}
                                 </Text>
                             </View>
 
@@ -562,15 +569,15 @@ export default function CashFlowScreen() {
                             )}
 
                             <TouchableOpacity style={styles.runwayWhyBtn} onPress={() => setRunwayWhyOpen(o => !o)}>
-                                <Text style={styles.runwayWhyBtnText}>Why? What is this built on?</Text>
+                                <Text style={styles.runwayWhyBtnText}>{t(language, 'cashFlowRunwayWhyBuiltOnBtn')}</Text>
                                 <Text style={styles.runwayWhyBtnText}>{runwayWhyOpen ? '▲' : '▼'}</Text>
                             </TouchableOpacity>
                             {runwayWhyOpen && (
                                 <View style={styles.runwayWhyBox}>
-                                    <Text style={styles.runwayWhyLabel}>Definition</Text>
+                                    <Text style={styles.runwayWhyLabel}>{t(language, 'cashFlowDefinitionLabel')}</Text>
                                     <Text style={styles.runwayWhyText}>{runwayIntelligence.definition}</Text>
 
-                                    <Text style={styles.runwayWhyLabel}>Data confidence</Text>
+                                    <Text style={styles.runwayWhyLabel}>{t(language, 'cashFlowDataConfidenceLabel')}</Text>
                                     <Text style={styles.runwayWhyText}>{runwayIntelligence.dataQuality.summary}</Text>
                                     {runwayIntelligence.builtOn.map((line, i) => (
                                         <Text key={i} style={styles.runwayWhyBullet}>• {line}</Text>
@@ -585,7 +592,7 @@ export default function CashFlowScreen() {
                                         </Text>
                                     )}
 
-                                    <Text style={styles.runwayWhyLabel}>Trigger</Text>
+                                    <Text style={styles.runwayWhyLabel}>{t(language, 'cashFlowTriggerLabel')}</Text>
                                     <Text style={[styles.runwayWhyText, { color: Colors.warning, fontWeight: '700' }]}>{runwayIntelligence.trigger}</Text>
                                 </View>
                             )}
@@ -593,14 +600,14 @@ export default function CashFlowScreen() {
 
                         <View style={styles.row2}>
                             <View style={styles.card2}>
-                                <Text style={styles.card2Label}>Cash Balance</Text>
+                                <Text style={styles.card2Label}>{t(language, 'cashFlowCashBalanceLabel')}</Text>
                                 <Text style={[styles.card2Val, { color: Colors.income }]}>{fmt(cashBalance)}</Text>
                                 {pocketsTotal > 0 && (
                                     <Text style={styles.card2Sub}>incl. {fmt(pocketsTotal)} in pockets</Text>
                                 )}
                             </View>
                             <View style={styles.card2}>
-                                <Text style={styles.card2Label}>Daily Burn Rate</Text>
+                                <Text style={styles.card2Label}>{t(language, 'cashFlowDailyBurnRateLabel')}</Text>
                                 <Text style={[styles.card2Val, { color: Colors.expense }]}>{fmt(dailyBurn)}</Text>
                             </View>
                         </View>
@@ -608,9 +615,9 @@ export default function CashFlowScreen() {
                         <TouchableOpacity style={[styles.dscrCard, { borderColor: dscrColor }]} onPress={() => navigate('loans')} activeOpacity={0.85}>
                             <View style={styles.dscrHeaderRow}>
                                 <Icon name="briefcase" size={13} color={Colors.muted} />
-                                <Text style={styles.dscrTitle}>Debt Coverage</Text>
+                                <Text style={styles.dscrTitle}>{t(language, 'cashFlowDebtCoverageTitle')}</Text>
                                 <Text style={[styles.dscrBadge, { color: dscrColor, backgroundColor: dscrColor + '20' }]}>
-                                    {dscr.status === 'healthy' ? 'HEALTHY' : dscr.status === 'warning' ? 'BORDERLINE' : 'AT RISK'}
+                                    {dscr.status === 'healthy' ? t(language, 'cashFlowDscrHealthyBadge') : dscr.status === 'warning' ? t(language, 'cashFlowDscrBorderlineBadge') : t(language, 'cashFlowDscrAtRiskBadge')}
                                 </Text>
                             </View>
                             <Text style={styles.dscrSummary}>
@@ -621,7 +628,7 @@ export default function CashFlowScreen() {
                                     : dscr.status === 'warning'
                                     ? `Income barely covers your ${fmt(dscr.totalDebtService)}/year in loan payments (${dscr.dscr.toFixed(2)}x) — little room for a bad month.`
                                     : `Income may not fully cover your ${fmt(dscr.totalDebtService)}/year in loan payments (${dscr.dscr.toFixed(2)}x).`}
-                                {' '}Full breakdown & Interest Rate Shock on Loans →
+                                {' '}{t(language, 'cashFlowFullBreakdownLoansLink')}
                             </Text>
                         </TouchableOpacity>
 
@@ -632,16 +639,16 @@ export default function CashFlowScreen() {
                             this one nets in actual revenue and explains
                             WHY the trend is moving. */}
                         {burnRate.available && (
-                            <Collapsible title={`Startup Burn Rate — ${burnRate.headline}`}>
+                            <Collapsible title={`${t(language, 'cashFlowStartupBurnRateTitlePrefix')}${burnRate.headline}`}>
                                 <Text style={styles.runwaySub}>{burnRate.narrative}</Text>
 
                                 <View style={[styles.row2, { marginTop: Spacing.md }]}>
                                     <View style={styles.card2}>
-                                        <Text style={styles.card2Label}>Gross Burn / mo</Text>
+                                        <Text style={styles.card2Label}>{t(language, 'cashFlowGrossBurnPerMoLabel')}</Text>
                                         <Text style={[styles.card2Val, { color: Colors.expense }]}>{fmt(burnRate.grossBurn)}</Text>
                                     </View>
                                     <View style={styles.card2}>
-                                        <Text style={styles.card2Label}>Net Burn / mo</Text>
+                                        <Text style={styles.card2Label}>{t(language, 'cashFlowNetBurnPerMoLabel')}</Text>
                                         <Text style={[styles.card2Val, { color: burnRate.netBurn > 0 ? Colors.expense : Colors.income }]}>
                                             {fmt(burnRate.netBurn)}
                                         </Text>
@@ -650,7 +657,7 @@ export default function CashFlowScreen() {
 
                                 {burnRate.trend.direction !== 'insufficient-data' && burnRate.trend.driver && (
                                     <>
-                                        <Text style={[styles.dscrTitle, { marginTop: Spacing.md, marginBottom: 4 }]}>What changed?</Text>
+                                        <Text style={[styles.dscrTitle, { marginTop: Spacing.md, marginBottom: 4 }]}>{t(language, 'cashFlowWhatChangedTitle')}</Text>
                                         {burnRate.trend.driver.revenueGrowthPct !== null && (
                                             <Text style={styles.runwaySub}>
                                                 • Revenue {burnRate.trend.driver.revenueGrowthPct >= 0 ? '↑' : '↓'} {Math.abs(burnRate.trend.driver.revenueGrowthPct).toFixed(0)}%
@@ -666,29 +673,29 @@ export default function CashFlowScreen() {
 
                                 {burnRate.trend.insight && (
                                     <View style={styles.infoCard}>
-                                        <Text style={styles.dscrTitle}>Quad360 Insight</Text>
+                                        <Text style={styles.dscrTitle}>{t(language, 'cashFlowQuad360InsightLabel')}</Text>
                                         <Text style={styles.runwaySub}>{burnRate.trend.insight}</Text>
                                     </View>
                                 )}
                             </Collapsible>
                         )}
 
-                        <Collapsible title="What Affects Your Runway">
+                        <Collapsible title={t(language, 'cashFlowWhatAffectsRunwayTitle')}>
                             {([
-                                { icon: 'trending-down' as IconName, text: 'Reduce burn rate by cutting non-essential recurring expenses' },
+                                { icon: 'trending-down' as IconName, text: t(language, 'cashFlowReduceBurnRateTip') },
                                 {
                                     icon: 'trending-up' as IconName,
                                     text: atRiskAR > 0
                                         ? `Increase inflow by accelerating invoice collections — ${fmt(atRiskAR)} is currently at high risk of late payment`
-                                        : 'Increase inflow by accelerating invoice collections',
+                                        : t(language, 'cashFlowIncreaseInflowTip'),
                                 },
                                 {
                                     icon: 'shield' as IconName,
                                     text: reserveGap > 0
                                         ? `Build a minimum 3-month cash reserve as your safety net — you're ${fmt(reserveGap)} short of that cushion at today's burn rate`
-                                        : 'Build a minimum 3-month cash reserve as your safety net',
+                                        : t(language, 'cashFlowBuildReserveTip'),
                                 },
-                                { icon: 'refresh-cw' as IconName, text: 'Review loan repayment schedule — refinancing can extend runway' },
+                                { icon: 'refresh-cw' as IconName, text: t(language, 'cashFlowReviewLoanScheduleTip') },
                             ]).map((item, i) => (
                                 <View key={i} style={styles.infoRowLine}>
                                     <Icon name={item.icon} size={13} color={Colors.muted} />
@@ -698,10 +705,10 @@ export default function CashFlowScreen() {
                         </Collapsible>
 
                         <TouchableOpacity style={styles.actionBtn} onPress={() => setCurrentScreen('invoices')}>
-                            <Text style={styles.actionBtnText}>Chase Outstanding Invoices →</Text>
+                            <Text style={styles.actionBtnText}>{t(language, 'cashFlowChaseInvoicesBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={[styles.actionBtn, { backgroundColor: 'rgba(239,68,68,0.12)', borderColor: Colors.expense }]} onPress={() => setCurrentScreen('transactions')}>
-                            <Text style={[styles.actionBtnText, { color: Colors.expense }]}>Review Recurring Expenses →</Text>
+                            <Text style={[styles.actionBtnText, { color: Colors.expense }]}>{t(language, 'cashFlowReviewExpensesBtn')}</Text>
                         </TouchableOpacity>
                     </>
                 )}
@@ -711,11 +718,11 @@ export default function CashFlowScreen() {
                     <>
                         <View style={styles.row2}>
                             <View style={styles.card2}>
-                                <Text style={styles.card2Label}>Total Outstanding AR</Text>
+                                <Text style={styles.card2Label}>{t(language, 'cashFlowTotalOutstandingArLabel')}</Text>
                                 <Text style={[styles.card2Val, { color: Colors.income }]}>{fmt(totalAR)}</Text>
                             </View>
                             <View style={styles.card2}>
-                                <Text style={styles.card2Label}>At-Risk AR</Text>
+                                <Text style={styles.card2Label}>{t(language, 'cashFlowAtRiskArLabel')}</Text>
                                 <Text style={[styles.card2Val, { color: Colors.expense }]}>{fmt(atRiskAR)}</Text>
                             </View>
                         </View>
@@ -725,12 +732,12 @@ export default function CashFlowScreen() {
                                 <View style={styles.emptyIconWrap}>
                                     <Icon name="check-circle" size={48} color={Colors.income} />
                                 </View>
-                                <Text style={styles.emptyTitle}>No Outstanding Invoices</Text>
-                                <Text style={styles.emptyText}>All invoices have been paid. Great work on collections!</Text>
+                                <Text style={styles.emptyTitle}>{t(language, 'cashFlowNoOutstandingInvoicesTitle')}</Text>
+                                <Text style={styles.emptyText}>{t(language, 'cashFlowAllInvoicesPaidText')}</Text>
                             </View>
                         ) : (
                             <>
-                                <Text style={styles.sectionTitle}>Invoice Collection Risk</Text>
+                                <Text style={styles.sectionTitle}>{t(language, 'cashFlowInvoiceCollectionRiskTitle')}</Text>
                                 {arRisk.map(({ inv, daysUntilDue, risk }) => (
                                     <View key={inv.id} style={[styles.arCard, {
                                         borderLeftColor: risk === 'high' ? Colors.expense : risk === 'medium' ? Colors.warning : Colors.income
@@ -754,13 +761,13 @@ export default function CashFlowScreen() {
                                                 <Text style={[styles.riskText, {
                                                     color: risk === 'high' ? Colors.expense : risk === 'medium' ? Colors.warning : Colors.income
                                                 }]}>
-                                                    {risk === 'high' ? 'High Risk' : risk === 'medium' ? 'Due Soon' : 'On Track'}
+                                                    {risk === 'high' ? t(language, 'cashFlowHighRiskBadge') : risk === 'medium' ? t(language, 'cashFlowDueSoonBadge') : t(language, 'cashFlowOnTrackBadge')}
                                                 </Text>
                                             </View>
                                             <Text style={styles.arDue}>
                                                 {daysUntilDue === null ? '' : daysUntilDue < 0
-                                                    ? `${Math.abs(daysUntilDue)}d overdue`
-                                                    : `Due in ${daysUntilDue}d`}
+                                                    ? `${Math.abs(daysUntilDue)}${t(language, 'cashFlowDaysOverdueSuffix')}`
+                                                    : `${t(language, 'cashFlowDueInPrefix')}${daysUntilDue}d`}
                                             </Text>
                                         </View>
                                     </View>
@@ -769,7 +776,7 @@ export default function CashFlowScreen() {
                         )}
 
                         <TouchableOpacity style={styles.actionBtn} onPress={() => setCurrentScreen('invoices')}>
-                            <Text style={styles.actionBtnText}>Manage Invoices →</Text>
+                            <Text style={styles.actionBtnText}>{t(language, 'cashFlowManageInvoicesBtn')}</Text>
                         </TouchableOpacity>
                     </>
                 )}
@@ -779,11 +786,11 @@ export default function CashFlowScreen() {
                     <>
                         <BreakevenAnalysis result={breakeven} currency={sym} />
                         <NextStepLink
-                            text="Planning a new price or product? Use the unit-economics Break-Even Calculator instead"
+                            text={t(language, 'cashFlowBreakEvenCalculatorLink')}
                             onPress={() => navigate('analysis', { tab: 'decide', decideFocusTool: 'breakEvenCalc' })}
                         />
                         <NextStepLink
-                            text="See profit by category and customer"
+                            text={t(language, 'cashFlowProfitByCategoryLink')}
                             onPress={() => navigate('growth', { tab: 'drivers' })}
                         />
                     </>
