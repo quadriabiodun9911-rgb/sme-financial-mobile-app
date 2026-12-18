@@ -55,6 +55,30 @@ describe('splitTransactionPayment', () => {
         expect(paidTx.reference).toBeTruthy();
     });
 
+    it('carries staffId/staffNameLabel onto the new paid transaction, matching checkoutCart.ts\'s own deposit split', () => {
+        // Regression: the paid-now half of a split used to drop staffId
+        // entirely, so it silently fell out of salesByStaff.ts's
+        // attribution and cashReconciliation.ts's per-staff cash total --
+        // even though checkoutCart.ts's "Deposit received" transaction
+        // (the pattern this reuses) always carries it.
+        const tx = makeTx({ amount: 5000, staffId: 'staff-1', staffNameLabel: 'Ada' });
+        const result = splitTransactionPayment(tx, 2000, 'cash', '2026-11-10');
+        expect(result.newPaidTransaction!.staffId).toBe('staff-1');
+        expect(result.newPaidTransaction!.staffNameLabel).toBe('Ada');
+    });
+
+    it('does not carry inventoryItemId/costOfGoodsSold/unitsSold/serviceId onto the new paid transaction', () => {
+        // Those describe what was sold, not how much cash came in just now --
+        // they stay on updatedOriginal (never touched above) so COGS/units
+        // aren't double-counted across both halves of the split.
+        const tx = makeTx({ amount: 5000, inventoryItemId: 'item-1', costOfGoodsSold: 1500, unitsSold: 3, serviceId: 'svc-1' });
+        const result = splitTransactionPayment(tx, 2000, 'cash', '2026-11-10');
+        expect(result.newPaidTransaction!.inventoryItemId).toBeUndefined();
+        expect(result.newPaidTransaction!.costOfGoodsSold).toBeUndefined();
+        expect(result.newPaidTransaction!.unitsSold).toBeUndefined();
+        expect(result.newPaidTransaction!.serviceId).toBeUndefined();
+    });
+
     it('reuses an existing reference instead of generating a new one', () => {
         const tx = makeTx({ amount: 5000, reference: 'sale-abc123' });
         const result = splitTransactionPayment(tx, 1000, 'cash', '2026-11-10');

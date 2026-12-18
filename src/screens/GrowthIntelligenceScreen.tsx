@@ -28,15 +28,16 @@ import CustomerBroadcastModal from '../components/CustomerBroadcastModal';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { formatCurrency } from '../utils/finance';
+import { t, TranslationKey } from '../utils/i18n';
 
 type Tab = 'score' | 'momentum' | 'performers' | 'drivers' | 'customers';
 
-const TABS: { key: Tab; icon: IconName; label: string }[] = [
-    { key: 'score',      icon: 'award',       label: 'Score'      },
-    { key: 'momentum',   icon: 'trending-up', label: 'Momentum'   },
-    { key: 'performers', icon: 'star',        label: 'Top'        },
-    { key: 'customers',  icon: 'users',       label: 'Customers'  },
-    { key: 'drivers',    icon: 'search',      label: 'Drivers'    },
+const TABS: { key: Tab; icon: IconName; labelKey: TranslationKey }[] = [
+    { key: 'score',      icon: 'award',       labelKey: 'tabScoreboard'     },
+    { key: 'momentum',   icon: 'trending-up', labelKey: 'momentumTabLabel'  },
+    { key: 'performers', icon: 'star',        labelKey: 'topTabLabel'      },
+    { key: 'customers',  icon: 'users',       labelKey: 'customersLabel'   },
+    { key: 'drivers',    icon: 'search',      labelKey: 'driversTabLabel'  },
 ];
 
 function fmt(n: number, currency: string): string {
@@ -92,7 +93,7 @@ function NextItem({ text, onPress }: { text: string; onPress?: () => void }) {
 
 // ─── Growth Score Tab ─────────────────────────────────────────────────────────
 function ScoreTab({ currency }: { currency: string }) {
-    const { transactions, settings, navigate } = useApp();
+    const { transactions, settings, navigate, language } = useApp() as ReturnType<typeof useApp>;
     const result = useMemo(() => computeGrowthScore(transactions, settings), [transactions, settings]);
     const momentum = useMemo(() => computeMomentum(transactions), [transactions]);
     const breakeven = useMemo(() => computeBreakeven(transactions, settings), [transactions, settings]);
@@ -126,7 +127,7 @@ function ScoreTab({ currency }: { currency: string }) {
 
             {/* Pillars */}
             <View style={gs.pillarsCard}>
-                <Text style={gs.sectionTitle}>HOW YOUR SCORE IS BUILT</Text>
+                <Text style={gs.sectionTitle}>{t(language, 'howScoreIsBuiltHeading')}</Text>
                 {result.pillars.map((p, i) => {
                     const pct = (p.score / p.max) * 100;
                     const barColor = pct >= 80 ? '#10B981' : pct >= 50 ? '#3B82F6' : pct >= 20 ? '#F59E0B' : '#EF4444';
@@ -157,7 +158,7 @@ function ScoreTab({ currency }: { currency: string }) {
                     This measures how consistently the business is operating -- not whether its revenue growth itself is healthy. For that, see Quality of Growth.
                 </Text>
                 <NextStepLink
-                    text="See Quality of Growth: revenue growth vs. profit, cash, receivables & debt"
+                    text={t(language, 'seeQualityOfGrowthLink')}
                     onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'quality' })}
                 />
             </View>
@@ -166,9 +167,9 @@ function ScoreTab({ currency }: { currency: string }) {
                 talking about, not just advice left for the owner to act on
                 unassisted. */}
             <View style={gs.nextCard}>
-                <Text style={gs.sectionTitle}>HOW TO IMPROVE YOUR SCORE</Text>
+                <Text style={gs.sectionTitle}>{t(language, 'howToImproveScoreHeading')}</Text>
                 {result.score < 25 && (
-                    <NextItem text="Log transactions consistently for 3+ months" onPress={() => navigate('transactions')} />
+                    <NextItem text={t(language, 'logTransactionsConsistentlyTip')} onPress={() => navigate('transactions')} />
                 )}
                 {(result.pillars[2]?.score ?? 100) < 25 && (
                     <NextItem
@@ -193,10 +194,10 @@ function ScoreTab({ currency }: { currency: string }) {
                     />
                 )}
                 {(result.pillars[1]?.score ?? 100) < 20 && (
-                    <NextItem text="Turn loss months profitable — review costs when revenue dips" onPress={() => navigate('transactions', { tab: 'exposure' })} />
+                    <NextItem text={t(language, 'turnLossMonthsProfitableTip')} onPress={() => navigate('transactions', { tab: 'exposure' })} />
                 )}
                 {result.score >= 75 && (
-                    <NextItem text="You're doing great. Pressure-test reinvesting profit into growth before committing." onPress={() => navigate('analysis', { tab: 'decide' })} />
+                    <NextItem text={t(language, 'doingGreatPressureTestTip')} onPress={() => navigate('analysis', { tab: 'decide' })} />
                 )}
             </View>
         </ScrollView>
@@ -205,7 +206,7 @@ function ScoreTab({ currency }: { currency: string }) {
 
 // ─── Momentum Tab ─────────────────────────────────────────────────────────────
 function MomentumTab({ currency }: { currency: string }) {
-    const { transactions, navigate } = useApp();
+    const { transactions, navigate, language } = useApp() as ReturnType<typeof useApp>;
     const m = useMemo(() => computeMomentum(transactions), [transactions]);
 
     const hasData = m.months.some(mo => mo.revenue > 0 || mo.expenses > 0);
@@ -220,8 +221,8 @@ function MomentumTab({ currency }: { currency: string }) {
                 <View style={gs.emptyIconWrap}>
                     <Icon name="trending-up" size={44} color={Colors.textMuted} />
                 </View>
-                <Text style={gs.emptyTitle}>Not enough data yet</Text>
-                <Text style={gs.emptyBody}>Log transactions for 2+ months to see your momentum.</Text>
+                <Text style={gs.emptyTitle}>{t(language, 'notEnoughDataYetTitle')}</Text>
+                <Text style={gs.emptyBody}>{t(language, 'logTransactionsSeeMomentumHint')}</Text>
             </View>
         );
     }
@@ -232,7 +233,7 @@ function MomentumTab({ currency }: { currency: string }) {
             <View style={gs.momCard}>
                 <View style={gs.momRow}>
                     <View style={gs.momBox}>
-                        <Text style={gs.momLabel}>Revenue MoM</Text>
+                        <Text style={gs.momLabel}>{t(language, 'revenueMomLabel')}</Text>
                         <Text style={[gs.momVal, { color: trendColor }]}>
                             {trendIcon} {Math.abs(m.revenueGrowthPct).toFixed(1)}%
                         </Text>
@@ -244,11 +245,11 @@ function MomentumTab({ currency }: { currency: string }) {
                             Dashboard) — labeled explicitly so the two don't
                             read as the same figure when they legitimately
                             aren't. */}
-                        <Text style={gs.momLabel}>Avg Monthly Revenue (6mo)</Text>
+                        <Text style={gs.momLabel}>{t(language, 'avgMonthlyRevenue6moLabel')}</Text>
                         <Text style={gs.momVal}>{fmt(m.avgRevenue, currency)}</Text>
                     </View>
                     <View style={gs.momBox}>
-                        <Text style={gs.momLabel}>Avg Sale Value</Text>
+                        <Text style={gs.momLabel}>{t(language, 'avgSaleValueLabel')}</Text>
                         <Text style={gs.momVal}>{fmt(m.avgTxValue, currency)}</Text>
                     </View>
                 </View>
@@ -256,11 +257,11 @@ function MomentumTab({ currency }: { currency: string }) {
 
             {/* 6-month bar chart */}
             <View style={gs.chartCard}>
-                <Text style={gs.sectionTitle}>6-MONTH REVENUE & PROFIT</Text>
+                <Text style={gs.sectionTitle}>{t(language, 'sixMonthRevenueProfitHeading')}</Text>
                 <View style={gs.chartLegend}>
-                    <View style={gs.legendItem}><View style={[gs.legendDot, { backgroundColor: Colors.income }]} /><Text style={gs.legendText}>Revenue</Text></View>
-                    <View style={gs.legendItem}><View style={[gs.legendDot, { backgroundColor: Colors.primary }]} /><Text style={gs.legendText}>Profit</Text></View>
-                    <View style={gs.legendItem}><View style={[gs.legendDot, { backgroundColor: Colors.expense }]} /><Text style={gs.legendText}>Expenses</Text></View>
+                    <View style={gs.legendItem}><View style={[gs.legendDot, { backgroundColor: Colors.income }]} /><Text style={gs.legendText}>{t(language, 'revenueLabel')}</Text></View>
+                    <View style={gs.legendItem}><View style={[gs.legendDot, { backgroundColor: Colors.primary }]} /><Text style={gs.legendText}>{t(language, 'statProfit')}</Text></View>
+                    <View style={gs.legendItem}><View style={[gs.legendDot, { backgroundColor: Colors.expense }]} /><Text style={gs.legendText}>{t(language, 'totalExpenses')}</Text></View>
                 </View>
                 <View style={gs.barsArea}>
                     {m.months.map((mo, i) => {
@@ -284,12 +285,12 @@ function MomentumTab({ currency }: { currency: string }) {
 
             {/* Monthly table */}
             <View style={gs.tableCard}>
-                <Text style={gs.sectionTitle}>MONTH-BY-MONTH BREAKDOWN</Text>
+                <Text style={gs.sectionTitle}>{t(language, 'monthByMonthBreakdownHeading')}</Text>
                 <View style={gs.tableHeader}>
-                    <Text style={[gs.tableCell, { flex: 1 }]}>Month</Text>
-                    <Text style={[gs.tableCell, gs.tableCellR]}>Revenue</Text>
-                    <Text style={[gs.tableCell, gs.tableCellR]}>Costs</Text>
-                    <Text style={[gs.tableCell, gs.tableCellR]}>Profit</Text>
+                    <Text style={[gs.tableCell, { flex: 1 }]}>{t(language, 'monthTableHeader')}</Text>
+                    <Text style={[gs.tableCell, gs.tableCellR]}>{t(language, 'revenueLabel')}</Text>
+                    <Text style={[gs.tableCell, gs.tableCellR]}>{t(language, 'costsTableHeader')}</Text>
+                    <Text style={[gs.tableCell, gs.tableCellR]}>{t(language, 'statProfit')}</Text>
                 </View>
                 {m.months.map((mo, i) => (
                     <View key={i} style={[gs.tableRow, i % 2 === 0 && gs.tableRowAlt]}>
@@ -311,9 +312,9 @@ function MomentumTab({ currency }: { currency: string }) {
                             <View style={gs.highlightIconWrap}>
                                 <Icon name="award" size={22} color={Colors.income} />
                             </View>
-                            <Text style={gs.highlightLabel}>Best Month</Text>
+                            <Text style={gs.highlightLabel}>{t(language, 'bestMonthLabel')}</Text>
                             <Text style={[gs.highlightMonth]}>{m.bestMonth.label}</Text>
-                            <Text style={[gs.highlightVal, { color: Colors.income }]}>{fmt(m.bestMonth.profit, currency)} profit</Text>
+                            <Text style={[gs.highlightVal, { color: Colors.income }]}>{fmt(m.bestMonth.profit, currency)} {t(language, 'profitWordLower')}</Text>
                         </View>
                     )}
                     {m.worstMonth && m.worstMonth.month !== m.bestMonth?.month && (
@@ -321,9 +322,9 @@ function MomentumTab({ currency }: { currency: string }) {
                             <View style={gs.highlightIconWrap}>
                                 <Icon name="trending-down" size={22} color={Colors.expense} />
                             </View>
-                            <Text style={gs.highlightLabel}>Weakest Month</Text>
+                            <Text style={gs.highlightLabel}>{t(language, 'weakestMonthLabel')}</Text>
                             <Text style={gs.highlightMonth}>{m.worstMonth.label}</Text>
-                            <Text style={[gs.highlightVal, { color: Colors.expense }]}>{fmt(m.worstMonth.profit, currency)} profit</Text>
+                            <Text style={[gs.highlightVal, { color: Colors.expense }]}>{fmt(m.worstMonth.profit, currency)} {t(language, 'profitWordLower')}</Text>
                         </View>
                     )}
                 </View>
@@ -335,8 +336,8 @@ function MomentumTab({ currency }: { currency: string }) {
                 Reports > Growth Analytics instead of a third view of the
                 same revenue data. */}
             <View style={gs.relatedCard}>
-                <NextStepLink text="See growth rates & scenario modeling" onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'growth' })} />
-                <NextStepLink text="See full history, any time grouping" onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'history' })} />
+                <NextStepLink text={t(language, 'seeGrowthRatesScenarioLink')} onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'growth' })} />
+                <NextStepLink text={t(language, 'seeFullHistoryAnyGroupingLink')} onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'history' })} />
             </View>
         </ScrollView>
     );
@@ -344,7 +345,7 @@ function MomentumTab({ currency }: { currency: string }) {
 
 // ─── Top Performers Tab ───────────────────────────────────────────────────────
 function PerformersTab({ currency }: { currency: string }) {
-    const { transactions, navigate } = useApp();
+    const { transactions, navigate, language } = useApp() as ReturnType<typeof useApp>;
     const p = useMemo(() => computeTopPerformers(transactions), [transactions]);
 
     return (
@@ -362,7 +363,7 @@ function PerformersTab({ currency }: { currency: string }) {
                 <View style={[gs.riskBanner, { borderColor: Colors.expense }]}>
                     <View style={gs.riskTitleRow}>
                         <Icon name="alert-triangle" size={14} color={Colors.expense} />
-                        <Text style={[gs.riskTitle, { color: Colors.expense }]}>Customer Concentration Risk</Text>
+                        <Text style={[gs.riskTitle, { color: Colors.expense }]}>{t(language, 'customerConcentrationRiskTitle')}</Text>
                     </View>
                     <Text style={gs.riskBody}>{p.concentrationWarning}</Text>
                     {p.topCustomers[0] && (
@@ -375,7 +376,7 @@ function PerformersTab({ currency }: { currency: string }) {
 
             {/* Top customers */}
             <View style={gs.tableCard}>
-                <Text style={gs.sectionTitle}>TOP CUSTOMERS BY REVENUE</Text>
+                <Text style={gs.sectionTitle}>{t(language, 'topCustomersByRevenueHeading')}</Text>
                 {p.topCustomers.length === 0 ? (
                     <Text style={gs.emptyHint}>Add vendor/customer names to transactions to see this.</Text>
                 ) : (
@@ -406,7 +407,7 @@ function PerformersTab({ currency }: { currency: string }) {
 
             {/* Top categories */}
             <View style={gs.tableCard}>
-                <Text style={gs.sectionTitle}>TOP CATEGORIES BY REVENUE</Text>
+                <Text style={gs.sectionTitle}>{t(language, 'topCategoriesByRevenueHeading')}</Text>
                 {p.topCategories.length === 0 ? (
                     <Text style={gs.emptyHint}>No categorised income yet.</Text>
                 ) : (
@@ -418,12 +419,12 @@ function PerformersTab({ currency }: { currency: string }) {
                             <View style={{ flex: 1 }}>
                                 <Text style={gs.perfName}>{c.name}</Text>
                                 <Text style={gs.perfMeta}>
-                                    {c.margin > 0 ? `${Math.round(c.margin)}% margin` : 'cost-only category'}
+                                    {c.margin > 0 ? `${Math.round(c.margin)}% margin` : t(language, 'costOnlyCategoryLabel')}
                                 </Text>
                             </View>
                             <View style={{ alignItems: 'flex-end' }}>
                                 <Text style={[gs.perfVal, { color: Colors.income }]}>{fmt(c.revenue, currency)}</Text>
-                                <Text style={gs.perfShare}>profit {fmt(c.profit, currency)}</Text>
+                                <Text style={gs.perfShare}>{t(language, 'profitWordLower')} {fmt(c.profit, currency)}</Text>
                             </View>
                         </View>
                     ))
@@ -433,7 +434,7 @@ function PerformersTab({ currency }: { currency: string }) {
             {/* Drain categories */}
             {p.worstCategories.length > 0 && (
                 <View style={gs.tableCard}>
-                    <Text style={gs.sectionTitle}>COST-ONLY CATEGORIES (NO REVENUE)</Text>
+                    <Text style={gs.sectionTitle}>{t(language, 'costOnlyCategoriesHeading')}</Text>
                     <Text style={gs.drainNote}>These categories spend money but generate no income. Review if they're necessary.</Text>
                     {p.worstCategories.map((c, i) => (
                         <View key={i} style={gs.perfRow}>
@@ -451,8 +452,8 @@ function PerformersTab({ currency }: { currency: string }) {
                 dedicated tabs instead of a second, shallower copy of them
                 here. */}
             <View style={gs.relatedCard}>
-                <NextStepLink text="See profit margin & payment behaviour per customer" onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'customers' })} />
-                <NextStepLink text="See profit margin & stock detail per product" onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'products' })} />
+                <NextStepLink text={t(language, 'seeProfitMarginPaymentLink')} onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'customers' })} />
+                <NextStepLink text={t(language, 'seeProfitMarginStockLink')} onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'products' })} />
             </View>
         </ScrollView>
     );
@@ -460,7 +461,7 @@ function PerformersTab({ currency }: { currency: string }) {
 
 // ─── Customers Tab (CAC & Churn) ───────────────────────────────────────────────
 function CustomersTab({ currency }: { currency: string }) {
-    const { transactions, user } = useApp();
+    const { transactions, user, language } = useApp() as ReturnType<typeof useApp>;
     const m = useMemo(() => computeCustomerMetrics(transactions), [transactions]);
     const winback = useMemo(() => computeWinbackList(transactions), [transactions]);
     const [broadcastOpen, setBroadcastOpen] = useState(false);
@@ -475,10 +476,10 @@ function CustomersTab({ currency }: { currency: string }) {
     const winbackSection = winback.hasEnoughData && winback.customers.length > 0 && (
         <View style={gs.tableCard}>
             <View style={gs.wbHeaderRow}>
-                <Text style={gs.sectionTitle}>WIN-BACK LIST</Text>
+                <Text style={gs.sectionTitle}>{t(language, 'winBackListHeading')}</Text>
                 <TouchableOpacity style={gs.broadcastBtn} onPress={() => setBroadcastOpen(true)}>
                     <Icon name="send" size={12} color={Colors.primary} />
-                    <Text style={gs.broadcastBtnText}>Message Them</Text>
+                    <Text style={gs.broadcastBtnText}>{t(language, 'messageThemBtn')}</Text>
                 </TouchableOpacity>
             </View>
             <Text style={gs.wbSubtitle}>
@@ -512,7 +513,7 @@ function CustomersTab({ currency }: { currency: string }) {
                     <View style={gs.emptyIconWrap}>
                         <Icon name="users" size={44} color={Colors.textMuted} />
                     </View>
-                    <Text style={gs.emptyTitle}>Not enough customer data yet</Text>
+                    <Text style={gs.emptyTitle}>{t(language, 'notEnoughCustomerDataTitle')}</Text>
                     <Text style={gs.emptyBody}>{m.reason}</Text>
                 </View>
                 {winbackSection}
@@ -526,32 +527,32 @@ function CustomersTab({ currency }: { currency: string }) {
             <View style={gs.momCard}>
                 <View style={gs.momRow}>
                     <View style={gs.momBox}>
-                        <Text style={gs.momLabel}>Churn Rate ({latest!.month})</Text>
+                        <Text style={gs.momLabel}>{t(language, 'churnRateLabel')} ({latest!.month})</Text>
                         <Text style={[gs.momVal, { color: latest!.churnRate === null ? Colors.textMuted : latest!.churnRate > 0.2 ? Colors.expense : Colors.income }]}>
-                            {latest!.churnRate === null ? 'N/A' : `${Math.round(latest!.churnRate * 100)}%`}
+                            {latest!.churnRate === null ? t(language, 'notApplicableAbbrev') : `${Math.round(latest!.churnRate * 100)}%`}
                         </Text>
                     </View>
                     <View style={gs.momBox}>
-                        <Text style={gs.momLabel}>CAC ({latest!.month})</Text>
-                        <Text style={gs.momVal}>{latest!.cac === null ? 'N/A' : fmt(latest!.cac, currency)}</Text>
+                        <Text style={gs.momLabel}>{t(language, 'cacAbbrevLabel')} ({latest!.month})</Text>
+                        <Text style={gs.momVal}>{latest!.cac === null ? t(language, 'notApplicableAbbrev') : fmt(latest!.cac, currency)}</Text>
                     </View>
                     <View style={gs.momBox}>
-                        <Text style={gs.momLabel}>Avg CAC (12mo)</Text>
-                        <Text style={gs.momVal}>{m.avgCac === null ? 'N/A' : fmt(m.avgCac, currency)}</Text>
+                        <Text style={gs.momLabel}>{t(language, 'avgCac12moLabel')}</Text>
+                        <Text style={gs.momVal}>{m.avgCac === null ? t(language, 'notApplicableAbbrev') : fmt(m.avgCac, currency)}</Text>
                     </View>
                 </View>
                 <View style={[gs.momRow, { marginTop: Spacing.md }]}>
                     <View style={gs.momBox}>
-                        <Text style={gs.momLabel}>Gross Profit / Order ({latest!.month})</Text>
+                        <Text style={gs.momLabel}>{t(language, 'grossProfitPerOrderLabel')} ({latest!.month})</Text>
                         <Text style={gs.momVal}>{fmt(latest!.estGrossProfitPerOrder, currency)}</Text>
                     </View>
                     <View style={gs.momBox}>
-                        <Text style={gs.momLabel}>Payback ({latest!.month})</Text>
-                        <Text style={gs.momVal}>{latest!.paybackMonths === null ? 'N/A' : `${latest!.paybackMonths.toFixed(1)}mo`}</Text>
+                        <Text style={gs.momLabel}>{t(language, 'paybackLabel')} ({latest!.month})</Text>
+                        <Text style={gs.momVal}>{latest!.paybackMonths === null ? t(language, 'notApplicableAbbrev') : `${latest!.paybackMonths.toFixed(1)}mo`}</Text>
                     </View>
                     <View style={gs.momBox}>
-                        <Text style={gs.momLabel}>Avg LTV (12mo)</Text>
-                        <Text style={gs.momVal}>{m.avgLtv === null ? 'N/A' : fmt(m.avgLtv, currency)}</Text>
+                        <Text style={gs.momLabel}>{t(language, 'avgLtv12moLabel')}</Text>
+                        <Text style={gs.momVal}>{m.avgLtv === null ? t(language, 'notApplicableAbbrev') : fmt(m.avgLtv, currency)}</Text>
                     </View>
                 </View>
             </View>
@@ -585,12 +586,12 @@ function CustomersTab({ currency }: { currency: string }) {
             )}
 
             <View style={gs.tableCard}>
-                <Text style={gs.sectionTitle}>MONTH-BY-MONTH CUSTOMERS</Text>
+                <Text style={gs.sectionTitle}>{t(language, 'monthByMonthCustomersHeading')}</Text>
                 <View style={gs.tableHeader}>
-                    <Text style={[gs.tableCell, { flex: 1 }]}>Month</Text>
-                    <Text style={[gs.tableCell, gs.tableCellR]}>New</Text>
-                    <Text style={[gs.tableCell, gs.tableCellR]}>Churned</Text>
-                    <Text style={[gs.tableCell, gs.tableCellR]}>CAC</Text>
+                    <Text style={[gs.tableCell, { flex: 1 }]}>{t(language, 'monthTableHeader')}</Text>
+                    <Text style={[gs.tableCell, gs.tableCellR]}>{t(language, 'orderStatusNew')}</Text>
+                    <Text style={[gs.tableCell, gs.tableCellR]}>{t(language, 'churnedTableHeader')}</Text>
+                    <Text style={[gs.tableCell, gs.tableCellR]}>{t(language, 'cacAbbrevLabel')}</Text>
                 </View>
                 {m.monthly.map((mo, i) => (
                     <View key={mo.month} style={[gs.tableRow, i % 2 === 0 && gs.tableRowAlt]}>
@@ -611,7 +612,7 @@ function CustomersTab({ currency }: { currency: string }) {
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 export default function GrowthIntelligenceScreen() {
-    const { transactions, settings, navParams, navigate } = useApp();
+    const { transactions, settings, navParams, navigate, language } = useApp() as ReturnType<typeof useApp>;
     const [activeTab, setActiveTab] = useState<Tab>(
         (['score', 'momentum', 'performers', 'customers', 'drivers'] as Tab[]).includes(navParams?.tab as Tab) ? (navParams!.tab as Tab) : 'score'
     );
@@ -626,7 +627,7 @@ export default function GrowthIntelligenceScreen() {
         <SafeAreaView style={gs.safe}>
             <Header />
             <View style={gs.headerRow}>
-                <Text style={gs.screenTitle}>Growth Intelligence</Text>
+                <Text style={gs.screenTitle}>{t(language, 'growthIntelligenceTitle')}</Text>
             </View>
 
             {/* Tab bar */}
@@ -640,7 +641,7 @@ export default function GrowthIntelligenceScreen() {
                         <View style={gs.tabIconWrap}>
                             <Icon name={tab.icon} size={14} color={activeTab === tab.key ? '#fff' : Colors.textMuted} />
                         </View>
-                        <Text style={[gs.tabText, activeTab === tab.key && gs.tabTextActive]}>{tab.label}</Text>
+                        <Text style={[gs.tabText, activeTab === tab.key && gs.tabTextActive]}>{t(language, tab.labelKey)}</Text>
                     </TouchableOpacity>
                 ))}
             </View>
@@ -659,7 +660,7 @@ export default function GrowthIntelligenceScreen() {
                             <View style={{ height: 12 }} />
                             <ProfitDriversInsights drivers={drivers} currency={currency} />
                             <NextStepLink
-                                text="See how your actual business is doing against breakeven this period"
+                                text={t(language, 'seeBreakevenPerformanceLink')}
                                 onPress={() => navigate('cashflow', { tab: 'breakeven' })}
                             />
                         </>

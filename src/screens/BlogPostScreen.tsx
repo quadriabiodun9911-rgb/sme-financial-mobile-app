@@ -6,6 +6,7 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Image, Platform } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import { Radius, Spacing } from '../theme/tokens';
 import Icon from '../components/ui/Icon';
@@ -37,7 +38,7 @@ function renderBlock(block: BlogBodyBlock, key: number) {
 }
 
 export default function BlogPostScreen() {
-    const { navigate, navParams } = useApp();
+    const { navigate, navParams, language } = useApp() as ReturnType<typeof useApp>;
     const slug = navParams?.slug as string | undefined;
     const post = BLOG_POSTS.find(p => p.slug === slug);
 
@@ -61,17 +62,17 @@ export default function BlogPostScreen() {
                     </TouchableOpacity>
                     <View style={s.navActions}>
                         <TouchableOpacity onPress={goLogin} style={s.navLoginBtn}>
-                            <Text style={s.navLoginText}>Log In</Text>
+                            <Text style={s.navLoginText}>{t(language, 'navLoginBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={goSignup} style={s.navSignupBtn}>
-                            <Text style={s.navSignupText}>Sign Up</Text>
+                            <Text style={s.navSignupText}>{t(language, 'navSignupBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
 
                 <TouchableOpacity onPress={goBlog} style={s.backLink}>
                     <Icon name="arrow-left" size={13} color={Colors.textMuted} />
-                    <Text style={s.backLinkText}>Back to Blog</Text>
+                    <Text style={s.backLinkText}>{t(language, 'backToBlogText')}</Text>
                 </TouchableOpacity>
 
                 {post ? (
@@ -83,10 +84,10 @@ export default function BlogPostScreen() {
                 ) : (
                     <View style={s.emptyCard}>
                         <Icon name="alert-circle" size={22} color={Colors.textMuted} />
-                        <Text style={s.emptyTitle}>Article not found</Text>
-                        <Text style={s.emptyText}>This link may be out of date.</Text>
+                        <Text style={s.emptyTitle}>{t(language, 'articleNotFoundTitle')}</Text>
+                        <Text style={s.emptyText}>{t(language, 'linkOutOfDateText')}</Text>
                         <TouchableOpacity onPress={goBlog} style={s.emptyBtn}>
-                            <Text style={s.emptyBtnText}>Back to Blog</Text>
+                            <Text style={s.emptyBtnText}>{t(language, 'backToBlogText')}</Text>
                         </TouchableOpacity>
                     </View>
                 )}

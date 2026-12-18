@@ -10,6 +10,7 @@ import PeriodTrendTable, { PeriodTrendRow } from '../components/PeriodTrendTable
 import { computeMacroShieldImpact } from '../utils/macroShield';
 import { DEFAULT_THRESHOLDS } from '../utils/alertEngine';
 import { formatCurrency } from '../utils/finance';
+import { t } from '../utils/i18n';
 
 function fmt(currency: string, n: number): string {
     return `${n < 0 ? '-' : ''}${formatCurrency(Math.abs(n), currency)}`;
@@ -26,7 +27,7 @@ function fmt(currency: string, n: number): string {
 // in this app uses, then links straight into Budget and Action Tracker
 // instead of inventing generic advice text.
 export default function MacroShieldDetailScreen() {
-    const { transactions, loans, finance, staff, settings, navParams, setCurrentScreen } = useApp();
+    const { transactions, loans, finance, staff, settings, navParams, setCurrentScreen, language } = useApp() as ReturnType<typeof useApp>;
     const currency = settings?.currency ?? '₦';
     const minReserve = parseFloat(settings?.minReserve || '') || DEFAULT_THRESHOLDS.lowCashThreshold;
 
@@ -54,48 +55,48 @@ export default function MacroShieldDetailScreen() {
             return b ? `vs ${fmt(currency, get(b))} without this` : null;
         };
         return [
-            { key: 'revenue', label: 'Revenue', getValue: k => fmt(currency, at(k).inflow), getColor: () => Colors.income, getSubValue: subVsBaseline(m => m.inflow) },
-            { key: 'expenses', label: 'Operating Expenses', getValue: k => fmt(currency, at(k).operatingOutflow), getColor: () => Colors.expense, getSubValue: subVsBaseline(m => m.operatingOutflow) },
+            { key: 'revenue', label: t(language, 'revenueLabel'), getValue: k => fmt(currency, at(k).inflow), getColor: () => Colors.income, getSubValue: subVsBaseline(m => m.inflow) },
+            { key: 'expenses', label: t(language, 'operatingExpensesLabel'), getValue: k => fmt(currency, at(k).operatingOutflow), getColor: () => Colors.expense, getSubValue: subVsBaseline(m => m.operatingOutflow) },
             {
-                key: 'netCashFlow', label: 'Operating Cash Flow', bold: true, topBorder: true,
+                key: 'netCashFlow', label: t(language, 'operatingCashFlowLabel'), bold: true, topBorder: true,
                 getValue: k => fmt(currency, at(k).net),
                 getColor: k => at(k).net >= 0 ? Colors.income : Colors.expense,
             },
             {
-                key: 'margin', label: 'Margin', muted: true,
+                key: 'margin', label: t(language, 'marginLabel'), muted: true,
                 getValue: k => {
                     const m = at(k);
                     return m.inflow > 0 ? `${((m.net / m.inflow) * 100).toFixed(0)}%` : '—';
                 },
             },
             {
-                key: 'endingCash', label: 'Cash on Hand', bold: true, doubleTopBorder: true,
+                key: 'endingCash', label: t(language, 'cashOnHandLabel'), bold: true, doubleTopBorder: true,
                 getValue: k => fmt(currency, at(k).endingCash),
                 getColor: k => at(k).endingCash >= 0 ? Colors.income : Colors.expense,
                 getSubValue: subVsBaseline(m => m.endingCash),
             },
             {
-                key: 'reserveStatus', label: 'Cash Reserve', muted: true, noBottomBorder: true,
+                key: 'reserveStatus', label: t(language, 'cashReserveLabel'), muted: true, noBottomBorder: true,
                 getValue: k => {
-                    if (minReserve <= 0) return 'No reserve target set';
-                    return at(k).endingCash < minReserve ? 'Below target' : 'On target';
+                    if (minReserve <= 0) return t(language, 'noReserveTargetSetLabel');
+                    return at(k).endingCash < minReserve ? t(language, 'belowTargetLabel') : t(language, 'onTargetLabel');
                 },
                 getColor: k => (minReserve > 0 && at(k).endingCash < minReserve) ? Colors.expense : Colors.income,
             },
         ];
-    }, [result.available, shockedMonths, baselineMonths, currency, minReserve]);
+    }, [result.available, shockedMonths, baselineMonths, currency, minReserve, language]);
 
     return (
         <SafeAreaView style={styles.safe}>
             <Header />
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
                 <TouchableOpacity onPress={() => setCurrentScreen('dashboard')}>
-                    <Text style={styles.backLink}>← Dashboard</Text>
+                    <Text style={styles.backLink}>{t(language, 'backToDashboardArrow')}</Text>
                 </TouchableOpacity>
 
                 <View style={styles.titleRow}>
                     <Icon name="shield" size={20} color={Colors.textPrimary} />
-                    <Text style={styles.title}>MacroShield — Full Impact</Text>
+                    <Text style={styles.title}>{t(language, 'macroShieldFullImpactTitle')}</Text>
                 </View>
 
                 {!hasShock ? (
@@ -111,11 +112,11 @@ export default function MacroShieldDetailScreen() {
                 ) : (
                     <>
                         <View style={styles.scenarioCard}>
-                            <Text style={styles.scenarioTitle}>Scenario being tested</Text>
+                            <Text style={styles.scenarioTitle}>{t(language, 'scenarioBeingTestedTitle')}</Text>
                             <View style={styles.scenarioChipsRow}>
-                                {inflationPct > 0 && <Text style={styles.scenarioChip}>Inflation +{inflationPct}%</Text>}
-                                {fxDevaluationPct > 0 && <Text style={styles.scenarioChip}>Currency weakening +{fxDevaluationPct}%</Text>}
-                                {revenueImpactPct > 0 && <Text style={styles.scenarioChip}>Revenue -{revenueImpactPct}%</Text>}
+                                {inflationPct > 0 && <Text style={styles.scenarioChip}>{t(language, 'inflationLabel')} +{inflationPct}%</Text>}
+                                {fxDevaluationPct > 0 && <Text style={styles.scenarioChip}>{t(language, 'currencyWeakeningLabel')} +{fxDevaluationPct}%</Text>}
+                                {revenueImpactPct > 0 && <Text style={styles.scenarioChip}>{t(language, 'revenueLabel')} -{revenueImpactPct}%</Text>}
                             </View>
                             <Text style={styles.scenarioSub}>
                                 Every figure below already includes this shock, month by month over the next year — compared against what each month would otherwise look like.
@@ -123,7 +124,7 @@ export default function MacroShieldDetailScreen() {
                         </View>
 
                         <View style={styles.card}>
-                            <Text style={styles.cardTitle}>Month-by-Month Impact</Text>
+                            <Text style={styles.cardTitle}>{t(language, 'monthByMonthImpactTitle')}</Text>
                             <PeriodTrendTable columns={columns} rows={rows} labelColumnWidth={150} columnWidth={104} scrollDep={`${inflationPct}-${fxDevaluationPct}-${revenueImpactPct}`} />
                             <Text style={styles.hint}>
                                 Operating Expenses assumes ALL your costs rise together — a rough, worst-case estimate, not an exact forecast. Cash Reserve compares against your own reserve target in Settings.
@@ -133,7 +134,7 @@ export default function MacroShieldDetailScreen() {
                         <View style={styles.card}>
                             <View style={styles.titleRow}>
                                 <Icon name="tool" size={16} color={Colors.textPrimary} />
-                                <Text style={styles.cardTitle}>What you can do about it</Text>
+                                <Text style={styles.cardTitle}>{t(language, 'whatYouCanDoTitle')}</Text>
                             </View>
                             <Text style={styles.actionIntro}>
                                 If a shock like this actually happened, two real levers exist in Quad360 to respond with — not generic advice, your own numbers:
@@ -143,7 +144,7 @@ export default function MacroShieldDetailScreen() {
                                     <Icon name="dollar-sign" size={16} color={Colors.primary} />
                                 </View>
                                 <View style={styles.actionTextCol}>
-                                    <Text style={styles.actionTitle}>Cut planned spend in Budget</Text>
+                                    <Text style={styles.actionTitle}>{t(language, 'cutPlannedSpendTitle')}</Text>
                                     <Text style={styles.actionDesc}>Lower a category's monthly limit now, before the shock actually lands, instead of reacting after cash is already tight.</Text>
                                 </View>
                                 <Icon name="chevron-right" size={18} color={Colors.textMuted} />
@@ -153,7 +154,7 @@ export default function MacroShieldDetailScreen() {
                                     <Icon name="check-circle" size={16} color={Colors.primary} />
                                 </View>
                                 <View style={styles.actionTextCol}>
-                                    <Text style={styles.actionTitle}>Start a cost-cutting or revenue tactic</Text>
+                                    <Text style={styles.actionTitle}>{t(language, 'startCostCuttingTacticTitle')}</Text>
                                     <Text style={styles.actionDesc}>Action Tracker's recommendations are ranked by real expected impact — start one and Quad360 measures whether it actually offset this.</Text>
                                 </View>
                                 <Icon name="chevron-right" size={18} color={Colors.textMuted} />

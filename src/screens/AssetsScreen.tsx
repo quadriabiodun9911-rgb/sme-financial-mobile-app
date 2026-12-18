@@ -167,7 +167,7 @@ export default function AssetsScreen() {
         const parsedTerm = parseInt(acqTerm);
         const rate = parseFloat(acqRate) || 0;
         if ((acqMethod === 'credit' || acqMethod === 'lease') && (isNaN(parsedTerm) || parsedTerm <= 0 || rate < 0)) {
-            showAlert(t(language, 'error'), 'Enter a valid term (months) and a non-negative rate.');
+            showAlert(t(language, 'error'), t(language, 'invalidTermRate'));
             return;
         }
         const term = parsedTerm || 24;
@@ -207,7 +207,7 @@ export default function AssetsScreen() {
                     amount: Math.round(leaseMonthly),
                     status: 'paid',
                 } as any);
-                showAlert('Recorded', `A lease expense (${formatCurrency(leaseMonthly, currency)}/mo) was logged. This asset isn't added to your Asset Register since you don't own it — add each month's payment under Transactions as it recurs.`);
+                showAlert(t(language, 'recorded'), `A lease expense (${formatCurrency(leaseMonthly, currency)}/mo) was logged. This asset isn't added to your Asset Register since you don't own it — add each month's payment under Transactions as it recurs.`);
             } else {
                 addAsset(payload);
 
@@ -224,9 +224,9 @@ export default function AssetsScreen() {
                         payments: [],
                     } as any);
                     confirmAction(
-                        'Recorded',
+                        t(language, 'recorded'),
                         `Asset added and a loan (${formatCurrency(monthlyPayment(cost, rate, term), currency)}/mo for ${term} months) was created under Loans.`,
-                        'View in Loans',
+                        t(language, 'viewInLoans'),
                         () => setCurrentScreen('loans'),
                         false,
                     );
@@ -347,7 +347,7 @@ export default function AssetsScreen() {
             <Header />
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
                 <TouchableOpacity onPress={() => navigate('dashboard')}>
-                    <Text style={{ color: Colors.primary, fontSize: 14 }}>← Dashboard</Text>
+                    <Text style={{ color: Colors.primary, fontSize: 14 }}>{`← ${t(language, 'dashboard')}`}</Text>
                 </TouchableOpacity>
             </View>
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
@@ -357,7 +357,7 @@ export default function AssetsScreen() {
                         style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, backgroundColor: Colors.surface, borderRadius: Radius.sm, paddingHorizontal: Spacing.md, paddingVertical: 7, borderWidth: 1, borderColor: Colors.border }}
                         onPress={() => setCurrentScreen('loans')}>
                         <Icon name="briefcase" size={13} color={Colors.primary} />
-                        <Text style={{ fontSize: 12, color: Colors.primary, fontWeight: '600' }}>Loan Register →</Text>
+                        <Text style={{ fontSize: 12, color: Colors.primary, fontWeight: '600' }}>{`${t(language, 'loanRegisterTitle')} →`}</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -365,7 +365,7 @@ export default function AssetsScreen() {
                 <View style={s.summaryCard}>
                     <Text style={s.summaryLabel}>{t(language, 'totalActiveValue')}</Text>
                     <Text style={s.summaryValue}>{formatCurrency(animatedTotalValue, currency)}</Text>
-                    <Text style={s.summaryMeta}>{activeAssets.length} active · {disposedCount} disposed</Text>
+                    <Text style={s.summaryMeta}>{activeAssets.length} {t(language, 'active')} · {disposedCount} {t(language, 'assetDisposed')}</Text>
                 </View>
 
                 {/* Asset productivity: are these assets actually earning their
@@ -378,7 +378,7 @@ export default function AssetsScreen() {
                     paid for itself, at the business's own real profit rate. */}
                 {paybackSummary.available && (
                     <View style={s.summaryCard}>
-                        <Text style={s.summaryLabel}>Asset Payback (Estimated)</Text>
+                        <Text style={s.summaryLabel}>{t(language, 'assetPayback')}</Text>
                         <Text style={s.paybackCaveat}>
                             {averageMonthlyProfit > 0
                                 ? `Based on your business's average profit of ${formatCurrency(averageMonthlyProfit, currency)}/month — an aggregate estimate, not a claim about what any one asset itself earned.`
@@ -401,7 +401,7 @@ export default function AssetsScreen() {
                                 {item.paybackMonths !== null && (
                                     <View style={[s.paybackBadge, { backgroundColor: (item.recovered ? Colors.income : Colors.warning) + '20' }]}>
                                         <Text style={[s.paybackBadgeText, { color: item.recovered ? Colors.income : Colors.warning }]}>
-                                            {item.recovered ? 'Paid Back' : `${item.paybackMonths}mo est.`}
+                                            {item.recovered ? t(language, 'paidBack') : `${item.paybackMonths}mo est.`}
                                         </Text>
                                     </View>
                                 )}
@@ -419,7 +419,7 @@ export default function AssetsScreen() {
                         <View style={s.replaceAlertRow}>
                             <Icon name="upload" size={14} color={Colors.primary} />
                             <Text style={[s.replaceAlertText, { color: Colors.primary }]}>
-                                {unregisteredPurchases.length} asset purchase{unregisteredPurchases.length > 1 ? 's' : ''} found in your transaction history {unregisteredPurchases.length > 1 ? "aren't" : "isn't"} in this Register yet.
+                                {unregisteredPurchases.length} {t(language, 'assetPurchasesFound')}
                             </Text>
                         </View>
                         {unregisteredPurchases.slice(0, 3).map(p => (
@@ -429,7 +429,7 @@ export default function AssetsScreen() {
                                     <Text style={s.unregisteredMeta}>{p.date} · {formatCurrency(p.amount, currency)}</Text>
                                 </View>
                                 <TouchableOpacity onPress={() => openAddFromTransaction(p.description, p.amount, p.date)}>
-                                    <Text style={s.unregisteredAdd}>Add to Register →</Text>
+                                    <Text style={s.unregisteredAdd}>{`${t(language, 'addToRegister')} →`}</Text>
                                 </TouchableOpacity>
                             </View>
                         ))}
@@ -442,10 +442,10 @@ export default function AssetsScreen() {
                         <View style={s.replaceAlertRow}>
                             <Icon name="bell" size={14} color={Colors.warning} />
                             <Text style={s.replaceAlertText}>
-                                <Text style={{ fontWeight: '700' }}>{a.name}</Text> is nearly fully depreciated ({Math.round((computeAssetCurrentValue(a) / a.purchaseCost) * 100)}% remaining value) — plan for replacement.
+                                <Text style={{ fontWeight: '700' }}>{a.name}</Text> {t(language, 'nearlyFullyDepreciated')} ({Math.round((computeAssetCurrentValue(a) / a.purchaseCost) * 100)}% {t(language, 'remainingValue')}) — {t(language, 'planForReplacement')}.
                             </Text>
                         </View>
-                        <NextStepLink text="Set a replacement-fund goal" onPress={() => navigate('goals')} />
+                        <NextStepLink text={t(language, 'setReplacementFundGoal')} onPress={() => navigate('goals')} />
                     </View>
                 ))}
 
@@ -458,11 +458,11 @@ export default function AssetsScreen() {
                     destination. */}
                 {activeAssets.length > 0 && (
                     <View style={s.forecastCard}>
-                        <Text style={s.forecastCardTitle}>Asset Replacement Forecast — Next 24 Months</Text>
+                        <Text style={s.forecastCardTitle}>{t(language, 'assetReplacementForecastTitle')}</Text>
                         {!replacementForecast.available ? (
                             <Text style={s.forecastCardSub}>{replacementForecast.reason}</Text>
                         ) : replacementForecast.items.length === 0 ? (
-                            <Text style={s.forecastCardSub}>No active asset is projected to need replacement in the next 24 months based on its depreciation schedule.</Text>
+                            <Text style={s.forecastCardSub}>{t(language, 'noAssetsNearingReplacement')}</Text>
                         ) : (
                             <>
                                 <Text style={s.forecastCardSub}>
@@ -476,13 +476,13 @@ export default function AssetsScreen() {
                                                 <Text style={s.assetForecastName}>{item.name}</Text>
                                                 <Text style={s.assetForecastSub}>
                                                     {item.monthsUntilThreshold === 0
-                                                        ? 'Already at replacement threshold'
-                                                        : `Due around ${item.projectedThresholdMonth} (${item.monthsUntilThreshold} mo away)`}
-                                                    {' · '}{Math.round(item.pctValueRemaining)}% value remaining
+                                                        ? t(language, 'alreadyAtReplacementThreshold')
+                                                        : `${t(language, 'dueAround')} ${item.projectedThresholdMonth} (${item.monthsUntilThreshold} ${t(language, 'moAway')})`}
+                                                    {' · '}{Math.round(item.pctValueRemaining)}% {t(language, 'remainingValue')}
                                                 </Text>
                                                 <Text style={s.assetForecastSub}>{need.message}</Text>
                                                 <NextStepLink
-                                                    text={need.withinCapacity === false ? 'See financing options' : 'Plan financing for this'}
+                                                    text={need.withinCapacity === false ? t(language, 'seeFinancingOptions') : t(language, 'planFinancingForThis')}
                                                     onPress={() => navigate('financing-marketplace', { prefill: { category: 'asset_equipment', amount: item.purchaseCost } })}
                                                 />
                                             </View>
@@ -491,7 +491,7 @@ export default function AssetsScreen() {
                                     );
                                 })}
                                 <View style={s.assetForecastTotalRow}>
-                                    <Text style={s.assetForecastTotalLabel}>Total original cost of assets due in this window</Text>
+                                    <Text style={s.assetForecastTotalLabel}>{t(language, 'totalOriginalCostDue')}</Text>
                                     <Text style={s.assetForecastTotalValue}>{formatCurrency(replacementForecast.totalReplacementCostDue, currency)}</Text>
                                 </View>
                                 <Text style={s.assetForecastCaveat}>
@@ -507,7 +507,7 @@ export default function AssetsScreen() {
                     {TABS.map(tab => (
                         <TouchableOpacity key={tab} style={[s.tab, filter === tab && s.tabActive]} onPress={() => setFilter(tab)}>
                             <Text style={[s.tabText, filter === tab && s.tabTextActive]}>
-                                {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                                {t(language, tab === 'active' ? 'statusActive' : tab === 'disposed' ? 'assetDisposed' : 'all')}
                             </Text>
                         </TouchableOpacity>
                     ))}
@@ -543,7 +543,7 @@ export default function AssetsScreen() {
 
                             {!editingId && (
                                 <>
-                                    <Label text="Quick add" />
+                                    <Label text={t(language, 'quickAdd')} />
                                     <TextInput
                                         style={[s.input, { minHeight: 60, textAlignVertical: 'top' }]}
                                         value={qaText}
@@ -579,14 +579,14 @@ export default function AssetsScreen() {
                             <Label text={`${t(language, 'purchaseCost')} (${currency})`} />
                             <TextInput style={s.input} value={purchaseCost} onChangeText={setPCost} placeholderTextColor={Colors.muted} keyboardType="decimal-pad" placeholder="0" />
 
-                            <Label text={`Additional Costs to Ready for Use (${currency}) -- optional`} />
+                            <Label text={`${t(language, 'additionalCostsLabel')} (${currency}) -- ${t(language, 'optional')}`} />
                             <TextInput style={s.input} value={additionalCosts} onChangeText={setAdditionalCosts} placeholderTextColor={Colors.muted} keyboardType="decimal-pad" placeholder="0" />
                             <Text style={s.hint}>
                                 Delivery, installation, or anything else needed to get this asset working -- these are usually added to the asset's cost, not logged as a separate expense. Staff training and ongoing running costs should still be logged separately as expenses, not added here.
                             </Text>
                             {(parseFloat(additionalCosts) || 0) > 0 && (
                                 <Text style={s.hint}>
-                                    Total asset cost: {formatCurrency((parseFloat(purchaseCost) || 0) + (parseFloat(additionalCosts) || 0), currency)}
+                                    {t(language, 'totalAssetCost')} {formatCurrency((parseFloat(purchaseCost) || 0) + (parseFloat(additionalCosts) || 0), currency)}
                                 </Text>
                             )}
 
@@ -619,21 +619,21 @@ export default function AssetsScreen() {
                                     <View style={s.acqCard}>
                                         <View style={s.acqTitleRow}>
                                             <Icon name="zap" size={14} color={Colors.text} />
-                                            <Text style={s.acqTitle}>How should you acquire this?</Text>
+                                            <Text style={s.acqTitle}>{t(language, 'howAcquireAsset')}</Text>
                                         </View>
                                         <View style={s.acqTermRow}>
                                             <View style={{ flex: 1 }}>
-                                                <Label text="Finance term (months)" />
+                                                <Label text={t(language, 'financeTermMonths')} />
                                                 <TextInput style={s.input} value={acqTerm} onChangeText={setAcqTerm} keyboardType="number-pad" placeholder="24" placeholderTextColor={Colors.muted} />
                                             </View>
                                             <View style={{ width: 12 }} />
                                             <View style={{ flex: 1 }}>
-                                                <Label text="Interest rate (% APR)" />
+                                                <Label text={t(language, 'interestRateApr')} />
                                                 <TextInput style={s.input} value={acqRate} onChangeText={setAcqRate} keyboardType="decimal-pad" placeholder="20" placeholderTextColor={Colors.muted} />
                                             </View>
                                         </View>
 
-                                        <Text style={s.acqHint}>Tap a method to record the asset that way when you save:</Text>
+                                        <Text style={s.acqHint}>{t(language, 'acqMethodHint')}</Text>
                                         {analysis.options.map(opt => {
                                             const isRec = opt.method === analysis.recommended;
                                             const isSelected = opt.method === acqMethod;
@@ -646,25 +646,25 @@ export default function AssetsScreen() {
                                                 >
                                                     <View style={s.acqOptHeader}>
                                                         <Text style={s.acqOptLabel}>{isSelected ? '● ' : '○ '}{opt.label}{isRec ? '  ⭐' : ''}</Text>
-                                                        <Text style={s.acqOptOwns}>{opt.ownsAsset ? 'You own it' : 'Rented'}</Text>
+                                                        <Text style={s.acqOptOwns}>{opt.ownsAsset ? t(language, 'youOwnIt') : t(language, 'rented')}</Text>
                                                     </View>
-                                                    <Text style={s.acqLine}>Upfront cash: <Text style={s.acqVal}>{formatCurrency(opt.upfront, currency)}</Text>{opt.monthly > 0 ? <Text> · Monthly: <Text style={s.acqVal}>{formatCurrency(opt.monthly, currency)}</Text> × {opt.termMonths}</Text> : null}</Text>
-                                                    <Text style={s.acqLine}>Total paid: <Text style={s.acqVal}>{formatCurrency(opt.totalCashPaid, currency)}</Text>{opt.extraVsCash > 0 ? <Text style={{ color: Colors.expense }}>  (+{formatCurrency(opt.extraVsCash, currency)} vs cash)</Text> : null}</Text>
-                                                    <Text style={s.acqLine}>Monthly profit impact: <Text style={[s.acqVal, { color: Colors.expense }]}>-{formatCurrency(opt.monthlyProfitImpact, currency)}</Text></Text>
+                                                    <Text style={s.acqLine}>{t(language, 'upfrontCash')} <Text style={s.acqVal}>{formatCurrency(opt.upfront, currency)}</Text>{opt.monthly > 0 ? <Text> · {t(language, 'monthlyLabel')} <Text style={s.acqVal}>{formatCurrency(opt.monthly, currency)}</Text> × {opt.termMonths}</Text> : null}</Text>
+                                                    <Text style={s.acqLine}>{t(language, 'totalPaid')} <Text style={s.acqVal}>{formatCurrency(opt.totalCashPaid, currency)}</Text>{opt.extraVsCash > 0 ? <Text style={{ color: Colors.expense }}>  (+{formatCurrency(opt.extraVsCash, currency)} {t(language, 'vsCash')})</Text> : null}</Text>
+                                                    <Text style={s.acqLine}>{t(language, 'monthlyProfitImpact')} <Text style={[s.acqVal, { color: Colors.expense }]}>-{formatCurrency(opt.monthlyProfitImpact, currency)}</Text></Text>
                                                     {opt.method === 'cash' && (
                                                         <Text style={[s.acqFlag, { color: opt.keepsReserve ? Colors.income : Colors.expense }]}>
                                                             {opt.affordableNow
                                                                 ? (opt.keepsReserve
-                                                                    ? `✓ Cash after: ${formatCurrency(opt.cashAfterUpfront, currency)} (reserve kept)`
-                                                                    : `⚠ Cash after: ${formatCurrency(opt.cashAfterUpfront, currency)} — below your minimum reserve`)
-                                                                : `⚠ Not enough cash (short by ${formatCurrency(cost - (finance?.cashBalance ?? 0), currency)})`}
+                                                                    ? `✓ ${t(language, 'cashAfter')} ${formatCurrency(opt.cashAfterUpfront, currency)} (${t(language, 'reserveKept')})`
+                                                                    : `⚠ ${t(language, 'cashAfter')} ${formatCurrency(opt.cashAfterUpfront, currency)} — ${t(language, 'belowMinReserve')}`)
+                                                                : `⚠ ${t(language, 'notEnoughCash')} (${t(language, 'shortBy')} ${formatCurrency(cost - (finance?.cashBalance ?? 0), currency)})`}
                                                         </Text>
                                                     )}
                                                     {opt.method !== 'cash' && (
                                                         <Text style={[s.acqFlag, { color: opt.serviceable ? Colors.income : Colors.expense }]}>
                                                             {opt.serviceable
-                                                                ? `✓ ${formatCurrency(opt.monthly, currency)}/mo is covered by profit`
-                                                                : `⚠ ${formatCurrency(opt.monthly, currency)}/mo exceeds current monthly profit`}
+                                                                ? `✓ ${formatCurrency(opt.monthly, currency)}${t(language, 'coveredByProfit')}`
+                                                                : `⚠ ${formatCurrency(opt.monthly, currency)}${t(language, 'exceedsMonthlyProfit')}`}
                                                         </Text>
                                                     )}
                                                 </TouchableOpacity>
@@ -799,10 +799,10 @@ const AssetCard = React.memo(function AssetCard({ asset, currency, language, can
             )}
 
             {disposed && asset.disposalValue !== undefined && (
-                <Text style={s.depLine}>Disposed {asset.disposalDate} · Sale: {formatCurrency(asset.disposalValue, currency)}</Text>
+                <Text style={s.depLine}>{t(language, 'assetDisposed')} {asset.disposalDate} · {t(language, 'sale')} {formatCurrency(asset.disposalValue, currency)}</Text>
             )}
 
-            <Text style={s.dateLine}>Purchased {asset.purchaseDate}</Text>
+            <Text style={s.dateLine}>{t(language, 'purchased')} {asset.purchaseDate}</Text>
 
             {!disposed && (
                 <View style={s.actionRow}>

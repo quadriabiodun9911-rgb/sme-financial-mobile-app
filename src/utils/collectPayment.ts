@@ -55,6 +55,16 @@ export function splitTransactionPayment(
             vendorCustomer: tx.vendorCustomer,
             reference,
             locationId: tx.locationId,
+            // staffId/staffNameLabel only -- matches checkoutCart.ts's own
+            // "Deposit received" split transaction exactly. inventoryItemId/
+            // costOfGoodsSold/unitsSold/serviceId stay on updatedOriginal
+            // (never touched above), which is where they already live for
+            // the full sale -- copying them here too would double-count
+            // COGS/units across both halves of the split. Without staffId,
+            // though, this half of a split cash payment silently dropped out
+            // of salesByStaff.ts's attribution and cashReconciliation.ts's
+            // per-staff cash total.
+            ...(tx.staffId ? { staffId: tx.staffId, staffNameLabel: tx.staffNameLabel } : {}),
         },
     };
 }

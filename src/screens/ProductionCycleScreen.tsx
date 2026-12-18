@@ -32,6 +32,7 @@ import { classifyExpenseLine, formatCurrency } from '../utils/finance';
 import { localDateStr } from '../utils/localDate';
 import { confirmAction } from '../utils/webAlert';
 import { ProductionCycle } from '../types';
+import { t } from '../utils/i18n';
 
 function fmt(currency: string, value: number): string {
     const sign = value < 0 ? '-' : '';
@@ -68,8 +69,8 @@ export default function ProductionCycleScreen() {
     const {
         productionCycles, addProductionCycle, updateProductionCycle, deleteProductionCycle,
         transactions, assets, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns,
-        settings, userRole,
-    } = useApp();
+        settings, userRole, language,
+    } = useApp() as ReturnType<typeof useApp>;
     const cur = settings.currency || '';
     const canWrite = canWriteBusinessData(userRole);
     const { width: windowWidth } = useWindowDimensions();
@@ -110,12 +111,12 @@ export default function ProductionCycleScreen() {
     };
 
     const handleSave = () => {
-        if (!form.name.trim()) { setFormError('Give this cycle a name, e.g. "Broiler Batch 3".'); return; }
-        if (form.endDate < form.startDate) { setFormError('End date must be on or after the start date.'); return; }
+        if (!form.name.trim()) { setFormError(t(language, 'cycleNameRequiredError')); return; }
+        if (form.endDate < form.startDate) { setFormError(t(language, 'endDateBeforeStartError')); return; }
         const unitsRaised = parseFloat(form.unitsRaised);
-        if (!(unitsRaised > 0)) { setFormError('Enter how many units (birds, loaves, batches) this cycle raised or produced.'); return; }
+        if (!(unitsRaised > 0)) { setFormError(t(language, 'unitsRaisedRequiredError')); return; }
         const unitsSold = form.unitsSold.trim() ? parseFloat(form.unitsSold) : undefined;
-        if (unitsSold !== undefined && !(unitsSold > 0)) { setFormError('Units sold must be a positive number, or left blank.'); return; }
+        if (unitsSold !== undefined && !(unitsSold > 0)) { setFormError(t(language, 'unitsSoldPositiveError')); return; }
 
         const payload = {
             name: form.name.trim(), startDate: form.startDate, endDate: form.endDate,
@@ -129,7 +130,7 @@ export default function ProductionCycleScreen() {
     };
 
     const handleDelete = (cycle: ProductionCycle) => {
-        confirmAction('Delete Cycle', `Remove "${cycle.name}"? This only removes the cycle record -- none of the underlying transactions are affected.`, 'Delete', () => deleteProductionCycle(cycle.id));
+        confirmAction(t(language, 'deleteCycleConfirmTitle'), `Remove "${cycle.name}"? This only removes the cycle record -- none of the underlying transactions are affected.`, t(language, 'delete'), () => deleteProductionCycle(cycle.id));
     };
 
     return (
@@ -139,9 +140,9 @@ export default function ProductionCycleScreen() {
                 <View style={s.pad}>
                     <View style={s.titleRow}>
                         <View style={{ flex: 1 }}>
-                            <Text style={s.title}>Production Cycles</Text>
+                            <Text style={s.title}>{t(language, 'productionCyclesTitle')}</Text>
                             <Text style={s.subtitle}>
-                                Cost and profit per unit for a specific batch or run -- built from the transactions you've already recorded, not a separate set of numbers.
+                                {t(language, 'productionCyclesSubtitle')}
                             </Text>
                         </View>
                     </View>
@@ -149,24 +150,24 @@ export default function ProductionCycleScreen() {
                     {canWrite && (
                         <TouchableOpacity style={s.addBtn} onPress={openNew}>
                             <Icon name="plus" size={14} color="#fff" />
-                            <Text style={s.addBtnText}>New Cycle</Text>
+                            <Text style={s.addBtnText}>{t(language, 'newCycleBtn')}</Text>
                         </TouchableOpacity>
                     )}
 
                     {sortedCycles.length === 0 ? (
                         <View style={s.emptyBox}>
                             <Icon name="repeat" size={24} color={Colors.textMuted} />
-                            <Text style={s.emptyTitle}>No production cycles yet</Text>
+                            <Text style={s.emptyTitle}>{t(language, 'noProductionCyclesYetTitle')}</Text>
                             <Text style={s.emptyText}>
-                                Add one for your last (or current) batch -- give it a date range and how many units you raised, and Quad360 will work out the cost and profit per unit from your real recorded transactions.
+                                {t(language, 'noProductionCyclesYetText')}
                             </Text>
                         </View>
                     ) : (
                         sortedCycles.map(cycle => {
                             const summary = summaries.get(cycle.id)!;
                             const expanded = expandedId === cycle.id;
-                            const cogsTransactions = summary.transactions.filter(t => t.type === 'expense' && classifyExpenseLine(t.category) === 'cogs');
-                            const revenueTransactions = summary.transactions.filter(t => t.type === 'income');
+                            const cogsTransactions = summary.transactions.filter(tx => tx.type === 'expense' && classifyExpenseLine(tx.category) === 'cogs');
+                            const revenueTransactions = summary.transactions.filter(tx => tx.type === 'income');
                             return (
                                 <View key={cycle.id} style={s.card}>
                                     <TouchableOpacity style={s.cycleHeadRow} onPress={() => setExpandedId(expanded ? null : cycle.id)} activeOpacity={0.7}>
@@ -185,25 +186,25 @@ export default function ProductionCycleScreen() {
                                         <View style={s.expandedBody}>
                                             <View style={s.metricsGrid}>
                                                 <View style={s.metricCell}>
-                                                    <Text style={s.metricLabel}>Cost per unit</Text>
+                                                    <Text style={s.metricLabel}>{t(language, 'costPerUnitLabel')}</Text>
                                                     <Text style={s.metricValue}>{fmtFull(cur, summary.costPerUnit)}</Text>
-                                                    <Text style={s.metricHint}>Direct production cost only</Text>
+                                                    <Text style={s.metricHint}>{t(language, 'directProductionCostOnlyHint')}</Text>
                                                 </View>
                                                 <View style={s.metricCell}>
-                                                    <Text style={s.metricLabel}>All-in cost per unit</Text>
+                                                    <Text style={s.metricLabel}>{t(language, 'allInCostPerUnitLabel')}</Text>
                                                     <Text style={s.metricValue}>{fmtFull(cur, summary.allInCostPerUnit)}</Text>
-                                                    <Text style={s.metricHint}>Including overhead</Text>
+                                                    <Text style={s.metricHint}>{t(language, 'includingOverheadHint')}</Text>
                                                 </View>
                                                 <View style={s.metricCell}>
-                                                    <Text style={s.metricLabel}>Revenue per unit sold</Text>
+                                                    <Text style={s.metricLabel}>{t(language, 'revenuePerUnitSoldLabel')}</Text>
                                                     <Text style={s.metricValue}>{fmtFull(cur, summary.revenuePerUnitSold)}</Text>
-                                                    <Text style={s.metricHint}>{summary.unitsSold.toLocaleString()} units sold</Text>
+                                                    <Text style={s.metricHint}>{summary.unitsSold.toLocaleString()} {t(language, 'unitsSoldSuffixLabel')}</Text>
                                                 </View>
                                                 <View style={s.metricCell}>
                                                     <Text style={[s.metricValue, s.metricValueLg, { color: summary.profitPerUnitSold >= 0 ? Colors.income : Colors.expense }]}>
                                                         {fmtFull(cur, summary.profitPerUnitSold)}
                                                     </Text>
-                                                    <Text style={s.metricLabel}>Profit per unit sold</Text>
+                                                    <Text style={s.metricLabel}>{t(language, 'profitPerUnitSoldLabel')}</Text>
                                                 </View>
                                             </View>
 
@@ -215,15 +216,15 @@ export default function ProductionCycleScreen() {
                                             </View>
 
                                             <View style={s.totalsRow}>
-                                                <Text style={s.totalsText}>Revenue {fmtFull(cur, summary.revenue)}</Text>
-                                                <Text style={s.totalsText}>COGS {fmtFull(cur, summary.cogs)}</Text>
-                                                <Text style={s.totalsText}>Overhead {fmtFull(cur, summary.sgaExpenses)}</Text>
-                                                <Text style={[s.totalsText, s.totalsBold]}>Gross Profit {fmtFull(cur, summary.grossProfit)}</Text>
+                                                <Text style={s.totalsText}>{t(language, 'revenueLabel')} {fmtFull(cur, summary.revenue)}</Text>
+                                                <Text style={s.totalsText}>{t(language, 'cogsAbbrevLabel')} {fmtFull(cur, summary.cogs)}</Text>
+                                                <Text style={s.totalsText}>{t(language, 'overheadLabel')} {fmtFull(cur, summary.sgaExpenses)}</Text>
+                                                <Text style={[s.totalsText, s.totalsBold]}>{t(language, 'grossProfitLabel')} {fmtFull(cur, summary.grossProfit)}</Text>
                                             </View>
 
                                             {cogsTransactions.length > 0 && (
                                                 <SourceOfTruthPanel
-                                                    label="Cost of Goods Sold"
+                                                    label={t(language, 'costOfGoodsSoldLabel')}
                                                     amount={summary.cogs}
                                                     currency={cur}
                                                     transactions={cogsTransactions}
@@ -232,7 +233,7 @@ export default function ProductionCycleScreen() {
                                             )}
                                             {revenueTransactions.length > 0 && (
                                                 <SourceOfTruthPanel
-                                                    label="Revenue"
+                                                    label={t(language, 'revenueLabel')}
                                                     amount={summary.revenue}
                                                     currency={cur}
                                                     transactions={revenueTransactions}
@@ -246,11 +247,11 @@ export default function ProductionCycleScreen() {
                                                 <View style={s.cycleActions}>
                                                     <TouchableOpacity style={s.actionBtn} onPress={() => openEdit(cycle)}>
                                                         <Icon name="edit-2" size={13} color={Colors.textPrimary} />
-                                                        <Text style={s.actionBtnText}>Edit</Text>
+                                                        <Text style={s.actionBtnText}>{t(language, 'edit')}</Text>
                                                     </TouchableOpacity>
                                                     <TouchableOpacity style={[s.actionBtn, s.deleteBtn]} onPress={() => handleDelete(cycle)}>
                                                         <Icon name="trash-2" size={13} color={Colors.expense} />
-                                                        <Text style={[s.actionBtnText, { color: Colors.expense }]}>Delete</Text>
+                                                        <Text style={[s.actionBtnText, { color: Colors.expense }]}>{t(language, 'delete')}</Text>
                                                     </TouchableOpacity>
                                                 </View>
                                             )}
@@ -270,9 +271,9 @@ export default function ProductionCycleScreen() {
                 <View style={[s.modalSheet, constrainSheetWidth && s.modalSheetWide]}>
                     <View style={s.handle} />
                     <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                        <Text style={s.modalTitle}>{editingId ? 'Edit Cycle' : 'New Production Cycle'}</Text>
+                        <Text style={s.modalTitle}>{editingId ? t(language, 'editCycleModalTitle') : t(language, 'newProductionCycleModalTitle')}</Text>
 
-                        <Text style={s.fieldLabel}>Name</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'nameLabel')}</Text>
                         <TextInput
                             style={s.input}
                             placeholder='e.g. "Broiler Batch 3"'
@@ -281,13 +282,13 @@ export default function ProductionCycleScreen() {
                             onChangeText={v => setForm(f => ({ ...f, name: v }))}
                         />
 
-                        <Text style={s.fieldLabel}>Start Date</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'startDateLabel')}</Text>
                         <DateInput value={form.startDate} onChange={v => setForm(f => ({ ...f, startDate: v }))} />
 
-                        <Text style={[s.fieldLabel, { marginTop: Spacing.sm }]}>End Date</Text>
+                        <Text style={[s.fieldLabel, { marginTop: Spacing.sm }]}>{t(language, 'endDateLabel')}</Text>
                         <DateInput value={form.endDate} onChange={v => setForm(f => ({ ...f, endDate: v }))} />
 
-                        <Text style={[s.fieldLabel, { marginTop: Spacing.sm }]}>Units Raised / Produced</Text>
+                        <Text style={[s.fieldLabel, { marginTop: Spacing.sm }]}>{t(language, 'unitsRaisedLabel')}</Text>
                         <TextInput
                             style={s.input}
                             placeholder="e.g. 200"
@@ -297,7 +298,7 @@ export default function ProductionCycleScreen() {
                             onChangeText={v => setForm(f => ({ ...f, unitsRaised: v }))}
                         />
 
-                        <Text style={s.fieldLabel}>Units Sold (optional)</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'unitsSoldOptionalLabel')}</Text>
                         <TextInput
                             style={s.input}
                             placeholder="Leave blank if the whole batch sold within this cycle"
@@ -307,7 +308,7 @@ export default function ProductionCycleScreen() {
                             onChangeText={v => setForm(f => ({ ...f, unitsSold: v }))}
                         />
 
-                        <Text style={s.fieldLabel}>Note (optional)</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'noteOptionalLabel')}</Text>
                         <TextInput
                             style={[s.input, { minHeight: 60 }]}
                             placeholder="Anything worth remembering about this cycle"
@@ -325,10 +326,10 @@ export default function ProductionCycleScreen() {
                         )}
 
                         <TouchableOpacity style={s.saveBtn} onPress={handleSave}>
-                            <Text style={s.saveBtnText}>{editingId ? 'Save Changes' : 'Add Cycle'}</Text>
+                            <Text style={s.saveBtnText}>{editingId ? t(language, 'saveChanges') : t(language, 'addCycleBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={s.cancelBtn} onPress={() => setShowForm(false)}>
-                            <Text style={s.cancelBtnText}>Cancel</Text>
+                            <Text style={s.cancelBtnText}>{t(language, 'cancel')}</Text>
                         </TouchableOpacity>
                     </ScrollView>
                 </View>

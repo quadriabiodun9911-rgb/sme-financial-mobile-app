@@ -17,6 +17,7 @@ import NextStepLink from '../components/NextStepLink';
 import Icon from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { showAlert } from '../utils/webAlert';
+import { t } from '../utils/i18n';
 
 interface HealthData {
     income:    any | null;
@@ -58,7 +59,7 @@ function DataRow({ label, value }: { label: string; value: string }) {
 }
 
 export default function FinancialHealthScreen() {
-    const { navigate, goBack, user, settings } = useApp();
+    const { navigate, goBack, user, settings, language } = useApp();
 
     const [loading, setLoading]   = useState(false);
     const [data, setData]         = useState<HealthData | null>(null);
@@ -69,7 +70,7 @@ export default function FinancialHealthScreen() {
 
     const fetchHealth = useCallback(async () => {
         if (!phone) {
-            showAlert('Phone Number Required', 'Please add your phone number in Settings to use income verification.');
+            showAlert(t(language, 'phoneNumberRequiredAlertTitle'), 'Please add your phone number in Settings to use income verification.');
             return;
         }
 
@@ -95,12 +96,12 @@ export default function FinancialHealthScreen() {
                 console.warn('Pngme partial errors:', result.errors);
             }
         } catch (err: any) {
-            showAlert('Could Not Load Data', err?.message || 'We couldn\'t reach the income verification service right now. Please try again shortly.');
+            showAlert(t(language, 'couldNotLoadDataAlertTitle'), err?.message || 'We couldn\'t reach the income verification service right now. Please try again shortly.');
             console.error('[FinancialHealthScreen] fetch failed:', err);
         } finally {
             setLoading(false);
         }
-    }, [phone, currencyCode]);
+    }, [phone, currencyCode, language]);
 
     // Parse Pngme income response
     const incomeMonthly: number | null = data?.income?.estimatedMonthlyIncome
@@ -129,14 +130,14 @@ export default function FinancialHealthScreen() {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => { if (!goBack()) navigate('dashboard'); }}>
-                    <Text style={styles.backBtn}>← Back</Text>
+                    <Text style={styles.backBtn}>← {t(language, 'back')}</Text>
                 </TouchableOpacity>
                 <View>
                     <View style={styles.titleRow}>
                         <Icon name="bar-chart-2" size={16} color={Colors.textPrimary} />
-                        <Text style={styles.title}>Income Verification</Text>
+                        <Text style={styles.title}>{t(language, 'incomeVerificationTitle')}</Text>
                     </View>
-                    <Text style={styles.subtitle}>Powered by Pngme · {currencyCode}</Text>
+                    <Text style={styles.subtitle}>{t(language, 'poweredByPngmeLabel')} · {currencyCode}</Text>
                 </View>
             </View>
 
@@ -150,7 +151,7 @@ export default function FinancialHealthScreen() {
                         </Text>
                     </View>
                     <TouchableOpacity onPress={() => navigate('settings')}>
-                        <Text style={styles.warnLink}>Go to Settings →</Text>
+                        <Text style={styles.warnLink}>{t(language, 'goToSettingsBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -161,7 +162,7 @@ export default function FinancialHealthScreen() {
                     <View style={styles.heroIcon}>
                         <Icon name="home" size={48} color={Colors.primary} />
                     </View>
-                    <Text style={styles.heroTitle}>Verify Your Income</Text>
+                    <Text style={styles.heroTitle}>{t(language, 'verifyYourIncomeTitle')}</Text>
                     <Text style={styles.heroBody}>
                         Pngme analyses your mobile money and bank SMS data to generate an income estimate and financial profile — useful for loan applications and business planning.
                     </Text>
@@ -175,7 +176,7 @@ export default function FinancialHealthScreen() {
                             : (
                                 <View style={styles.badgeRow}>
                                     <Icon name="search" size={15} color="#fff" />
-                                    <Text style={styles.primaryBtnText}>Verify My Income</Text>
+                                    <Text style={styles.primaryBtnText}>{t(language, 'verifyMyIncomeBtn')}</Text>
                                 </View>
                             )
                         }
@@ -187,7 +188,7 @@ export default function FinancialHealthScreen() {
             {loading && (
                 <View style={styles.loadingCard}>
                     <ActivityIndicator size="large" color={Colors.primary} />
-                    <Text style={styles.loadingText}>Fetching your financial data from Pngme…</Text>
+                    <Text style={styles.loadingText}>{t(language, 'fetchingFinancialDataText')}</Text>
                 </View>
             )}
 
@@ -196,13 +197,13 @@ export default function FinancialHealthScreen() {
                 <>
                     {/* Score rings */}
                     <View style={styles.scoreCard}>
-                        <Text style={styles.sectionTitle}>Financial Profile</Text>
+                        <Text style={styles.sectionTitle}>{t(language, 'financialProfileTitle')}</Text>
                         <View style={styles.scoreRow}>
                             {incomeConfidence !== null && (
                                 <ScoreRing
                                     score={Math.round(incomeConfidence * 100)}
                                     max={100}
-                                    label="Income Confidence"
+                                    label={t(language, 'incomeConfidenceLabel')}
                                     color="#22c55e"
                                 />
                             )}
@@ -210,7 +211,7 @@ export default function FinancialHealthScreen() {
                                 <ScoreRing
                                     score={activeAccounts}
                                     max={10}
-                                    label="Active Accounts"
+                                    label={t(language, 'activeAccountsLabel')}
                                     color={Colors.primary}
                                 />
                             )}
@@ -224,43 +225,43 @@ export default function FinancialHealthScreen() {
 
                     {/* Income card */}
                     <View style={styles.infoCard}>
-                        <Text style={styles.sectionTitle}>Income Estimate</Text>
+                        <Text style={styles.sectionTitle}>{t(language, 'incomeEstimateTitle')}</Text>
                         {incomeMonthly !== null ? (
                             <>
                                 <Text style={styles.bigNumber}>{currency}{incomeMonthly.toLocaleString()}</Text>
-                                <Text style={styles.bigNumberLabel}>Estimated Monthly Income</Text>
-                                <Text style={styles.bigNumberNote}>Based on SMS data analysis by Pngme</Text>
+                                <Text style={styles.bigNumberLabel}>{t(language, 'estimatedMonthlyIncomeLabel')}</Text>
+                                <Text style={styles.bigNumberNote}>{t(language, 'basedOnSmsAnalysisNote')}</Text>
                             </>
                         ) : (
                             <Text style={styles.noDataText}>
                                 {(data.errors ?? []).length > 0
-                                    ? 'Income data unavailable — ' + (data.errors ?? [])[0]
-                                    : 'No income data yet. Connect your bank SMS first.'}
+                                    ? t(language, 'incomeDataUnavailablePrefix') + ' ' + (data.errors ?? [])[0]
+                                    : t(language, 'noIncomeDataYetText')}
                             </Text>
                         )}
                     </View>
 
                     {/* Features breakdown */}
                     <View style={styles.infoCard}>
-                        <Text style={styles.sectionTitle}>Account Details</Text>
-                        <DataRow label="Phone" value={data.phone ?? '—'} />
-                        <DataRow label="Country" value={data.country?.toUpperCase() ?? currencyCode} />
-                        {activeAccounts > 0 && <DataRow label="Active Accounts" value={String(activeAccounts)} />}
+                        <Text style={styles.sectionTitle}>{t(language, 'accountDetailsTitle')}</Text>
+                        <DataRow label={t(language, 'phoneFieldLabel')} value={data.phone ?? '—'} />
+                        <DataRow label={t(language, 'countryFieldLabel')} value={data.country?.toUpperCase() ?? currencyCode} />
+                        {activeAccounts > 0 && <DataRow label={t(language, 'activeAccountsLabel')} value={String(activeAccounts)} />}
                         <View style={styles.dataRow}>
-                            <Text style={styles.dataLabel}>Mobile Money Active</Text>
+                            <Text style={styles.dataLabel}>{t(language, 'mobileMoneyActiveLabel')}</Text>
                             <View style={styles.dataValueRow}>
                                 <Icon name={mobileMoneyActive ? 'check-circle' : 'x-circle'} size={13} color={mobileMoneyActive ? Colors.income : Colors.textMuted} />
-                                <Text style={styles.dataValue}>{mobileMoneyActive ? 'Yes' : 'No'}</Text>
+                                <Text style={styles.dataValue}>{mobileMoneyActive ? t(language, 'yesLabel') : t(language, 'noLabel')}</Text>
                             </View>
                         </View>
                         <View style={styles.dataRow}>
-                            <Text style={styles.dataLabel}>Active Loan</Text>
+                            <Text style={styles.dataLabel}>{t(language, 'activeLoanLabel')}</Text>
                             <View style={styles.dataValueRow}>
                                 <Icon name={loanFlag ? 'alert-triangle' : 'check-circle'} size={13} color={loanFlag ? Colors.warning : Colors.income} />
-                                <Text style={styles.dataValue}>{loanFlag ? 'Yes' : 'No'}</Text>
+                                <Text style={styles.dataValue}>{loanFlag ? t(language, 'yesLabel') : t(language, 'noLabel')}</Text>
                             </View>
                         </View>
-                        <DataRow label="Last Updated" value={new Date(data.fetchedAt).toLocaleString()} />
+                        <DataRow label={t(language, 'lastUpdatedLabel')} value={new Date(data.fetchedAt).toLocaleString()} />
                         {loanFlag && (
                             <NextStepLink text="Make sure this loan is recorded in your app" onPress={() => navigate('loans')} />
                         )}
@@ -271,7 +272,7 @@ export default function FinancialHealthScreen() {
                         <View style={styles.errorCard}>
                             <View style={[styles.badgeRow, { marginBottom: Spacing.sm }]}>
                                 <Icon name="alert-triangle" size={13} color="#ef4444" />
-                                <Text style={styles.errorTitle}>Some data unavailable</Text>
+                                <Text style={styles.errorTitle}>{t(language, 'someDataUnavailableTitle')}</Text>
                             </View>
                             {(data.errors ?? []).map((e, i) => (
                                 <Text key={i} style={styles.errorText}>• {e}</Text>
@@ -286,7 +287,7 @@ export default function FinancialHealthScreen() {
                     <TouchableOpacity style={styles.refreshBtn} onPress={fetchHealth} disabled={loading}>
                         <View style={styles.badgeRow}>
                             <Icon name="refresh-cw" size={14} color={Colors.primary} />
-                            <Text style={styles.refreshBtnText}>Refresh Score</Text>
+                            <Text style={styles.refreshBtnText}>{t(language, 'refreshScoreBtn')}</Text>
                         </View>
                     </TouchableOpacity>
                 </>
@@ -296,7 +297,7 @@ export default function FinancialHealthScreen() {
             <View style={styles.tipCard}>
                 <View style={styles.badgeRow}>
                     <Icon name="info" size={13} color={Colors.primary} />
-                    <Text style={styles.tipTitle}>How to use this</Text>
+                    <Text style={styles.tipTitle}>{t(language, 'howToUseThisTitle')}</Text>
                 </View>
                 <Text style={styles.tipBody}>
                     This income verification is based on Pngme's analysis of your bank and mobile money SMS history. Use it to:
@@ -311,8 +312,8 @@ export default function FinancialHealthScreen() {
                 <View style={styles.featureCard}>
                     <Icon name="trending-up" size={28} color={Colors.primary} />
                     <View style={styles.featureContent}>
-                        <Text style={styles.featureTitle}>Credit Worthiness</Text>
-                        <Text style={styles.featureDesc}>Understand lender requirements & improve your profile</Text>
+                        <Text style={styles.featureTitle}>{t(language, 'creditWorthinessFeatureTitle')}</Text>
+                        <Text style={styles.featureDesc}>{t(language, 'creditWorthinessFeatureDesc')}</Text>
                     </View>
                     <Text style={styles.featureArrow}>→</Text>
                 </View>
@@ -322,8 +323,8 @@ export default function FinancialHealthScreen() {
                 <View style={styles.featureCard}>
                     <Icon name="target" size={28} color={Colors.primary} />
                     <View style={styles.featureContent}>
-                        <Text style={styles.featureTitle}>Financial Assessment</Text>
-                        <Text style={styles.featureDesc}>Quad360's own diagnosis of your business, built from your real records — not this phone-based income check</Text>
+                        <Text style={styles.featureTitle}>{t(language, 'financialAssessmentFeatureTitle')}</Text>
+                        <Text style={styles.featureDesc}>{t(language, 'financialAssessmentFeatureDesc')}</Text>
                     </View>
                     <Text style={styles.featureArrow}>→</Text>
                 </View>

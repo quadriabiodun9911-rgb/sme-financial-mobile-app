@@ -16,8 +16,7 @@
  */
 
 import { Bill, BillFlag, Transaction } from '../types';
-import { computeCashRunway, CashRunway } from './cashRunway';
-import { INDUSTRY_BENCHMARKS } from './financialDiagnosisEngine';
+import { computeCashImpact, CashImpact } from './cashRunway';
 
 function normVendor(name: string): string {
     return (name ?? '').trim().toLowerCase();
@@ -95,21 +94,16 @@ export function detectBillFlags(
     return flags;
 }
 
-export interface BillCashImpact {
-    before: CashRunway;
-    after: CashRunway;
-    // How much runway this single bill costs, in days -- before.runwayDays
-    // minus after.runwayDays, when both are finite; null when either side
-    // has no burn to measure against (Infinity - Infinity is meaningless).
-    runwayDaysLost: number | null;
-    risk: 'low' | 'medium' | 'high';
-}
+// Kept as its own name for existing callers/tests -- same shape as the
+// shared CashImpact (cashRunway.ts), specialized to a Bill.
+export type BillCashImpact = CashImpact;
 
 /**
  * What paying this bill in full, right now, out of current cash would do
- * to the business's runway -- current runway vs. runway with cashBalance
- * reduced by the bill's total, burn rate held constant. An honest
- * "what-if", not a prediction of when it'll actually be paid.
+ * to the business's runway. A thin specialization of cashRunway.ts's
+ * computeCashImpact over the bill's total -- see that function for the
+ * actual computation, shared with TransactionsScreen's manual-expense
+ * impact preview so both answer this question the same way.
  */
 export function computeBillCashImpact(
     bill: Bill,
@@ -117,20 +111,5 @@ export function computeBillCashImpact(
     cashBalance: number,
     now: Date = new Date(),
 ): BillCashImpact {
-    const before = computeCashRunway(transactions, cashBalance, now);
-    const after = computeCashRunway(transactions, cashBalance - (bill.total ?? 0), now);
-
-    const runwayDaysLost = Number.isFinite(before.runwayDays) && Number.isFinite(after.runwayDays)
-        ? before.runwayDays - after.runwayDays
-        : null;
-
-    const risk: BillCashImpact['risk'] = !Number.isFinite(after.runwayDays)
-        ? 'low'
-        : after.runwayDays < INDUSTRY_BENCHMARKS.runwayDaysCritical
-            ? 'high'
-            : after.runwayDays < INDUSTRY_BENCHMARKS.runwayDaysSafe
-                ? 'medium'
-                : 'low';
-
-    return { before, after, runwayDaysLost, risk };
+    return computeCashImpact(bill.total ?? 0, transactions, cashBalance, now);
 }

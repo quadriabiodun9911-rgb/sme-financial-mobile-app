@@ -19,6 +19,7 @@ import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
+import { t } from '../utils/i18n';
 import { getAuthUserId, loadAssetsForOwner, loadMyTeamMemberships, loadSettingsForOwner, loadTransactionsForOwner } from '../utils/storage';
 import { computePortfolioSummary, PortfolioSummary } from '../utils/portfolio';
 import { formatCurrency } from '../utils/finance';
@@ -47,7 +48,7 @@ function SectionCard({ icon, title, subtitle, children }: { icon: string; title:
 }
 
 export default function PortfolioScreen() {
-    const { workspaceVersion } = useApp();
+    const { workspaceVersion, language } = useApp() as ReturnType<typeof useApp>;
     const [loading, setLoading] = useState(true);
     const [summary, setSummary] = useState<PortfolioSummary | null>(null);
     // Distinct from "no data yet" -- a business whose settings genuinely
@@ -124,9 +125,9 @@ export default function PortfolioScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={{ paddingBottom: 48 }}>
                 <View style={s.pad}>
-                    <Text style={s.title}>Portfolio</Text>
+                    <Text style={s.title}>{t(language, 'navPortfolio')}</Text>
                     <Text style={s.subtitle}>
-                        Combined cash, revenue & profit across every business you own.
+                        {t(language, 'navPortfolioDesc')}.
                     </Text>
 
                     {loading ? (
@@ -137,9 +138,9 @@ export default function PortfolioScreen() {
                         <View style={s.warnBox}>
                             <Icon name="alert-triangle" size={16} color={Colors.warning} />
                             <View style={{ flex: 1 }}>
-                                <Text style={s.warnText}>Couldn't load one of your businesses just now — try again.</Text>
+                                <Text style={s.warnText}>{t(language, 'portfolioLoadErrorText')}</Text>
                                 <TouchableOpacity onPress={load} style={s.retryBtn}>
-                                    <Text style={s.retryBtnText}>Retry</Text>
+                                    <Text style={s.retryBtnText}>{t(language, 'retryBtn')}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -153,14 +154,14 @@ export default function PortfolioScreen() {
                     ) : (
                         <>
                             {summary!.sameCurrency ? (
-                                <SectionCard icon="pie-chart" title="Combined" subtitle={`All ${businesses.length} businesses you own, in ${summary!.combinedCurrency}`}>
+                                <SectionCard icon="pie-chart" title={t(language, 'portfolioCombinedTitle')} subtitle={`All ${businesses.length} businesses you own, in ${summary!.combinedCurrency}`}>
                                     <View style={s.tileRow}>
                                         <View style={s.tile}>
-                                            <Text style={s.tileLabel}>Cash</Text>
+                                            <Text style={s.tileLabel}>{t(language, 'cashWord')}</Text>
                                             <Text style={s.tileValue}>{fmt(summary!.combinedCurrency!, summary!.combinedCashBalance!)}</Text>
                                         </View>
                                         <View style={s.tile}>
-                                            <Text style={s.tileLabel}>Profit</Text>
+                                            <Text style={s.tileLabel}>{t(language, 'statProfit')}</Text>
                                             <Text style={[s.tileValue, summary!.combinedProfit! < 0 && s.tileValueNegative]}>
                                                 {fmt(summary!.combinedCurrency!, summary!.combinedProfit!)}
                                             </Text>
@@ -168,11 +169,11 @@ export default function PortfolioScreen() {
                                     </View>
                                     <View style={s.tileRow}>
                                         <View style={s.tile}>
-                                            <Text style={s.tileLabel}>Revenue</Text>
+                                            <Text style={s.tileLabel}>{t(language, 'revenueLabel')}</Text>
                                             <Text style={s.tileValue}>{fmt(summary!.combinedCurrency!, summary!.combinedIncome!)}</Text>
                                         </View>
                                         <View style={s.tile}>
-                                            <Text style={s.tileLabel}>Expenses</Text>
+                                            <Text style={s.tileLabel}>{t(language, 'totalExpenses')}</Text>
                                             <Text style={s.tileValue}>{fmt(summary!.combinedCurrency!, summary!.combinedExpense!)}</Text>
                                         </View>
                                     </View>
@@ -181,26 +182,26 @@ export default function PortfolioScreen() {
                                 <View style={s.warnBox}>
                                     <Icon name="alert-triangle" size={16} color={Colors.warning} />
                                     <Text style={s.warnText}>
-                                        These businesses use different currencies, so combined totals aren't shown here yet — see each business's own figures below.
+                                        {t(language, 'portfolioDifferentCurrenciesWarning')}
                                     </Text>
                                 </View>
                             )}
 
-                            <SectionCard icon="list" title="By Business" subtitle="Each business's own figures, same as its own Dashboard">
+                            <SectionCard icon="list" title={t(language, 'portfolioByBusinessTitle')} subtitle={t(language, 'portfolioByBusinessSubtitle')}>
                                 {businesses.map(b => (
                                     <View key={b.ownerId} style={s.bizRow}>
                                         <Text style={s.bizName} numberOfLines={1}>{b.businessName}</Text>
                                         <View style={s.bizFigRow}>
                                             <View style={s.bizFig}>
-                                                <Text style={s.bizFigLabel}>Cash</Text>
+                                                <Text style={s.bizFigLabel}>{t(language, 'cashWord')}</Text>
                                                 <Text style={s.bizFigValue}>{fmt(b.currency, b.cashBalance)}</Text>
                                             </View>
                                             <View style={s.bizFig}>
-                                                <Text style={s.bizFigLabel}>Profit</Text>
+                                                <Text style={s.bizFigLabel}>{t(language, 'statProfit')}</Text>
                                                 <Text style={[s.bizFigValue, b.profit < 0 && s.tileValueNegative]}>{fmt(b.currency, b.profit)}</Text>
                                             </View>
                                             <View style={s.bizFig}>
-                                                <Text style={s.bizFigLabel}>Margin</Text>
+                                                <Text style={s.bizFigLabel}>{t(language, 'marginLabel')}</Text>
                                                 <Text style={s.bizFigValue}>{b.margin.toFixed(0)}%</Text>
                                             </View>
                                         </View>

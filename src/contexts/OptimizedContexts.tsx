@@ -81,6 +81,7 @@ import { getMyLenderMembership, joinLenderWithCode } from '../utils/lenderAuth';
 import { Language } from '../utils/i18n';
 import { applyStockIn, getEffectiveBatches, addBatch, consumeFifo, addCountSurplusBatch, recomputeCostPrice } from '../utils/inventoryCosting';
 import { computeAutoPayrollRun } from '../utils/payrollAutoRun';
+import { REFUND_CATEGORY } from '../utils/salesMix';
 import CryptoJS from 'crypto-js';
 import { localDateStr } from '../utils/localDate';
 
@@ -968,9 +969,17 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           // originating sale to read a real price from.
           const refundUnitPrice = options?.actualUnitPrice ?? (item.sellingPrice || 0);
           const refundTx: Transaction = {
-            id: refundTransactionId, type: 'expense', category: 'Sales Returns & Refunds',
+            id: refundTransactionId, type: 'expense', category: REFUND_CATEGORY,
             amount: quantity * refundUnitPrice, description: `Refund — ${item.name}`,
             date, status: 'paid', locationId: item.locationId,
+            // inventoryItemId/unitsSold, not just an untagged generic
+            // expense -- lets salesMix.ts/productPriceTrend.ts net this back
+            // out of the product's own revenue and volume instead of still
+            // counting the full original sale forever. Deliberately no
+            // costOfGoodsSold here: average cost per unit is a per-unit
+            // property of the product, not a volume figure, so it shouldn't
+            // move just because some of what was sold came back.
+            inventoryItemId: item.id, unitsSold: quantity,
           };
           if (!isDemoMode) trackTransactionAdded(refundTx.type, refundTx.amount, settingsForFinance?.settings?.currency ?? '₦');
           setTransactions((prev) => [...prev, refundTx]);
@@ -3605,7 +3614,19 @@ export function useApp() {
       const after = { ...before, ...patch };
       const txStatus = after.status === 'paid' ? 'paid' : after.status === 'overdue' ? 'overdue' : after.status === 'sent' ? 'pending' : null;
       const linked = transactions.find((t) => t.reference === before.invoiceNumber && t.type === 'income');
-      if (linked && finance?.updateTransaction) {
+      // A sent/overdue/paid invoice edited back down to draft (InvoicesScreen's
+      // own "Save as Draft" on an already-sent invoice) has txStatus === null
+      // here, same as a brand-new draft -- but unlike a brand-new draft, a
+      // linked transaction already exists. Leaving it in place (the old
+      // behavior: update everything except status) orphaned a real,
+      // pending/overdue receivable that Aging Report/Dashboard AR/cash-flow
+      // forecast kept counting even though the invoice itself now says
+      // draft/nothing outstanding -- with no way to clear it short of
+      // resending the invoice. Delete it instead, same as deleteInvoice right
+      // below; resending later recreates it via the addTransaction branch.
+      if (linked && !txStatus && finance?.deleteTransaction) {
+        finance.deleteTransaction(linked.id);
+      } else if (linked && finance?.updateTransaction) {
         finance.updateTransaction(linked.id, {
           amount: after.total,
           description: `Invoice ${after.invoiceNumber}: ${after.clientName || 'Customer'}`,
@@ -3681,6 +3702,8 @@ export function useApp() {
           status: 'pending',
           dueDate: bill.dueDate,
           vendorCustomer: bill.vendorName || undefined,
+          staffId: bill.staffId,
+          staffNameLabel: bill.staffNameLabel,
         } as any);
         bills?.updateBill(id, { status: 'recorded', linkedTransactionId: txId });
       } else {

@@ -36,14 +36,15 @@ import { showAlert } from '../utils/webAlert';
 import { localDateStr } from '../utils/localDate';
 import MacroShieldSimulator from '../components/MacroShieldSimulator';
 import { DEFAULT_THRESHOLDS } from '../utils/alertEngine';
+import { t, TranslationKey, Language } from '../utils/i18n';
 
 type Tab = 'overview' | 'concentration' | 'seasonal' | 'economic';
 
-const TABS: { key: Tab; icon: IconName; label: string }[] = [
-    { key: 'overview',      icon: 'radio',           label: 'Overview' },
-    { key: 'concentration', icon: 'users',           label: 'Concentration' },
-    { key: 'seasonal',      icon: 'calendar',        label: 'Seasonal' },
-    { key: 'economic',      icon: 'globe',           label: 'Economic' },
+const TABS: { key: Tab; icon: IconName; labelKey: TranslationKey }[] = [
+    { key: 'overview',      icon: 'radio',           labelKey: 'riskTabOverview' },
+    { key: 'concentration', icon: 'users',           labelKey: 'riskTabConcentration' },
+    { key: 'seasonal',      icon: 'calendar',        labelKey: 'riskTabSeasonal' },
+    { key: 'economic',      icon: 'globe',           labelKey: 'riskTabEconomic' },
 ];
 
 const RISK_LEVEL_META: Record<RiskLevel, { color: string; icon: IconName }> = {
@@ -67,11 +68,11 @@ function tierIcon(risk: 'low' | 'medium' | 'high'): IconName {
     return risk === 'high' ? 'alert-circle' : risk === 'medium' ? 'alert-triangle' : 'check-circle';
 }
 
-function riskLabel(score: number): { label: string; color: string } {
-    if (score >= 80) return { label: 'Low Risk', color: Colors.income };
-    if (score >= 60) return { label: 'Moderate Risk', color: Colors.income };
-    if (score >= 40) return { label: 'Elevated Risk', color: Colors.warning };
-    return { label: 'High Risk', color: Colors.expense };
+function riskLabel(score: number, language: Language): { label: string; color: string } {
+    if (score >= 80) return { label: t(language, 'riskLevelLowLabel'), color: Colors.income };
+    if (score >= 60) return { label: t(language, 'riskLevelModerateLabel'), color: Colors.income };
+    if (score >= 40) return { label: t(language, 'riskLevelElevatedLabel'), color: Colors.warning };
+    return { label: t(language, 'riskLevelHighLabel'), color: Colors.expense };
 }
 
 function tierColor(risk: 'low' | 'medium' | 'high'): string {
@@ -113,7 +114,7 @@ function MiniBar({ pct, color }: { pct: number; color: string }) {
  * (DSCR detail, Interest Rate Shock, Debt Optimizer) now live there.
  */
 export default function RiskManagementScreen() {
-    const { transactions, loans, finance, inventory, settings, navigate, setCurrentScreen, navParams, assets, staff, user } = useApp();
+    const { transactions, loans, finance, inventory, settings, navigate, setCurrentScreen, navParams, assets, staff, user, language } = useApp();
     const currency = settings.currency || '₦';
 
     const [tab, setTab] = useState<Tab>(
@@ -149,13 +150,13 @@ export default function RiskManagementScreen() {
         try {
             const key = entityKey(supplierName);
             const history = supplierPayments.find(h => h.supplierKey === key);
-            if (!history) { showAlert('Not Available', 'No purchase history found for this supplier yet.'); return; }
+            if (!history) { showAlert(t(language, 'riskNotAvailableAlertTitle'), 'No purchase history found for this supplier yet.'); return; }
             try {
                 const exportData = buildSupplierPaymentSnapshotExport(user?.businessName ?? 'My Business', history, currency);
                 const filePath = await generatePDF(exportData);
                 await sharePDF(filePath, exportData.title);
             } catch (e) {
-                showAlert('Error', 'Failed to generate the payment snapshot. Please try again.');
+                showAlert(t(language, 'error'), 'Failed to generate the payment snapshot. Please try again.');
             }
         } finally {
             sharingSnapshotRef.current = false;
@@ -214,16 +215,16 @@ export default function RiskManagementScreen() {
             <Header />
             <View style={s.headerRow}>
                 <TouchableOpacity onPress={() => setCurrentScreen('dashboard')}>
-                    <Text style={s.backBtn}>← Dashboard</Text>
+                    <Text style={s.backBtn}>{t(language, 'riskBackToDashboardLabel')}</Text>
                 </TouchableOpacity>
-                <Text style={s.screenTitle}>Risk Management</Text>
+                <Text style={s.screenTitle}>{t(language, 'riskManagementScreenTitle')}</Text>
             </View>
 
             <View style={s.tabBar}>
-                {TABS.map(t => (
-                    <TouchableOpacity key={t.key} style={[s.tab, tab === t.key && s.tabActive]} onPress={() => setTab(t.key)}>
-                        <Icon name={t.icon} size={13} color={tab === t.key ? Colors.primary : Colors.textMuted} />
-                        <Text style={[s.tabText, tab === t.key && s.tabTextActive]}>{t.label}</Text>
+                {TABS.map(tb => (
+                    <TouchableOpacity key={tb.key} style={[s.tab, tab === tb.key && s.tabActive]} onPress={() => setTab(tb.key)}>
+                        <Icon name={tb.icon} size={13} color={tab === tb.key ? Colors.primary : Colors.textMuted} />
+                        <Text style={[s.tabText, tab === tb.key && s.tabTextActive]}>{t(language, tb.labelKey)}</Text>
                     </TouchableOpacity>
                 ))}
             </View>
@@ -238,27 +239,27 @@ export default function RiskManagementScreen() {
                             screen's job is the detail Scoreboard only teases:
                             triage across Concentration/Seasonal/Economic,
                             then the full Risk Radar breakdown below. */}
-                        <TouchableOpacity style={[s.card, { borderLeftWidth: 4, borderLeftColor: riskLabel(risk.score).color }]} onPress={() => setCurrentScreen('scoreboard')} activeOpacity={0.85}>
+                        <TouchableOpacity style={[s.card, { borderLeftWidth: 4, borderLeftColor: riskLabel(risk.score, language).color }]} onPress={() => setCurrentScreen('scoreboard')} activeOpacity={0.85}>
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                <RadialGauge displayValue={String(risk.score)} label={risk.grade} progress={risk.score / 100} color={riskLabel(risk.score).color} size={56} strokeWidth={6} />
+                                <RadialGauge displayValue={String(risk.score)} label={risk.grade} progress={risk.score / 100} color={riskLabel(risk.score, language).color} size={56} strokeWidth={6} />
                                 <View style={{ flex: 1, marginLeft: 14 }}>
-                                    <Text style={{ fontSize: 14, fontWeight: '700', color: riskLabel(risk.score).color }}>
-                                        Business Health: {riskLabel(risk.score).label}
+                                    <Text style={{ fontSize: 14, fontWeight: '700', color: riskLabel(risk.score, language).color }}>
+                                        {t(language, 'riskBusinessHealthPrefix')} {riskLabel(risk.score, language).label}
                                     </Text>
-                                    <Text style={s.cardSub}>See the full score breakdown & why → Scoreboard</Text>
+                                    <Text style={s.cardSub}>{t(language, 'riskSeeFullBreakdownLink')}</Text>
                                 </View>
                                 <Icon name="chevron-right" size={16} color={Colors.textMuted} />
                             </View>
                         </TouchableOpacity>
 
-                        <Text style={s.sectionTitle}>Biggest Exposures Right Now</Text>
+                        <Text style={s.sectionTitle}>{t(language, 'riskBiggestExposuresTitle')}</Text>
                         <View style={s.card}>
                             <Text style={s.cardSub}>The single worst signal from each area below — not a repeat of the score above.</Text>
                             {worstConcentration && (
                                 <TouchableOpacity style={s.exposureRow} onPress={() => setTab('concentration')} activeOpacity={0.7}>
                                     <RiskDot color={tierColor(worstConcentration.risk)} icon={tierIcon(worstConcentration.risk)} />
                                     <View style={{ flex: 1 }}>
-                                        <Text style={s.exposureLabel}>Concentration: {worstConcentration.name}</Text>
+                                        <Text style={s.exposureLabel}>{t(language, 'riskTabConcentration')}: {worstConcentration.name}</Text>
                                         <Text style={s.exposureDetail}>
                                             {worstConcentration.pct.toFixed(0)}% of your {worstConcentration.kind === 'customer' ? 'revenue' : worstConcentration.kind === 'supplier' ? 'spend' : 'debt'} rests on this one {worstConcentration.kind}.
                                         </Text>
@@ -273,7 +274,7 @@ export default function RiskManagementScreen() {
                                         icon={worstSeasonalMonth.riskLevel === 'high' ? 'alert-circle' : 'alert-triangle'}
                                     />
                                     <View style={{ flex: 1 }}>
-                                        <Text style={s.exposureLabel}>Seasonal: {worstSeasonalMonth.month}</Text>
+                                        <Text style={s.exposureLabel}>{t(language, 'riskTabSeasonal')}: {worstSeasonalMonth.month}</Text>
                                         <Text style={s.exposureDetail}>{worstSeasonalMonth.warning}</Text>
                                     </View>
                                     <Icon name="chevron-right" size={14} color={Colors.textMuted} />
@@ -283,18 +284,18 @@ export default function RiskManagementScreen() {
                                 <TouchableOpacity style={s.exposureRow} onPress={() => setTab('economic')} activeOpacity={0.7}>
                                     <RiskDot color={Colors.warning} icon="alert-triangle" />
                                     <View style={{ flex: 1 }}>
-                                        <Text style={s.exposureLabel}>Economic: {topExternalInsight.title.replace('⚠️ ', '')}</Text>
+                                        <Text style={s.exposureLabel}>{t(language, 'riskTabEconomic')}: {topExternalInsight.title.replace('⚠️ ', '')}</Text>
                                         <Text style={s.exposureDetail} numberOfLines={2}>{topExternalInsight.whatChanged}</Text>
                                     </View>
                                     <Icon name="chevron-right" size={14} color={Colors.textMuted} />
                                 </TouchableOpacity>
                             )}
                             {!worstConcentration && !worstSeasonalMonth && !(externalRisk.hasAssumptions && externalRisk.insights.length > 0) && (
-                                <Text style={s.empty}>Nothing standing out across concentration, seasonal, or economic risk right now.</Text>
+                                <Text style={s.empty}>{t(language, 'riskNothingStandingOutText')}</Text>
                             )}
                         </View>
 
-                        <Text style={s.sectionTitle}>Risk Radar</Text>
+                        <Text style={s.sectionTitle}>{t(language, 'riskRadarTitle')}</Text>
                         <View style={s.card}>
                             {riskRadar.categories.map(c => (
                                 <View key={c.key} style={s.radarRow}>
@@ -305,10 +306,10 @@ export default function RiskManagementScreen() {
                                     </View>
                                 </View>
                             ))}
-                            <NextStepLink text="Debt Coverage detail, Interest Rate Shock & repayment strategy → Loans" onPress={() => navigate('loans')} />
+                            <NextStepLink text={t(language, 'riskDebtCoverageNextStepText')} onPress={() => navigate('loans')} />
                         </View>
 
-                        <Text style={s.sectionTitle}>Transaction Anomalies</Text>
+                        <Text style={s.sectionTitle}>{t(language, 'riskTransactionAnomaliesTitle')}</Text>
                         <View style={s.card}>
                             <Text style={s.cardSub}>Patterns worth a second look, found automatically in your own recorded transactions — a possible duplicate payment, a charge far outside a vendor's usual range, or a sudden burst of entries on one day. Nothing here is blocked or changed; it's just flagged for you to check.</Text>
                             {!anomalies.available ? (
@@ -344,10 +345,10 @@ export default function RiskManagementScreen() {
                 {tab === 'concentration' && (
                     <>
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>Customer Dependency Risk</Text>
+                            <Text style={s.cardTitle}>{t(language, 'riskCustomerDependencyTitle')}</Text>
                             <Text style={s.cardSub}>If one customer accounts for 40%+ of revenue, your business is exposed if they leave.</Text>
                             {customerConc.length === 0 ? (
-                                <Text style={s.empty}>Add income transactions with customer names to see this.</Text>
+                                <Text style={s.empty}>{t(language, 'riskAddIncomeCustomerNamesEmptyText')}</Text>
                             ) : customerConc.slice(0, 8).map((c, i) => (
                                 <View key={i} style={s.concRow}>
                                     <View style={{ flex: 1 }}>
@@ -369,11 +370,11 @@ export default function RiskManagementScreen() {
                                 // in Invoices for a customer that isn't named.
                                 return topRisk.customer === 'Unknown' ? (
                                     <NextStepLink
-                                        text="Add customer names to your income"
+                                        text={t(language, 'riskAddCustomerNamesLink')}
                                         onPress={() => navigate('transactions', { filter: 'income' })}
                                     />
                                 ) : (
-                                    <NextStepLink text="Review this customer's invoices" onPress={() => navigate('invoices')} />
+                                    <NextStepLink text={t(language, 'riskReviewCustomerInvoicesLink')} onPress={() => navigate('invoices')} />
                                 );
                             })()}
                             {/* Same ranked customer list, paired there with
@@ -382,16 +383,16 @@ export default function RiskManagementScreen() {
                                 full views of the same concentration data
                                 don't read as unrelated. */}
                             <NextStepLink
-                                text="Full ranked breakdown with revenue totals → Revenue Exposure"
+                                text={t(language, 'riskFullRankedBreakdownLink')}
                                 onPress={() => navigate('transactions', { tab: 'revenue' })}
                             />
                         </View>
 
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>Supplier Dependency Risk</Text>
+                            <Text style={s.cardTitle}>{t(language, 'riskSupplierDependencyTitle')}</Text>
                             <Text style={s.cardSub}>Relying on one supplier for 40%+ of spend leaves you exposed to their price rises or a supply break.</Text>
                             {supplierConc.length === 0 ? (
-                                <Text style={s.empty}>Add expense transactions with a vendor name to see this.</Text>
+                                <Text style={s.empty}>{t(language, 'riskAddExpenseVendorEmptyText')}</Text>
                             ) : supplierConc.slice(0, 8).map((c, i) => (
                                 <View key={i} style={s.concRow}>
                                     <View style={{ flex: 1 }}>
@@ -429,12 +430,12 @@ export default function RiskManagementScreen() {
                                 // can even be attributed to a real supplier.
                                 return topRisk.supplier === 'Unknown' ? (
                                     <NextStepLink
-                                        text="Add vendor names to your expenses"
+                                        text={t(language, 'riskAddVendorNamesLink')}
                                         onPress={() => navigate('transactions', { filter: 'expense' })}
                                     />
                                 ) : (
                                     <NextStepLink
-                                        text="Review this supplier's expenses"
+                                        text={t(language, 'riskReviewSupplierExpensesLink')}
                                         onPress={() => navigate('transactions', { filter: 'expense', search: topRisk.supplier })}
                                     />
                                 );
@@ -443,7 +444,7 @@ export default function RiskManagementScreen() {
 
                         {supplierIntel.available && (
                             <View style={s.card}>
-                                <Text style={s.cardTitle}>Supplier Intelligence</Text>
+                                <Text style={s.cardTitle}>{t(language, 'riskSupplierIntelligenceTitle')}</Text>
                                 <Text style={s.cardSub}>Purchase frequency and cost trend for each supplier, plus current payment terms and logistics spend.</Text>
                                 {supplierIntel.suppliers.slice(0, 8).map((sp, i) => (
                                     <View key={i} style={[s.concRow, { flexDirection: 'column', alignItems: 'stretch' }]}>
@@ -459,28 +460,28 @@ export default function RiskManagementScreen() {
                                             style={[s.cardSub, { color: Colors.primary, marginTop: 4 }]}
                                             onPress={() => shareSupplierPaymentSnapshot(sp.supplier)}
                                         >
-                                            Share payment snapshot with {sp.supplier} →
+                                            {t(language, 'riskSharePaymentSnapshotPrefix')} {sp.supplier} →
                                         </Text>
                                     </View>
                                 ))}
                                 <Text style={[s.cardSub, { marginTop: 8 }]}>
                                     Current supplier payment terms: about {Math.round(supplierIntel.currentPayablesDays)} days.
-                                    {' '}<Text style={{ color: Colors.primary }} onPress={() => navigate('reports', { reportSection: 'statements', reportTab: 'workingcapitalhealth' })}>See the payment-terms trend →</Text>
+                                    {' '}<Text style={{ color: Colors.primary }} onPress={() => navigate('reports', { reportSection: 'statements', reportTab: 'workingcapitalhealth' })}>{t(language, 'riskSeePaymentTermsTrendLink')}</Text>
                                 </Text>
                                 {supplierIntel.logistics?.available && (
                                     <Text style={[s.cardSub, { marginTop: 6 }]}>🚚 {supplierIntel.logistics.message}</Text>
                                 )}
-                                {supplierIntel.inventoryTurnover.length > 0 && supplierIntel.inventoryTurnover.map((t, i) => (
-                                    <Text key={i} style={[s.cardSub, { marginTop: 4 }]}>📦 {t.supplier}: {t.summary}</Text>
+                                {supplierIntel.inventoryTurnover.length > 0 && supplierIntel.inventoryTurnover.map((st, i) => (
+                                    <Text key={i} style={[s.cardSub, { marginTop: 4 }]}>📦 {st.supplier}: {st.summary}</Text>
                                 ))}
                             </View>
                         )}
 
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>Lender Dependency Risk</Text>
+                            <Text style={s.cardTitle}>{t(language, 'riskLenderDependencyTitle')}</Text>
                             <Text style={s.cardSub}>Debt concentrated with one lender means their policies (or a relationship breakdown) can move your whole debt position.</Text>
                             {lenderConc.length === 0 ? (
-                                <Text style={s.empty}>No active loan balances to assess.</Text>
+                                <Text style={s.empty}>{t(language, 'riskNoActiveLoanBalancesEmptyText')}</Text>
                             ) : lenderConc.slice(0, 8).map((c, i) => (
                                 <View key={i} style={s.concRow}>
                                     <View style={{ flex: 1 }}>
@@ -493,7 +494,7 @@ export default function RiskManagementScreen() {
                                     <RiskBadge risk={c.risk} />
                                 </View>
                             ))}
-                            <NextStepLink text="Manage loans & lenders" onPress={() => navigate('loans')} />
+                            <NextStepLink text={t(language, 'riskManageLoansLendersLink')} onPress={() => navigate('loans')} />
                         </View>
                     </>
                 )}
@@ -501,7 +502,7 @@ export default function RiskManagementScreen() {
                 {/* ── SEASONAL ──────────────────────────────────────────── */}
                 {tab === 'seasonal' && (
                     <View style={s.card}>
-                        <Text style={s.cardTitle}>Seasonal Patterns</Text>
+                        <Text style={s.cardTitle}>{t(language, 'riskSeasonalPatternsTitle')}</Text>
                         <Text style={s.cardSub}>Months where your revenue is historically low or high.</Text>
                         {MONTHS_GRID.map((row, ri) => (
                             <View key={ri} style={s.seasonRow}>
@@ -534,14 +535,14 @@ export default function RiskManagementScreen() {
                     different risks even when they land in the same month. */}
                 {tab === 'seasonal' && (
                     <View style={s.card}>
-                        <Text style={s.cardTitle}>Expense Seasonality</Text>
+                        <Text style={s.cardTitle}>{t(language, 'riskExpenseSeasonalityTitle')}</Text>
                         <Text style={s.cardSub}>Months where your costs historically run above or below your own average.</Text>
                         {!expenseSeasonality.available ? (
                             <Text style={s.empty}>
                                 Needs at least {expenseSeasonality.minMonthsRequired} months of history to detect a pattern — {expenseSeasonality.monthsOfHistory} so far.
                             </Text>
                         ) : expenseSeasonality.peakMonths.length === 0 && expenseSeasonality.troughMonths.length === 0 ? (
-                            <Text style={s.empty}>Your costs run fairly even across the year — no month stands out.</Text>
+                            <Text style={s.empty}>{t(language, 'riskCostsEvenEmptyText')}</Text>
                         ) : (
                             <>
                                 {expenseSeasonality.peakMonths.map(m => (
@@ -563,14 +564,14 @@ export default function RiskManagementScreen() {
                 {tab === 'economic' && (
                     <>
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>Your Economic Assumptions</Text>
+                            <Text style={s.cardTitle}>{t(language, 'riskEconomicAssumptionsTitle')}</Text>
                             <Text style={s.cardSub}>
                                 Beliefs you've logged about external factors (fuel, FX, interest rates, inflation…) linked to the
                                 expense categories they actually affect.
                             </Text>
                             {(settings.macroAssumptions ?? []).length === 0 ? (
                                 <>
-                                    <Text style={s.empty}>No assumptions logged yet.</Text>
+                                    <Text style={s.empty}>{t(language, 'riskNoAssumptionsEmptyText')}</Text>
                                     {/* Most owners don't already know what an
                                         "economic assumption" is supposed to
                                         be -- these are the four things that
@@ -579,7 +580,7 @@ export default function RiskManagementScreen() {
                                         actually check, so a blank state
                                         doesn't leave someone with no macro
                                         background stuck. */}
-                                    <Text style={s.suggestTitle}>Not sure where to start? Check these first:</Text>
+                                    <Text style={s.suggestTitle}>{t(language, 'riskSuggestStartTitle')}</Text>
                                     {MACRO_ASSUMPTION_SUGGESTIONS.map(sug => (
                                         <View key={sug.driver} style={s.suggestRow}>
                                             <Text style={s.suggestLabel}>{sug.label}</Text>
@@ -599,7 +600,7 @@ export default function RiskManagementScreen() {
                                                 {item && (
                                                     <View style={[s.impactBadge, { backgroundColor: IMPACT_LEVEL_COLOR[item.impactLevel] + '22' }]}>
                                                         <Text style={[s.impactBadgeText, { color: IMPACT_LEVEL_COLOR[item.impactLevel] }]}>
-                                                            {item.impactLevel === 'positive' ? 'TAILWIND' : `${item.impactLevel.toUpperCase()} SENSITIVITY`}
+                                                            {item.impactLevel === 'positive' ? t(language, 'riskTailwindBadge') : `${item.impactLevel.toUpperCase()} ${t(language, 'riskSensitivitySuffix')}`}
                                                         </Text>
                                                     </View>
                                                 )}
@@ -618,12 +619,12 @@ export default function RiskManagementScreen() {
                                     </View>
                                 );
                             })}
-                            <NextStepLink text="Add or edit economic assumptions" onPress={() => setCurrentScreen('macro-assumptions')} />
+                            <NextStepLink text={t(language, 'riskAddEditAssumptionsLink')} onPress={() => setCurrentScreen('macro-assumptions')} />
                         </View>
 
                         {externalFactorsPanel.summarySentence && (
                             <View style={s.card}>
-                                <Text style={s.cardTitle}>Sensitivity to Micro & Macro Economics</Text>
+                                <Text style={s.cardTitle}>{t(language, 'riskSensitivityMicroMacroTitle')}</Text>
                                 <Text style={s.cardSub}>
                                     What your logged assumptions would mean for this business specifically, based on how much of your
                                     own revenue and costs actually run through what they affect.
@@ -633,17 +634,17 @@ export default function RiskManagementScreen() {
                         )}
 
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>Economic Risk Insights</Text>
+                            <Text style={s.cardTitle}>{t(language, 'riskEconomicRiskInsightsTitle')}</Text>
                             <Text style={s.cardSub}>
                                 Only fires when a linked assumption is corroborated by your own rising spend — not just because a
                                 headline exists.
                             </Text>
                             {!externalRisk.available ? (
-                                <Text style={s.empty}>{externalRisk.reason ?? 'Not enough transaction history yet.'}</Text>
+                                <Text style={s.empty}>{externalRisk.reason ?? t(language, 'riskNotEnoughHistoryEmptyText')}</Text>
                             ) : !externalRisk.hasAssumptions ? (
-                                <Text style={s.empty}>Add an assumption above to unlock this.</Text>
+                                <Text style={s.empty}>{t(language, 'riskAddAssumptionUnlockText')}</Text>
                             ) : externalRisk.insights.length === 0 ? (
-                                <Text style={s.empty}>No economic risks are currently showing up in your spending.</Text>
+                                <Text style={s.empty}>{t(language, 'riskNoEconomicRisksText')}</Text>
                             ) : (
                                 <View style={s.insightCard}>
                                     <Text style={s.insightTitle}>{topExternalInsight.title}</Text>
@@ -654,7 +655,7 @@ export default function RiskManagementScreen() {
                                     </Text>
                                 </View>
                             )}
-                            <NextStepLink text="See the full forward cost trajectory → Cost Exposure" onPress={() => navigate('transactions', { tab: 'exposure' })} />
+                            <NextStepLink text={t(language, 'riskSeeFullCostTrajectoryLink')} onPress={() => navigate('transactions', { tab: 'exposure' })} />
                         </View>
 
                         {/* MacroShield -- moved here from the Dashboard's
@@ -701,7 +702,7 @@ export default function RiskManagementScreen() {
 // still reviews and completes the assumption on the Add form -- this never
 // saves one on its own.
 function LiveFxSuggestionCard() {
-    const { settings, navigate, isDemoMode } = useApp();
+    const { settings, navigate, isDemoMode, language } = useApp();
     const currency = settings.currency;
     const [status, setStatus] = useState<'loading' | 'unavailable' | 'ready'>('loading');
     const [rate, setRate] = useState<LiveFxRate | null>(null);
@@ -745,7 +746,7 @@ function LiveFxSuggestionCard() {
         <View style={s.liveFxBox}>
             <View style={s.badgeRow}>
                 <Icon name="wifi" size={11} color={Colors.income} />
-                <Text style={s.liveFxLabel}>LIVE MARKET RATE</Text>
+                <Text style={s.liveFxLabel}>{t(language, 'riskLiveMarketRateBadge')}</Text>
             </View>
             <Text style={s.liveFxRate}>1 USD = {currency}{rate.rate.toLocaleString(undefined, { maximumFractionDigits: 2 })}</Text>
             {suggestion ? (
@@ -753,7 +754,7 @@ function LiveFxSuggestionCard() {
                     {suggestion.changePct >= 0 ? '+' : ''}{suggestion.changePct.toFixed(1)}% vs {suggestion.actualMonthsSpanned < 1 ? 'a couple weeks ago' : `~${suggestion.actualMonthsSpanned} mo ago`} (both rates this app actually recorded)
                 </Text>
             ) : (
-                <Text style={s.liveFxNote}>Check back in a couple of weeks to see how much this has moved.</Text>
+                <Text style={s.liveFxNote}>{t(language, 'riskCheckBackWeeksText')}</Text>
             )}
             <TouchableOpacity
                 style={s.liveFxBtn}
@@ -768,7 +769,7 @@ function LiveFxSuggestionCard() {
                     },
                 })}
             >
-                <Text style={s.liveFxBtnText}>Use this →</Text>
+                <Text style={s.liveFxBtnText}>{t(language, 'riskUseThisBtn')}</Text>
             </TouchableOpacity>
         </View>
     );
@@ -782,7 +783,7 @@ function LiveFxSuggestionCard() {
 // the live FX rate -- this is a periodically-updated manual figure, not a
 // real-time market read, and the owner should weigh it accordingly.
 function AdminRateReferenceCard({ driver }: { driver: MacroDriver }) {
-    const { navigate } = useApp();
+    const { navigate, language } = useApp();
     const [status, setStatus] = useState<'loading' | 'unavailable' | 'ready'>('loading');
     const [rate, setRate] = useState<AdminMacroRate | null>(null);
 
@@ -805,7 +806,7 @@ function AdminRateReferenceCard({ driver }: { driver: MacroDriver }) {
         <View style={s.liveFxBox}>
             <View style={s.badgeRow}>
                 <Icon name="info" size={11} color={Colors.primary} />
-                <Text style={s.liveFxLabel}>QUAD360 REFERENCE</Text>
+                <Text style={s.liveFxLabel}>{t(language, 'riskQuad360ReferenceBadge')}</Text>
             </View>
             <Text style={s.liveFxRate}>
                 {rate.label}: {rate.changePct >= 0 ? '+' : ''}{rate.changePct}% over {rate.periodMonths}mo
@@ -826,7 +827,7 @@ function AdminRateReferenceCard({ driver }: { driver: MacroDriver }) {
                     },
                 })}
             >
-                <Text style={s.liveFxBtnText}>Use this →</Text>
+                <Text style={s.liveFxBtnText}>{t(language, 'riskUseThisBtn')}</Text>
             </TouchableOpacity>
         </View>
     );
@@ -846,12 +847,13 @@ function RiskDot({ color, icon }: { color: string; icon: IconName }) {
 }
 
 function RiskBadge({ risk }: { risk: 'low' | 'medium' | 'high' }) {
+    const { language } = useApp();
     const color = tierColor(risk);
     return (
         <View style={[s.riskBadge, { backgroundColor: color + '20' }]}>
             <Icon name={tierIcon(risk)} size={11} color={color} />
             <Text style={[s.riskBadgeText, { color }]}>
-                {risk === 'high' ? 'HIGH' : risk === 'medium' ? 'MED' : 'LOW'}
+                {risk === 'high' ? t(language, 'riskBadgeHighLabel') : risk === 'medium' ? t(language, 'riskBadgeMedLabel') : t(language, 'riskBadgeLowLabel')}
             </Text>
         </View>
     );

@@ -16,8 +16,9 @@ import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { ESTIMATE_NOT_GUARANTEE } from '../utils/legalDisclaimers';
 import { formatCurrency } from '../utils/finance';
+import { t, TranslationKey } from '../utils/i18n';
 
-const STATUS_LABEL: Record<string, string> = { good: 'Strong', warning: 'Watch', danger: 'High risk' };
+const STATUS_LABEL_KEY: Record<string, TranslationKey> = { good: 'passportStatusStrong', warning: 'passportStatusWatch', danger: 'passportStatusHighRisk' };
 const STATUS_COLOR: Record<string, string> = { good: Colors.income, warning: Colors.warning, danger: Colors.expense };
 
 const BAND_COLOR: Record<string, string> = {
@@ -43,7 +44,7 @@ function fmtCompact(currency: string, amount: number): string {
 }
 
 export default function BusinessPassportScreen() {
-    const { transactions, invoices, loans, inventory, assets, finance, settings, user, navigate, setCurrentScreen, updateSettings, budgets, staff, goals, financing } = useApp();
+    const { transactions, invoices, loans, inventory, assets, finance, settings, user, navigate, setCurrentScreen, updateSettings, budgets, staff, goals, financing, language } = useApp() as ReturnType<typeof useApp>;
     const { currency } = settings;
     const [exporting, setExporting] = useState(false);
 
@@ -108,7 +109,7 @@ export default function BusinessPassportScreen() {
             const filePath = await generatePDF(exportData);
             await sharePDF(filePath, exportData.title);
         } catch {
-            showAlert('Export failed', 'Could not generate the Business Passport. Please try again.');
+            showAlert(t(language, 'exportFailedTitle'), 'Could not generate the Business Passport. Please try again.');
         } finally {
             setExporting(false);
         }
@@ -132,18 +133,18 @@ export default function BusinessPassportScreen() {
 
                 <TouchableOpacity style={s.exportButton} onPress={handleExport} disabled={exporting}>
                     {exporting ? (
-                        <Text style={s.exportButtonText}>Preparing…</Text>
+                        <Text style={s.exportButtonText}>{t(language, 'preparingEllipsis')}</Text>
                     ) : (
                         <>
                             <Icon name="file-text" size={16} color="#fff" />
-                            <Text style={s.exportButtonText}>Export Business Passport</Text>
+                            <Text style={s.exportButtonText}>{t(language, 'exportBusinessPassportBtn')}</Text>
                         </>
                     )}
                 </TouchableOpacity>
 
                 {/* Track record */}
                 <View style={s.trackRecordCard}>
-                    <Text style={s.trackRecordLabel}>Financial Track Record</Text>
+                    <Text style={s.trackRecordLabel}>{t(language, 'financialTrackRecordLabel')}</Text>
                     <Text style={s.trackRecordValue}>
                         {passport.trackRecord.monthsOfRecordedHistory} month{passport.trackRecord.monthsOfRecordedHistory === 1 ? '' : 's'} of recorded history
                         {' · '}{passport.trackRecord.dataMaturity}
@@ -157,31 +158,31 @@ export default function BusinessPassportScreen() {
                     instead of showing an empty page. */}
                 {!passport.trackRecord.hasEnoughDataForDiagnosis && snapshot?.hasData && (
                     <View style={s.snapshotCard}>
-                        <Text style={s.cardTitle}>Estimated Starting Position</Text>
+                        <Text style={s.cardTitle}>{t(language, 'estimatedStartingPositionTitle')}</Text>
                         <Text style={s.readinessNote}>
                             Not enough recorded transactions yet for a full diagnosis ({transactions.length}/5). This
                             is built from your goals, budget, loans, assets, invoices and stock instead.
                         </Text>
                         <View style={s.profileGrid}>
-                            <Stat label="Committed monthly costs" value={fmtCompact(currency, snapshot.committedMonthlyCosts)} />
-                            <Stat label="Outstanding receivables" value={fmtCompact(currency, snapshot.outstandingReceivables)} />
-                            <Stat label="Stock on hand (cost)" value={fmtCompact(currency, snapshot.inventoryStockValue)} />
-                            <Stat label="Active asset value" value={fmtCompact(currency, snapshot.activeAssetValue)} />
+                            <Stat label={t(language, 'committedMonthlyCostsLabel')} value={fmtCompact(currency, snapshot.committedMonthlyCosts)} />
+                            <Stat label={t(language, 'outstandingReceivablesLabel')} value={fmtCompact(currency, snapshot.outstandingReceivables)} />
+                            <Stat label={t(language, 'stockOnHandCostLabel')} value={fmtCompact(currency, snapshot.inventoryStockValue)} />
+                            <Stat label={t(language, 'activeAssetValueLabel')} value={fmtCompact(currency, snapshot.activeAssetValue)} />
                         </View>
                         <TouchableOpacity style={s.linkRow} onPress={() => setCurrentScreen('import-transactions')}>
                             <Icon name="file-text" size={13} color={Colors.primary} />
-                            <Text style={[s.linkText, { marginTop: 0 }]}>Upload a bank statement to unlock the full Passport →</Text>
+                            <Text style={[s.linkText, { marginTop: 0 }]}>{t(language, 'uploadBankStatementUnlockLink')}</Text>
                         </TouchableOpacity>
                     </View>
                 )}
 
                 {editingMission ? (
                     <View style={s.missionEditCard}>
-                        <Text style={s.cardTitle}>Mission, Vision & Values</Text>
+                        <Text style={s.cardTitle}>{t(language, 'missionVisionValuesTitle')}</Text>
                         <Text style={s.readinessNote}>
                             The vision is your destination, the mission is how you get there daily, and your values are the rules of the road for how your team behaves along the way.
                         </Text>
-                        <Text style={s.missionFieldLabel}>Mission — how you get there, daily</Text>
+                        <Text style={s.missionFieldLabel}>{t(language, 'missionFieldLabel')}</Text>
                         <TextInput
                             style={s.missionInput}
                             value={missionDraft}
@@ -191,7 +192,7 @@ export default function BusinessPassportScreen() {
                             placeholder="e.g. We deliver fresh produce to every small shop owner in our city, every day, at a fair price"
                             placeholderTextColor={Colors.textMuted}
                         />
-                        <Text style={s.missionFieldLabel}>Vision — your long-term destination</Text>
+                        <Text style={s.missionFieldLabel}>{t(language, 'visionFieldLabel')}</Text>
                         <TextInput
                             style={s.missionInput}
                             value={visionDraft}
@@ -201,7 +202,7 @@ export default function BusinessPassportScreen() {
                             placeholder="e.g. The most trusted produce supplier in every neighbourhood in the state"
                             placeholderTextColor={Colors.textMuted}
                         />
-                        <Text style={s.missionFieldLabel}>Values — how your team behaves getting there</Text>
+                        <Text style={s.missionFieldLabel}>{t(language, 'valuesFieldLabel')}</Text>
                         <TextInput
                             style={[s.missionInput, { minHeight: 44 }]}
                             value={valuesDraft}
@@ -213,10 +214,10 @@ export default function BusinessPassportScreen() {
                         />
                         <View style={s.missionEditRow}>
                             <TouchableOpacity style={s.missionSaveBtn} onPress={saveMissionEdit}>
-                                <Text style={s.missionSaveBtnText}>Save</Text>
+                                <Text style={s.missionSaveBtnText}>{t(language, 'save')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={s.missionCancelBtn} onPress={() => setEditingMission(false)}>
-                                <Text style={s.missionCancelBtnText}>Cancel</Text>
+                                <Text style={s.missionCancelBtnText}>{t(language, 'cancel')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -230,43 +231,43 @@ export default function BusinessPassportScreen() {
                 )}
 
                 {/* 1. Business Identity */}
-                <Section title="Business Identity" subtitle="Who are you?" teaser={`${passport.identity.businessType} · ${passport.identity.industry}`}>
-                    <Row label="Business" value={passport.identity.businessName} />
-                    <Row label="Type" value={passport.identity.businessType} />
-                    <Row label="Industry" value={passport.identity.industry} />
-                    <Row label="Operating" value={`${passport.identity.yearsOperating.toFixed(1)} years`} />
+                <Section title={t(language, 'businessIdentitySectionTitle')} subtitle={t(language, 'whoAreYouSubtitle')} teaser={`${passport.identity.businessType} · ${passport.identity.industry}`}>
+                    <Row label={t(language, 'businessRowLabel')} value={passport.identity.businessName} />
+                    <Row label={t(language, 'typeFieldLabel')} value={passport.identity.businessType} />
+                    <Row label={t(language, 'industryLabel')} value={passport.identity.industry} />
+                    <Row label={t(language, 'operatingYearsRowLabel')} value={`${passport.identity.yearsOperating.toFixed(1)} years`} />
                 </Section>
 
                 {/* 2. Financial Identity */}
                 <Section
-                    title="Financial Identity"
-                    subtitle="What is happening financially?"
+                    title={t(language, 'financialIdentitySectionTitle')}
+                    subtitle={t(language, 'whatIsHappeningFinanciallySubtitle')}
                     teaser={`Revenue ${fmtCompact(currency, passport.financialIdentity.revenue)} · Net Profit ${fmtCompact(currency, passport.financialIdentity.netProfit)}`}
                 >
                     <View style={s.profileGrid}>
-                        <Stat label="Revenue (TTM)" value={fmtCompact(currency, passport.financialIdentity.revenue)} />
-                        <Stat label="Gross Profit" value={fmtCompact(currency, passport.financialIdentity.grossProfit)} sub={`${passport.financialIdentity.grossMargin.toFixed(0)}% margin`} />
-                        <Stat label="Net Profit" value={fmtCompact(currency, passport.financialIdentity.netProfit)} color={passport.financialIdentity.netProfit >= 0 ? Colors.income : Colors.expense} />
-                        <Stat label="Cash" value={fmtCompact(currency, passport.financialIdentity.cash)} />
-                        <Stat label="Receivables" value={fmtCompact(currency, passport.financialIdentity.receivables)} />
-                        <Stat label="Debt" value={fmtCompact(currency, passport.financialIdentity.debt)} sub={passport.financialIdentity.debtCurrentPortion > 0 ? `${fmtCompact(currency, passport.financialIdentity.debtCurrentPortion)} due within 1yr` : undefined} />
+                        <Stat label={t(language, 'revenueTtmLabel')} value={fmtCompact(currency, passport.financialIdentity.revenue)} />
+                        <Stat label={t(language, 'grossProfitLabel')} value={fmtCompact(currency, passport.financialIdentity.grossProfit)} sub={`${passport.financialIdentity.grossMargin.toFixed(0)}% margin`} />
+                        <Stat label={t(language, 'netProfitLabel')} value={fmtCompact(currency, passport.financialIdentity.netProfit)} color={passport.financialIdentity.netProfit >= 0 ? Colors.income : Colors.expense} />
+                        <Stat label={t(language, 'cashWord')} value={fmtCompact(currency, passport.financialIdentity.cash)} />
+                        <Stat label={t(language, 'receivablesLabel')} value={fmtCompact(currency, passport.financialIdentity.receivables)} />
+                        <Stat label={t(language, 'debtLabel')} value={fmtCompact(currency, passport.financialIdentity.debt)} sub={passport.financialIdentity.debtCurrentPortion > 0 ? `${fmtCompact(currency, passport.financialIdentity.debtCurrentPortion)} due within 1yr` : undefined} />
                         <Stat
-                            label="Operating Cash Flow"
+                            label={t(language, 'operatingCashFlowLabel')}
                             value={fmtCompact(currency, passport.financialIdentity.operatingCashFlow)}
                             color={passport.financialIdentity.operatingCashFlow >= 0 ? Colors.income : Colors.expense}
                             sub={passport.financialIdentity.cashFlowConversionPct !== null ? `${passport.financialIdentity.cashFlowConversionPct.toFixed(0)}% of profit converted` : undefined}
                         />
-                        <Stat label="Avg. Collection Period" value={`${passport.financialIdentity.averageCollectionPeriodDays} days`} sub="Days sales outstanding" />
+                        <Stat label={t(language, 'avgCollectionPeriodLabel')} value={`${passport.financialIdentity.averageCollectionPeriodDays} days`} sub={t(language, 'daysSalesOutstandingSub')} />
                     </View>
-                    <Row label="Revenue predictability" value={passport.financialIdentity.revenueVolatility} />
-                    <Row label="Inventory trend" value={passport.financialIdentity.inventoryTrend.direction} />
+                    <Row label={t(language, 'revenuePredictabilityRowLabel')} value={passport.financialIdentity.revenueVolatility} />
+                    <Row label={t(language, 'inventoryTrendRowLabel')} value={passport.financialIdentity.inventoryTrend.direction} />
                     {passport.financialIdentity.inventoryTrend.direction !== 'unavailable' && (
                         <Text style={s.emptyText}>{passport.financialIdentity.inventoryTrend.summary}</Text>
                     )}
                 </Section>
 
                 {/* 3. Health */}
-                <Section title="Health" subtitle="Is the business healthy?" teaser={`${passport.health.score}/100 — ${passport.health.band}`}>
+                <Section title={t(language, 'healthSectionTitle')} subtitle={t(language, 'isBusinessHealthySubtitle')} teaser={`${passport.health.score}/100 — ${passport.health.band}`}>
                     <View style={s.scoreGaugeRow}>
                         <RadialGauge
                             displayValue={`${Math.round(animatedHealthScore)}`}
@@ -282,7 +283,7 @@ export default function BusinessPassportScreen() {
                         <View key={f.name} style={s.dotRow}>
                             <Icon name="circle" size={10} color={STATUS_COLOR[f.status]} />
                             <Text style={s.dotLabel}>{f.name}</Text>
-                            <Text style={[s.dotStatus, { color: STATUS_COLOR[f.status] }]}>{STATUS_LABEL[f.status]}</Text>
+                            <Text style={[s.dotStatus, { color: STATUS_COLOR[f.status] }]}>{t(language, STATUS_LABEL_KEY[f.status])}</Text>
                         </View>
                     ))}
                     <Text style={s.healthSummaryLine}>{passport.health.summary.overallInterpretation}</Text>
@@ -301,8 +302,8 @@ export default function BusinessPassportScreen() {
                 </Section>
 
                 {/* 4. Risk */}
-                <Section title="Risk" subtitle="What could go wrong?" teaser={`${passport.risk.customerConcentrationRisk} customer concentration risk`}>
-                    <Row label="Customer concentration" value={passport.risk.customerConcentrationRisk} valueColor={CONCENTRATION_COLOR[passport.risk.customerConcentrationRisk]} />
+                <Section title={t(language, 'riskSectionTitle')} subtitle={t(language, 'whatCouldGoWrongSubtitle')} teaser={`${passport.risk.customerConcentrationRisk} customer concentration risk`}>
+                    <Row label={t(language, 'customerConcentrationRowLabel')} value={passport.risk.customerConcentrationRisk} valueColor={CONCENTRATION_COLOR[passport.risk.customerConcentrationRisk]} />
                     {concentrationAlert.available && concentrationAlert.severity !== 'none' && (
                         <View style={[s.deviationRow, { alignItems: 'flex-start' }]}>
                             <Icon name={concentrationAlert.severity === 'high' ? 'alert-triangle' : 'info'} size={12} color={concentrationAlert.severity === 'high' ? Colors.expense : Colors.warning} />
@@ -312,11 +313,11 @@ export default function BusinessPassportScreen() {
                             </View>
                         </View>
                     )}
-                    <Row label="Supplier concentration" value={passport.risk.supplierConcentrationRisk} valueColor={CONCENTRATION_COLOR[passport.risk.supplierConcentrationRisk]} />
-                    <Row label="Cash-flow risk" value={passport.risk.cashFlowRisk.level} valueColor={CASH_FLOW_RISK_COLOR[passport.risk.cashFlowRisk.level]} />
+                    <Row label={t(language, 'supplierConcentrationRowLabel')} value={passport.risk.supplierConcentrationRisk} valueColor={CONCENTRATION_COLOR[passport.risk.supplierConcentrationRisk]} />
+                    <Row label={t(language, 'cashFlowRiskRowLabel')} value={passport.risk.cashFlowRisk.level} valueColor={CASH_FLOW_RISK_COLOR[passport.risk.cashFlowRisk.level]} />
                     <Text style={s.emptyText}>{passport.risk.cashFlowRisk.summary}</Text>
                     {passport.risk.deviations.length === 0 ? (
-                        <Text style={s.emptyText}>No significant recent changes vs. this business's own history.</Text>
+                        <Text style={s.emptyText}>{t(language, 'noSignificantChangesText')}</Text>
                     ) : (
                         passport.risk.deviations.map((d, i) => {
                             const sevColor = d.severity === 'critical' ? Colors.expense : d.severity === 'warning' ? Colors.warning : Colors.textMuted;
@@ -333,8 +334,8 @@ export default function BusinessPassportScreen() {
 
                 {/* 5. Credit Readiness */}
                 <Section
-                    title="Credit Readiness"
-                    subtitle="How prepared are you for debt?"
+                    title={t(language, 'creditReadinessSectionTitle')}
+                    subtitle={t(language, 'howPreparedForDebtSubtitle')}
                     teaser={`${passport.creditReadiness.score}/100 — ${passport.creditReadiness.band}`}
                 >
                     <Text style={s.readinessNote}>
@@ -352,16 +353,16 @@ export default function BusinessPassportScreen() {
                         />
                         <Text style={[s.scoreBandLabel, { color: BAND_COLOR[passport.creditReadiness.band] }]}>{passport.creditReadiness.band}</Text>
                     </View>
-                    <Row label="Supporting documents" value={`${passport.creditReadiness.documentsReady} of ${passport.creditReadiness.documentsTotal} ready`} />
+                    <Row label={t(language, 'supportingDocumentsRowLabel')} value={`${passport.creditReadiness.documentsReady} of ${passport.creditReadiness.documentsTotal} ready`} />
                     <TouchableOpacity onPress={() => navigate('credit-worthiness', { tab: 'funding-pack' })}>
-                        <Text style={s.linkText}>See the full Funding Readiness Pack →</Text>
+                        <Text style={s.linkText}>{t(language, 'seeFundingReadinessPackLink')}</Text>
                     </TouchableOpacity>
                 </Section>
 
                 {/* 6. Investment Readiness */}
                 <Section
-                    title="Investment Readiness"
-                    subtitle="How prepared are you for equity/investment?"
+                    title={t(language, 'investmentReadinessSectionTitle')}
+                    subtitle={t(language, 'howPreparedForEquitySubtitle')}
                     teaser={`${passport.investmentReadiness.availableSignals.length} of ${passport.investmentReadiness.availableSignals.length + passport.investmentReadiness.missingSignals.length} signals evidenced`}
                 >
                     <Text style={s.readinessNote}>
@@ -377,17 +378,17 @@ export default function BusinessPassportScreen() {
                         <Text style={s.emptyText}>{passport.investmentReadiness.valuation.reason}</Text>
                     )}
                     <Text style={s.valuationCaption}>Illustrative valuation range — a starting point for a conversation, not an appraisal.</Text>
-                    <Row label="Recurring revenue" value={`${passport.investmentReadiness.recurringRevenuePct.toFixed(0)}%`} />
-                    <Row label="Revenue growth (YoY)" value={passport.investmentReadiness.yoyRevenueGrowthPct !== null ? `${passport.investmentReadiness.yoyRevenueGrowthPct.toFixed(0)}%` : 'Not yet available'} />
+                    <Row label={t(language, 'recurringRevenueRowLabel')} value={`${passport.investmentReadiness.recurringRevenuePct.toFixed(0)}%`} />
+                    <Row label={t(language, 'revenueGrowthYoyRowLabel')} value={passport.investmentReadiness.yoyRevenueGrowthPct !== null ? `${passport.investmentReadiness.yoyRevenueGrowthPct.toFixed(0)}%` : t(language, 'notYetAvailableText')} />
 
-                    <Text style={s.signalsHeading}>What's already evidenced</Text>
+                    <Text style={s.signalsHeading}>{t(language, 'whatsAlreadyEvidencedHeading')}</Text>
                     {passport.investmentReadiness.availableSignals.map((sig, i) => (
                         <View key={i} style={s.signalRow}>
                             <Icon name="check" size={12} color={Colors.income} />
                             <Text style={s.signalReady}>{sig}</Text>
                         </View>
                     ))}
-                    <Text style={s.signalsHeading}>What still needs your input</Text>
+                    <Text style={s.signalsHeading}>{t(language, 'whatStillNeedsInputHeading')}</Text>
                     {passport.investmentReadiness.missingSignals.map((sig, i) => (
                         <View key={i} style={s.signalRow}>
                             <Icon name="alert-triangle" size={12} color={Colors.warning} />
@@ -398,12 +399,12 @@ export default function BusinessPassportScreen() {
 
                 {/* 7. Growth */}
                 <Section
-                    title="Growth"
-                    subtitle="Is the business improving?"
+                    title={t(language, 'growthSectionTitle')}
+                    subtitle={t(language, 'isBusinessImprovingSubtitle')}
                     teaser={passport.growth.yoyRevenueGrowthPct !== null ? `${passport.growth.yoyRevenueGrowthPct >= 0 ? '+' : ''}${passport.growth.yoyRevenueGrowthPct.toFixed(0)}% YoY revenue` : 'Not enough history yet'}
                 >
                     {passport.growth.trend.length === 0 ? (
-                        <Text style={s.emptyText}>Not enough recorded history yet to show a trend.</Text>
+                        <Text style={s.emptyText}>{t(language, 'notEnoughHistoryForTrendText')}</Text>
                     ) : (
                         <View style={s.trendChart}>
                             {passport.growth.trend.map(m => (
@@ -417,11 +418,11 @@ export default function BusinessPassportScreen() {
                             ))}
                         </View>
                     )}
-                    <Row label="Revenue growth (YoY)" value={passport.growth.yoyRevenueGrowthPct !== null ? `${passport.growth.yoyRevenueGrowthPct.toFixed(0)}%` : 'Not yet available'} />
-                    <Row label="Profit growth (YoY)" value={passport.growth.yoyProfitGrowthPct !== null ? `${passport.growth.yoyProfitGrowthPct.toFixed(0)}%` : 'Not yet available'} />
-                    <Row label="Margin trend (3mo)" value={passport.growth.marginTrend} />
+                    <Row label={t(language, 'revenueGrowthYoyRowLabel')} value={passport.growth.yoyRevenueGrowthPct !== null ? `${passport.growth.yoyRevenueGrowthPct.toFixed(0)}%` : t(language, 'notYetAvailableText')} />
+                    <Row label={t(language, 'profitGrowthYoyRowLabel')} value={passport.growth.yoyProfitGrowthPct !== null ? `${passport.growth.yoyProfitGrowthPct.toFixed(0)}%` : t(language, 'notYetAvailableText')} />
+                    <Row label={t(language, 'marginTrend3moRowLabel')} value={passport.growth.marginTrend} />
                     <TouchableOpacity onPress={() => navigate('growth')}>
-                        <Text style={s.linkText}>See the full Growth Intelligence breakdown →</Text>
+                        <Text style={s.linkText}>{t(language, 'seeGrowthIntelligenceBreakdownLink')}</Text>
                     </TouchableOpacity>
                 </Section>
 
@@ -434,8 +435,8 @@ export default function BusinessPassportScreen() {
                     noise, not evidence. */}
                 {passport.goalRisks.length > 0 && (
                     <Section
-                        title="Growth Goals & Risk"
-                        subtitle="What could stop this business from reaching its own goals?"
+                        title={t(language, 'growthGoalsRiskSectionTitle')}
+                        subtitle={t(language, 'whatCouldStopGoalsSubtitle')}
                         teaser={`${passport.goalRisks.length} active goal${passport.goalRisks.length === 1 ? '' : 's'} assessed`}
                     >
                         <Text style={s.readinessNote}>
@@ -455,7 +456,7 @@ export default function BusinessPassportScreen() {
                             </View>
                         ))}
                         <TouchableOpacity onPress={() => navigate('goals')}>
-                            <Text style={s.linkText}>See the full risk breakdown for each goal →</Text>
+                            <Text style={s.linkText}>{t(language, 'seeGoalRiskBreakdownLink')}</Text>
                         </TouchableOpacity>
                     </Section>
                 )}
@@ -463,13 +464,13 @@ export default function BusinessPassportScreen() {
                 {/* 9. Actions — always visible, not collapsible; this is
                     the "what do I do now" summary the whole page builds to. */}
                 <View style={s.actionsCard}>
-                    <Text style={s.cardTitle}>Actions</Text>
-                    <Text style={s.cardSubtitle}>What should you do next?</Text>
+                    <Text style={s.cardTitle}>{t(language, 'actionsCardTitle')}</Text>
+                    <Text style={s.cardSubtitle}>{t(language, 'whatShouldYouDoNextSubtitle')}</Text>
                     {passport.narrativeSummary !== '' && (
                         <Text style={s.narrativeText}>{passport.narrativeSummary}</Text>
                     )}
                     {passport.topActions.length === 0 ? (
-                        <Text style={s.emptyText}>No urgent actions identified right now.</Text>
+                        <Text style={s.emptyText}>{t(language, 'noUrgentActionsText')}</Text>
                     ) : (
                         passport.topActionImpacts.map((item, idx) => (
                             <View key={idx} style={s.actionRow}>
@@ -494,7 +495,7 @@ export default function BusinessPassportScreen() {
                         ))
                     )}
                     <TouchableOpacity onPress={() => navigate('financial-assessment')}>
-                        <Text style={s.linkText}>See the full action plan →</Text>
+                        <Text style={s.linkText}>{t(language, 'seeFullActionPlanLink')}</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -508,10 +509,10 @@ export default function BusinessPassportScreen() {
                     actions). */}
                 {passport.improvementProjection && (
                     <View style={s.improvementCard}>
-                        <Text style={s.cardTitle}>After Improvement</Text>
-                        <Text style={s.cardSubtitle}>If you complete the actions above</Text>
+                        <Text style={s.cardTitle}>{t(language, 'afterImprovementCardTitle')}</Text>
+                        <Text style={s.cardSubtitle}>{t(language, 'ifYouCompleteActionsSubtitle')}</Text>
                         <View style={s.improvementRow}>
-                            <Text style={s.improvementLabel}>Financial Health</Text>
+                            <Text style={s.improvementLabel}>{t(language, 'financialHealthLabel')}</Text>
                             <View style={s.improvementScoreRow}>
                                 <Text style={s.improvementCurrent}>{passport.improvementProjection.currentHealthScore}</Text>
                                 <Icon name="arrow-right" size={13} color={Colors.textMuted} />
@@ -521,7 +522,7 @@ export default function BusinessPassportScreen() {
                             </View>
                         </View>
                         <View style={s.improvementRow}>
-                            <Text style={s.improvementLabel}>Financing Readiness</Text>
+                            <Text style={s.improvementLabel}>{t(language, 'financingReadinessLabel')}</Text>
                             <View style={s.improvementScoreRow}>
                                 <Text style={s.improvementCurrent}>{passport.improvementProjection.currentFinancingReadinessScore}</Text>
                                 <Icon name="arrow-right" size={13} color={Colors.textMuted} />
@@ -545,12 +546,12 @@ export default function BusinessPassportScreen() {
                     a placeholder standing in for missing history. */}
                 {passport.behavioralProfile && passport.behavioralProfile.available && (
                     <View style={s.actionsCard}>
-                        <Text style={s.cardTitle}>Behavioral Profile</Text>
-                        <Text style={s.cardSubtitle}>From report to what capital fits your business</Text>
+                        <Text style={s.cardTitle}>{t(language, 'behavioralProfileCardTitle')}</Text>
+                        <Text style={s.cardSubtitle}>{t(language, 'fromReportToCapitalFitSubtitle')}</Text>
                         <Text style={s.narrativeText}>{passport.behavioralProfile.narrative}</Text>
                         {passport.behavioralProfile.whatsHappening.length > 0 && (
                             <View style={s.goalRiskRow}>
-                                <Text style={s.goalRiskTitle}>What's happening</Text>
+                                <Text style={s.goalRiskTitle}>{t(language, 'whatsHappeningHeading')}</Text>
                                 {passport.behavioralProfile.whatsHappening.map((line, i) => (
                                     <Text key={i} style={s.readinessNote}>• {line}</Text>
                                 ))}
@@ -558,7 +559,7 @@ export default function BusinessPassportScreen() {
                         )}
                         {passport.behavioralProfile.whatsLikely.length > 0 && (
                             <View style={s.goalRiskRow}>
-                                <Text style={s.goalRiskTitle}>What's likely</Text>
+                                <Text style={s.goalRiskTitle}>{t(language, 'whatsLikelyHeading')}</Text>
                                 {passport.behavioralProfile.whatsLikely.map((line, i) => (
                                     <Text key={i} style={s.readinessNote}>• {line}</Text>
                                 ))}
@@ -566,7 +567,7 @@ export default function BusinessPassportScreen() {
                         )}
                         {passport.behavioralProfile.whatToDo.length > 0 && (
                             <View style={s.goalRiskRow}>
-                                <Text style={s.goalRiskTitle}>What to do</Text>
+                                <Text style={s.goalRiskTitle}>{t(language, 'whatToDoHeading')}</Text>
                                 {passport.behavioralProfile.whatToDo.map((line, i) => (
                                     <Text key={i} style={s.readinessNote}>• {line}</Text>
                                 ))}
@@ -574,14 +575,14 @@ export default function BusinessPassportScreen() {
                         )}
                         {passport.behavioralProfile.capitalFit.length > 0 && (
                             <View style={s.goalRiskRow}>
-                                <Text style={s.goalRiskTitle}>Capital that fits</Text>
+                                <Text style={s.goalRiskTitle}>{t(language, 'capitalThatFitsHeading')}</Text>
                                 {passport.behavioralProfile.capitalFit.map((rec, i) => (
                                     <Text key={i} style={s.readinessNote}>• {rec.label} — {rec.reasons[0]}</Text>
                                 ))}
                             </View>
                         )}
                         <TouchableOpacity onPress={() => navigate('financing-marketplace')}>
-                            <Text style={s.linkText}>See financing options that match this profile →</Text>
+                            <Text style={s.linkText}>{t(language, 'seeFinancingOptionsMatchLink')}</Text>
                         </TouchableOpacity>
                     </View>
                 )}

@@ -18,16 +18,17 @@ import { showAlert, confirmAction } from '../utils/webAlert';
 import { getSalePhotoSignedUrl } from '../utils/salePhotos';
 import Icon from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
-import { t } from '../utils/i18n';
+import { t, TranslationKey } from '../utils/i18n';
 import { trackDataExported } from '../utils/analytics';
 import { auditEvents } from '../utils/auditLog';
-import { isOverdueIncomeTransaction, getOverdueIncomeTransactions } from '../utils/overdueTransactions';
+import { isOverdueIncomeTransaction, getOverdueIncomeTransactions, isOverdueTransaction } from '../utils/overdueTransactions';
 import { classifyTransactions } from '../utils/dataQuality';
 import { detectPersonalSpending, DISMISSED_PERSONAL_KEY } from '../utils/personalSpendingDetector';
 import { detectNonRevenueInflows, DISMISSED_NON_REVENUE_KEY } from '../utils/nonRevenueInflowDetector';
 import CostExposureTab from '../components/CostExposureTab';
 import RevenueExposureTab from '../components/RevenueExposureTab';
 import { canDeleteRecords, canWriteBusinessData } from '../utils/rolePermissions';
+import { computeCashImpact } from '../utils/cashRunway';
 import { convertToBaseCurrency, FOREIGN_CURRENCY_CODES } from '../utils/foreignCurrency';
 import { categorizeTransactionAI, AICategorizationResult } from '../utils/aiCategorization';
 import { computeExpenseIntelligence, ExpenseTier } from '../utils/expenseIntelligence';
@@ -67,6 +68,10 @@ type FormState = {
     locationId: string;
     // Only meaningful when type is 'expense' -- see Transaction.costNature.
     costNature: '' | 'rd' | 'commercial';
+    // See Transaction.staffId's own comment. '' means unassigned, same
+    // convention as locationId above -- never auto-derived from the
+    // logged-in session.
+    staffId: string;
     taxRate: string;
     // When on, `amount` below is treated as the tax-inclusive total (what
     // the customer actually paid/was charged) and split into the stored
@@ -98,6 +103,15 @@ type FormState = {
 // Same values as CostExposureTab's own TIER_META -- kept in sync by hand
 // since the two live in different component files and pulling in theme
 // colors from a shared utils module isn't this codebase's pattern.
+// Same i18n keys BillsScreen.tsx's own RISK_META uses -- generic "cash
+// impact" wording, not bill-specific, so both screens' live preview read
+// identically to a business owner regardless of which form they're in.
+const RISK_META: Record<'low' | 'medium' | 'high', { labelKey: TranslationKey; color: string }> = {
+    low: { labelKey: 'billRiskLow', color: Colors.income },
+    medium: { labelKey: 'billRiskWatch', color: Colors.warning },
+    high: { labelKey: 'billRiskHigh', color: Colors.expense },
+};
+
 const TIER_META: Record<ExpenseTier, { label: string; color: string }> = {
     protect: { label: 'Protect', color: Colors.income },
     invest: { label: 'Invest', color: Colors.primary },
@@ -145,6 +159,7 @@ const EMPTY_FORM: FormState = {
     project: '',
     locationId: '',
     costNature: '',
+    staffId: '',
     taxRate: '',
     vatInclusive: false,
     vatCategory: '',
@@ -174,6 +189,7 @@ function formFromTx(tx: Transaction): FormState {
         project:            tx.project ?? '',
         locationId:         tx.locationId ?? '',
         costNature:         tx.costNature ?? '',
+        staffId:            tx.staffId ?? '',
         taxRate:            tx.taxRate != null ? String(tx.taxRate) : '',
         // Always resets to exclusive-entry mode on edit -- what's stored is
         // always the exclusive amount, so there's nothing to "re-derive"
@@ -239,8 +255,9 @@ function formatDateHeader(iso: string): string {
 }
 
 export default function TransactionsScreen() {
-    const { transactions, addTransaction, deleteTransaction, updateTransaction, settings, setCurrentScreen, navigate, navParams, invoices, markInvoiceStatus, language, isDemoMode, userRole, canViewFinancials, locations } = useApp();
+    const { transactions, addTransaction, deleteTransaction, updateTransaction, settings, setCurrentScreen, navigate, navParams, invoices, markInvoiceStatus, language, isDemoMode, userRole, canViewFinancials, locations, finance, staff } = useApp();
     const activeLocations = useMemo(() => locations.filter(l => l.isActive), [locations]);
+    const activeStaff = useMemo(() => staff.filter(s => s.status === 'active'), [staff]);
     const canDelete = canDeleteRecords(userRole);
     // 'viewer'/'external_accountant' can open this screen (see
     // rolePermissions.ts's EXTERNAL_ACCOUNTANT_ALLOWED_SCREENS/
@@ -410,7 +427,19 @@ export default function TransactionsScreen() {
                 if (!isOverdueIncomeTransaction(tx)) return false;
             } else {
                 if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
-                if (statusFilter !== 'all' && (tx.status ?? 'paid') !== statusFilter) return false;
+                if (statusFilter !== 'all') {
+                    // isOverdueTransaction, not the raw field -- nothing ever
+                    // writes status: 'overdue' onto a real transaction, so
+                    // the "Overdue" status chip always matched nothing and a
+                    // genuinely overdue transaction only ever showed up
+                    // under "Pending". 'overdue' matches anything effectively
+                    // overdue; 'pending' excludes those (they now belong to
+                    // 'overdue' instead) so a transaction is never double-
+                    // counted under both chips; 'paid' is unaffected since
+                    // isOverdueTransaction is never true for a paid status.
+                    const effStatus = isOverdueTransaction(tx) ? 'overdue' : (tx.status ?? 'paid');
+                    if (effStatus !== statusFilter) return false;
+                }
             }
             if (reviewOnly && !reviewIds.has(tx.id)) return false;
             if (personalOnly && !personalFlagIds.has(tx.id)) return false;
@@ -562,6 +591,18 @@ export default function TransactionsScreen() {
         const rate    = form.foreignCurrency ? parseFloat(form.exchangeRate) : NaN;
         const hasValidForeignCurrency = form.foreignCurrency && !isNaN(origAmt) && origAmt > 0 && !isNaN(rate) && rate > 0;
 
+        const pickedStaff = activeStaff.find(s => s.id === form.staffId);
+        // form.staffId set but not found in activeStaff means the record's
+        // staff member has since been made inactive -- their chip isn't
+        // even rendered for the owner to re-pick, so this can only mean
+        // the field was never touched this edit. Fall back to the
+        // existing record's own staffId/staffNameLabel rather than
+        // silently erasing it; '' (the explicit "Unassigned" chip) still
+        // clears both, same as before.
+        const existingTx = editingId ? transactions.find(t => t.id === editingId) : undefined;
+        const resolvedStaffId = form.staffId ? (pickedStaff?.id ?? existingTx?.staffId) : undefined;
+        const resolvedStaffNameLabel = form.staffId ? (pickedStaff?.name ?? existingTx?.staffNameLabel) : undefined;
+
         // category/tax fields elsewhere in this form don't apply to an
         // owner capital movement, so they're overridden here regardless of
         // whatever's shown on screen, rather than trusting the owner to
@@ -580,6 +621,8 @@ export default function TransactionsScreen() {
             vendorCustomer:     joinVendorCustomer(form.vendorCustomer, form.phone) || undefined,
             project:            form.project.trim() || undefined,
             locationId:         form.locationId || undefined,
+            staffId:            resolvedStaffId,
+            staffNameLabel:     resolvedStaffNameLabel,
             // Cost nature only means something on an expense -- dropped
             // here rather than trusting the owner to have cleared the
             // picker after switching Type to income.
@@ -687,10 +730,42 @@ export default function TransactionsScreen() {
     const statusColor = (s?: TransactionStatus) =>
         s === 'overdue' ? Colors.expense : s === 'pending' ? Colors.warning : Colors.income;
 
+    // isOverdueTransaction, not tx.status directly -- nothing ever writes
+    // status: 'overdue' onto a real transaction (see overdueTransactions.ts's
+    // own comment); a 'pending' transaction becomes overdue the moment its
+    // due date passes, without its stored status ever changing. Reading
+    // tx.status raw here meant a genuinely overdue row never got the red
+    // "overdue" card background or badge -- it just sat there looking
+    // identically "pending" forever.
+    const effectiveTxStatus = (tx: Transaction): TransactionStatus =>
+        isOverdueTransaction(tx) ? 'overdue' : ((tx.status ?? 'paid') as TransactionStatus);
+
     // Same labels/colors as CostExposureTab's own TIER_META, so a category
     // reads the same whether it's seen here or in the Insights tab.
     const showTierExplanation = (tier: ExpenseTier, reason: string) =>
         showAlert(TIER_META[tier].label, reason);
+
+    // What recording this expense right now would do to runway -- the same
+    // question billIntelligence.ts's computeBillCashImpact answers for a
+    // Bill, reusing cashRunway.ts's shared computeCashImpact so both forms
+    // agree on the math. Gated behind canViewFinancials the same as every
+    // other cash-balance-derived number on this screen (staff can't see it).
+    const liveExpenseCashImpact = useMemo(() => {
+        if (!canViewFinancials) return null;
+        // Mirrors handleSave's own override below: an owner capital
+        // movement's real saved type follows form.equityMovement, not the
+        // Type toggle, which never changes when that toggle is used -- the
+        // preview has to use the same effective type handleSave will
+        // actually persist, or it can show the exact opposite of what's
+        // about to happen (a contribution flagged as a cash outflow).
+        const effectiveType = form.equityMovement
+            ? (form.equityMovement === 'owner-contribution' ? 'income' : 'expense')
+            : form.type;
+        if (effectiveType !== 'expense') return null;
+        const amt = parseFloat(form.amount);
+        if (!Number.isFinite(amt) || amt <= 0) return null;
+        return computeCashImpact(amt, transactions, finance.cashBalance);
+    }, [canViewFinancials, form.type, form.equityMovement, form.amount, transactions, finance.cashBalance]);
 
     // Same split used on save (splitTaxInclusive) so the live preview and
     // the saved record can never disagree about the math.
@@ -960,7 +1035,7 @@ export default function TransactionsScreen() {
                         {items.map(tx => (
                             <TouchableOpacity
                                 key={tx.id}
-                                style={[styles.txCard, tx.type === 'income' ? styles.incomeCard : styles.expenseCard, tx.status === 'overdue' && styles.overdueCard]}
+                                style={[styles.txCard, tx.type === 'income' ? styles.incomeCard : styles.expenseCard, isOverdueTransaction(tx) && styles.overdueCard]}
                                 onPress={canWrite ? () => openEdit(tx) : undefined}
                                 activeOpacity={canWrite ? 0.8 : 1}
                                 accessibilityRole={canWrite ? 'button' : undefined}
@@ -1010,10 +1085,10 @@ export default function TransactionsScreen() {
 
                                 {/* Third row: badges */}
                                 <View style={styles.txBadges}>
-                                    <View style={[styles.statusBadge, { backgroundColor: statusColor(tx.status) + '22' }]}>
-                                        <View style={[styles.statusDot, { backgroundColor: statusColor(tx.status) }]} />
-                                        <Text style={[styles.statusText, { color: statusColor(tx.status) }]}>
-                                            {t(language, (tx.status ?? 'paid') as 'paid' | 'pending' | 'overdue')}
+                                    <View style={[styles.statusBadge, { backgroundColor: statusColor(effectiveTxStatus(tx)) + '22' }]}>
+                                        <View style={[styles.statusDot, { backgroundColor: statusColor(effectiveTxStatus(tx)) }]} />
+                                        <Text style={[styles.statusText, { color: statusColor(effectiveTxStatus(tx)) }]}>
+                                            {t(language, effectiveTxStatus(tx) as 'paid' | 'pending' | 'overdue')}
                                         </Text>
                                     </View>
                                     {tx.status === 'pending' && tx.dueDate && new Date(tx.dueDate + 'T00:00:00') < new Date() ? (
@@ -1269,6 +1344,15 @@ export default function TransactionsScreen() {
                                         activeColor={form.type === 'income' ? Colors.income : Colors.expense}
                                     />
                                 </Field>
+
+                                {liveExpenseCashImpact && (
+                                    <View style={styles.cashImpactRow}>
+                                        <View style={[styles.cashImpactDot, { backgroundColor: RISK_META[liveExpenseCashImpact.risk].color }]} />
+                                        <Text style={styles.cashImpactText}>
+                                            {t(language, RISK_META[liveExpenseCashImpact.risk].labelKey)} — {t(language, 'runwayIfRecordedPrefix')} {Number.isFinite(liveExpenseCashImpact.before.runwayDays) ? `${Math.round(liveExpenseCashImpact.before.runwayDays)}d` : '∞'} → {Number.isFinite(liveExpenseCashImpact.after.runwayDays) ? `${Math.round(liveExpenseCashImpact.after.runwayDays)}d` : '∞'}
+                                        </Text>
+                                    </View>
+                                )}
                             </Section>
 
                             {/* ── Owner's capital movement ─────────────── */}
@@ -1650,6 +1734,33 @@ export default function TransactionsScreen() {
                                         </View>
                                     </Field>
                                 )}
+                                {activeStaff.length > 0 && (
+                                    <Field label={t(language, 'staffMemberLabel')}>
+                                        <View style={styles.categoryGrid}>
+                                            <TouchableOpacity
+                                                style={[styles.opt, !form.staffId && styles.optActive]}
+                                                onPress={() => setForm(f => ({ ...f, staffId: '' }))}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{ selected: !form.staffId }}
+                                                accessibilityLabel={`${t(language, 'staffMemberLabel')}: ${t(language, 'unassignedLabel')}`}
+                                            >
+                                                <Text style={[styles.optText, !form.staffId && styles.optTextActive]}>{t(language, 'unassignedLabel')}</Text>
+                                            </TouchableOpacity>
+                                            {activeStaff.map(member => (
+                                                <TouchableOpacity
+                                                    key={member.id}
+                                                    style={[styles.opt, form.staffId === member.id && styles.optActive]}
+                                                    onPress={() => setForm(f => ({ ...f, staffId: member.id }))}
+                                                    accessibilityRole="radio"
+                                                    accessibilityState={{ selected: form.staffId === member.id }}
+                                                    accessibilityLabel={`${t(language, 'staffMemberLabel')}: ${member.name}`}
+                                                >
+                                                    <Text style={[styles.optText, form.staffId === member.id && styles.optTextActive]}>{member.name}</Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    </Field>
+                                )}
                                 {form.type === 'expense' && !form.equityMovement && (
                                     <Field label={t(language, 'costNatureLabel')}>
                                         <OptionRow
@@ -1974,6 +2085,9 @@ const styles = StyleSheet.create({
     pad:     { padding: Spacing.md },
     exposureTabIntro: { fontSize: 12.5, color: Colors.textMuted, lineHeight: 18, marginBottom: Spacing.md },
     recurringSection: { marginTop: Spacing.lg, marginBottom: Spacing.sm },
+    cashImpactRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+    cashImpactDot: { width: 8, height: 8, borderRadius: 4 },
+    cashImpactText: { fontSize: 11.5, color: Colors.textSecondary, flex: 1 },
 
     screenTabBar: { flexDirection: 'row', backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border },
     screenTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12 },

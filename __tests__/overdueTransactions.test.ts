@@ -1,4 +1,4 @@
-import { isOverdueIncomeTransaction, getOverdueIncomeTransactions, getUninvoicedOverdueTransactions, isInvoiceOverdue, effectiveInvoiceStatus } from '../src/utils/overdueTransactions';
+import { isOverdueIncomeTransaction, isOverdueTransaction, getOverdueIncomeTransactions, getUninvoicedOverdueTransactions, isInvoiceOverdue, effectiveInvoiceStatus } from '../src/utils/overdueTransactions';
 import { Transaction, Invoice } from '../src/types';
 
 const NOW = new Date('2026-08-18T12:00:00.000Z');
@@ -65,6 +65,30 @@ describe('isOverdueIncomeTransaction', () => {
 
     it('is false for expense transactions even if flagged overdue', () => {
         expect(isOverdueIncomeTransaction(makeTx({ type: 'expense', status: 'overdue' }), NOW)).toBe(false);
+    });
+});
+
+describe('isOverdueTransaction', () => {
+    // The general, type-agnostic counterpart to isOverdueIncomeTransaction --
+    // added because several consumers (a per-row card highlight, an Aging
+    // Report that also has an AP tab, a risk tally meant to cover unpaid
+    // bills as well as unpaid invoices) need "overdue, either direction,"
+    // not just receivables, and used to each read tx.status === 'overdue'
+    // raw -- which nothing ever actually sets on a real transaction -- and
+    // so always evaluated false.
+    it('is true for an overdue EXPENSE (a bill), unlike isOverdueIncomeTransaction', () => {
+        const bill = makeTx({ type: 'expense', status: 'pending', dueDate: daysAgo(5) });
+        expect(isOverdueIncomeTransaction(bill, NOW)).toBe(false);
+        expect(isOverdueTransaction(bill, NOW)).toBe(true);
+    });
+
+    it('is true for an overdue income transaction too', () => {
+        expect(isOverdueTransaction(makeTx({ status: 'pending', dueDate: daysAgo(5) }), NOW)).toBe(true);
+    });
+
+    it('is false for a paid transaction of either type', () => {
+        expect(isOverdueTransaction(makeTx({ type: 'income', status: 'paid', dueDate: daysAgo(5) }), NOW)).toBe(false);
+        expect(isOverdueTransaction(makeTx({ type: 'expense', status: 'paid', dueDate: daysAgo(5) }), NOW)).toBe(false);
     });
 });
 

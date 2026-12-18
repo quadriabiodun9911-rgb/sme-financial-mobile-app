@@ -30,6 +30,7 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t, Language } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
@@ -63,17 +64,22 @@ const PATTERN_META: Record<Exclude<ProductPriceTrendPattern, null>, { label: str
     'healthy-growth': { label: 'Real growth', icon: 'trending-up', color: Colors.income },
 };
 
-const STATUS_META: Record<'critical' | 'warning' | 'healthy', { label: string; color: string }> = {
-    critical: { label: 'Needs attention', color: Colors.danger },
-    warning: { label: 'Worth watching', color: Colors.warning },
-    healthy: { label: 'Looking healthy', color: Colors.income },
-};
+function getStatusMeta(language: Language): Record<'critical' | 'warning' | 'healthy', { label: string; color: string }> {
+    return {
+        critical: { label: t(language, 'statusNeedsAttention'), color: Colors.danger },
+        warning: { label: t(language, 'statusWorthWatching'), color: Colors.warning },
+        healthy: { label: t(language, 'statusLookingHealthy'), color: Colors.income },
+    };
+}
 
-const CONFIDENCE_LABEL: Record<InternalFundingSource['confidence'], string> = {
-    available: 'Available now',
-    identified: 'Needs collecting',
-    estimate: 'Needs selling',
-};
+function getConfidenceLabel(language: Language, confidence: InternalFundingSource['confidence']): string {
+    const labels: Record<InternalFundingSource['confidence'], string> = {
+        available: t(language, 'confidenceAvailableNow'),
+        identified: t(language, 'confidenceNeedsCollecting'),
+        estimate: t(language, 'confidenceNeedsSelling'),
+    };
+    return labels[confidence];
+}
 const CONFIDENCE_COLOR: Record<InternalFundingSource['confidence'], string> = {
     available: Colors.income,
     identified: Colors.primary,
@@ -97,6 +103,7 @@ function OpportunityRow({ opp, currency }: { opp: InternalFinancingOpportunity; 
 // same confidence vocabulary and amounts the dedicated Internal Funding
 // screen already shows, never a second, independently-derived figure.
 function FundingSourceRow({ source, currency }: { source: InternalFundingSource; currency: string }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     return (
         <View style={s.oppRow}>
             <View style={s.oppHead}>
@@ -104,7 +111,7 @@ function FundingSourceRow({ source, currency }: { source: InternalFundingSource;
                 <Text style={s.oppAmount}>{fmt(currency, source.amount)}</Text>
             </View>
             <View style={[s.confidenceBadge, { backgroundColor: `${CONFIDENCE_COLOR[source.confidence]}1A` }]}>
-                <Text style={[s.confidenceText, { color: CONFIDENCE_COLOR[source.confidence] }]}>{CONFIDENCE_LABEL[source.confidence]}</Text>
+                <Text style={[s.confidenceText, { color: CONFIDENCE_COLOR[source.confidence] }]}>{getConfidenceLabel(language, source.confidence)}</Text>
             </View>
             <Text style={s.oppHaircut}>{source.note}</Text>
         </View>
@@ -127,7 +134,7 @@ function SectionCard({ icon, title, subtitle, children }: { icon: IconName; titl
 }
 
 export default function BusinessResilienceScreen() {
-    const { finance, settings, transactions, invoices, loans, bills, inventory, assets, cashPockets, navigate, userRole } = useApp();
+    const { finance, settings, transactions, invoices, loans, bills, inventory, assets, cashPockets, navigate, userRole, language } = useApp();
     // This screen's own summaries (discretionary cash, funding sources,
     // lending capacity) are deliberately shown to every role that can open
     // this screen at all -- same posture as MarginWatchScreen, see this
@@ -162,7 +169,7 @@ export default function BusinessResilienceScreen() {
         [diagnosis, productTrends, externalFactors]
     );
 
-    const statusMeta = STATUS_META[pressure.headlineStatus];
+    const statusMeta = getStatusMeta(language)[pressure.headlineStatus];
 
     // ---- Internal financing capacity (question 4) -- same inputs, same
     // engine (computeInternalFundingAssessment) the dedicated Internal
@@ -222,13 +229,13 @@ export default function BusinessResilienceScreen() {
         <SafeAreaView style={s.safe}>
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
-                <Text style={s.title}>Business Resilience</Text>
+                <Text style={s.title}>{t(language, 'navBusinessResilience')}</Text>
                 <Text style={s.subtitle}>
-                    Understand how inflation and changing demand are really affecting your costs, sales and cash -- and what you can do about it without guessing.
+                    {t(language, 'resilienceScreenSubtitle')}
                 </Text>
 
                 {/* Q1/2 -- Pressure Monitor */}
-                <SectionCard icon="activity" title="What's happening right now" subtitle="Pulled from your own recorded numbers, not a guess">
+                <SectionCard icon="activity" title={t(language, 'whatsHappeningTitle')} subtitle={t(language, 'whatsHappeningSubtitle')}>
                     <View style={[s.statusBadge, { backgroundColor: `${statusMeta.color}1A` }]}>
                         <View style={[s.statusDot, { backgroundColor: statusMeta.color }]} />
                         <Text style={[s.statusText, { color: statusMeta.color }]}>{statusMeta.label}</Text>
@@ -243,17 +250,17 @@ export default function BusinessResilienceScreen() {
                         <Text style={s.externalNote}>{pressure.externalPressureNote}</Text>
                     ) : (
                         <TouchableOpacity onPress={() => navigate('macro-assumptions')}>
-                            <Text style={s.linkText}>No inflation or demand assumption logged yet -- add one to factor economic conditions in here →</Text>
+                            <Text style={s.linkText}>{t(language, 'addAssumptionLinkText')}</Text>
                         </TouchableOpacity>
                     )}
                 </SectionCard>
 
                 {/* Products to watch */}
-                <SectionCard icon="package" title="Products to watch" subtitle="Items where price, cost or demand have moved enough to matter">
+                <SectionCard icon="package" title={t(language, 'productsToWatchTitle')} subtitle={t(language, 'productsToWatchSubtitle')}>
                     {pressure.productsToWatch.length === 0 ? (
                         <View style={s.emptyBox}>
                             <Icon name="check-circle" size={18} color={Colors.income} />
-                            <Text style={s.emptyText}>No products showing a concerning price, cost or demand swing right now.</Text>
+                            <Text style={s.emptyText}>{t(language, 'noProductsToWatch')}</Text>
                         </View>
                     ) : (
                         pressure.productsToWatch.map(p => {
@@ -262,7 +269,7 @@ export default function BusinessResilienceScreen() {
                                 if (sellableItems.some(i => i.id === p.itemId)) {
                                     setSelectedItemId(p.itemId);
                                 } else {
-                                    showAlert('No current price set', "This item doesn't have a current selling price, so it can't be tested in the pricing simulator below. Set a price for it in Inventory first.");
+                                    showAlert(t(language, 'noPriceSetTitle'), "This item doesn't have a current selling price, so it can't be tested in the pricing simulator below. Set a price for it in Inventory first.");
                                 }
                             };
                             return (
@@ -282,11 +289,11 @@ export default function BusinessResilienceScreen() {
                 </SectionCard>
 
                 {/* Q3 -- Pricing & discount simulator */}
-                <SectionCard icon="sliders" title="Pricing & discount simulator" subtitle="See the real contribution-margin impact before you decide">
+                <SectionCard icon="sliders" title={t(language, 'pricingSimulatorTitle')} subtitle={t(language, 'pricingSimulatorSubtitle')}>
                     {sellableItems.length === 0 ? (
                         <View style={s.emptyBox}>
                             <Icon name="inbox" size={18} color={Colors.textMuted} />
-                            <Text style={s.emptyText}>Add products with a selling price in Inventory to test a scenario here.</Text>
+                            <Text style={s.emptyText}>{t(language, 'noSellableItemsForSim')}</Text>
                         </View>
                     ) : (
                         <>
@@ -304,27 +311,27 @@ export default function BusinessResilienceScreen() {
 
                             <View style={s.presetRow}>
                                 <TouchableOpacity style={s.presetBtn} onPress={() => { setPriceChangeStr('-10'); setCostChangeStr(''); setVolumeChangeStr(''); }}>
-                                    <Text style={s.presetBtnText}>10% discount</Text>
+                                    <Text style={s.presetBtnText}>{t(language, 'preset10PercentDiscount')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={s.presetBtn} onPress={() => { setPriceChangeStr('5'); setCostChangeStr(''); setVolumeChangeStr(''); }}>
-                                    <Text style={s.presetBtnText}>5% price rise</Text>
+                                    <Text style={s.presetBtnText}>{t(language, 'preset5PercentPriceRise')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={s.presetBtn} onPress={() => { setPriceChangeStr(''); setCostChangeStr('12'); setVolumeChangeStr(''); }}>
-                                    <Text style={s.presetBtnText}>12% cost inflation</Text>
+                                    <Text style={s.presetBtnText}>{t(language, 'preset12PercentCostInflation')}</Text>
                                 </TouchableOpacity>
                             </View>
 
                             <View style={s.inputRow}>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={s.fieldLabel}>Price change %</Text>
+                                    <Text style={s.fieldLabel}>{t(language, 'priceChangePctLabel')}</Text>
                                     <TextInput style={s.input} value={priceChangeStr} onChangeText={setPriceChangeStr} keyboardType="numeric" placeholder="e.g. -10" placeholderTextColor={Colors.textMuted} />
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={s.fieldLabel}>Cost change %</Text>
+                                    <Text style={s.fieldLabel}>{t(language, 'costChangePctLabel')}</Text>
                                     <TextInput style={s.input} value={costChangeStr} onChangeText={setCostChangeStr} keyboardType="numeric" placeholder="e.g. 12" placeholderTextColor={Colors.textMuted} />
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={s.fieldLabel}>Expected volume change %</Text>
+                                    <Text style={s.fieldLabel}>{t(language, 'volumeChangePctLabel')}</Text>
                                     <TextInput style={s.input} value={volumeChangeStr} onChangeText={setVolumeChangeStr} keyboardType="numeric" placeholder="optional" placeholderTextColor={Colors.textMuted} />
                                 </View>
                             </View>
@@ -332,23 +339,23 @@ export default function BusinessResilienceScreen() {
                             {scenario && selectedItem && (
                                 <View style={s.scenarioBox}>
                                     <View style={s.scenarioRow}>
-                                        <Text style={s.scenarioLabel}>Price</Text>
+                                        <Text style={s.scenarioLabel}>{t(language, 'scenarioPriceLabel')}</Text>
                                         <Text style={s.scenarioValue}>{fmt(currency, scenario.originalPrice)} → {fmt(currency, scenario.newPrice)}</Text>
                                     </View>
                                     <View style={s.scenarioRow}>
-                                        <Text style={s.scenarioLabel}>Contribution per unit</Text>
+                                        <Text style={s.scenarioLabel}>{t(language, 'scenarioContributionPerUnitLabel')}</Text>
                                         <Text style={s.scenarioValue}>{fmt(currency, scenario.originalContributionPerUnit)} → {fmt(currency, scenario.newContributionPerUnit)}</Text>
                                     </View>
                                     <View style={s.scenarioRow}>
-                                        <Text style={s.scenarioLabel}>Margin</Text>
+                                        <Text style={s.scenarioLabel}>{t(language, 'scenarioMarginLabel')}</Text>
                                         <Text style={s.scenarioValue}>{scenario.originalMarginPct.toFixed(0)}% → {scenario.newMarginPct.toFixed(0)}%</Text>
                                     </View>
                                     <View style={[s.verdictBadge, { backgroundColor: `${verdictColor}1A` }]}>
                                         <Text style={[s.verdictText, { color: verdictColor }]}>
-                                            {scenario.verdict === 'improves' ? 'Improves total contribution'
-                                                : scenario.verdict === 'worsens' ? 'Worsens total contribution'
-                                                : scenario.verdict === 'unsustainable' ? 'Unsustainable'
-                                                : 'Roughly neutral'}
+                                            {scenario.verdict === 'improves' ? t(language, 'verdictImprovesContribution')
+                                                : scenario.verdict === 'worsens' ? t(language, 'verdictWorsensContribution')
+                                                : scenario.verdict === 'unsustainable' ? t(language, 'verdictUnsustainable')
+                                                : t(language, 'verdictRoughlyNeutral')}
                                         </Text>
                                     </View>
                                     <Text style={s.scenarioSummary}>{scenario.summary}</Text>
@@ -364,11 +371,11 @@ export default function BusinessResilienceScreen() {
                 {/* Q4 -- Internal financing capacity */}
                 <SectionCard
                     icon="archive"
-                    title="Stay stable before you borrow"
+                    title={t(language, 'stayStableBeforeBorrowTitle')}
                     subtitle="SME loan requirements are often strict -- collateral, credit history, processing time. Check what's already yours to unlock first."
                 >
                     <View style={s.capacityHeadline}>
-                        <Text style={s.capacityLabel}>Free to spend today</Text>
+                        <Text style={s.capacityLabel}>{t(language, 'freeToSpendTodayLabel')}</Text>
                         <Text style={s.capacityValue}>{fmt(currency, fundingAssessment.discretionary.discretionaryCash)}</Text>
                         <Text style={s.capacityNote}>Cash on hand plus what's due soon, minus near-term commitments (burn, loan repayments, pending bills).</Text>
                     </View>
@@ -382,13 +389,13 @@ export default function BusinessResilienceScreen() {
 
                     {additionalFundingSources.length > 0 && (
                         <>
-                            <Text style={s.groupLabel}>ADDITIONAL ONE-TIME CASH, IF ACTED ON</Text>
+                            <Text style={s.groupLabel}>{t(language, 'additionalCashGroupLabel')}</Text>
                             {additionalFundingSources.map(source => (
                                 <FundingSourceRow key={source.key} source={source} currency={currency} />
                             ))}
                             <View style={s.divider} />
                             <View style={s.totalRow}>
-                                <Text style={s.totalLabel}>Total internal capacity</Text>
+                                <Text style={s.totalLabel}>{t(language, 'totalInternalCapacityLabel')}</Text>
                                 <Text style={s.totalValue}>{fmt(currency, fundingAssessment.totalPotentialInternalFunding)}</Text>
                             </View>
                             <Text style={s.resourceNote}>Free-to-spend cash plus the sources above -- compare this to how much financing you actually need before applying anywhere.</Text>
@@ -397,7 +404,7 @@ export default function BusinessResilienceScreen() {
 
                     {internalFinancing.recurringMonthlySavingsOpportunities.length > 0 && (
                         <>
-                            <Text style={[s.groupLabel, { marginTop: 14 }]}>ONGOING MONTHLY SAVINGS, IF ADDRESSED</Text>
+                            <Text style={[s.groupLabel, { marginTop: 14 }]}>{t(language, 'ongoingSavingsGroupLabel')}</Text>
                             {internalFinancing.recurringMonthlySavingsOpportunities.map(opp => (
                                 <OpportunityRow key={opp.category} opp={opp} currency={currency} />
                             ))}
@@ -411,7 +418,7 @@ export default function BusinessResilienceScreen() {
 
                     {canOpenInternalFunding && (
                         <TouchableOpacity onPress={() => navigate('internal-funding')} style={{ marginTop: 14 }}>
-                            <Text style={s.linkText}>See the full Internal Funding breakdown (including stability checks and insurance coverage) →</Text>
+                            <Text style={s.linkText}>{t(language, 'seeFullInternalFundingLink')}</Text>
                         </TouchableOpacity>
                     )}
                 </SectionCard>
@@ -420,9 +427,9 @@ export default function BusinessResilienceScreen() {
                     just hiding the button, since this section has nothing
                     else worth showing without it. */}
                 {canOpenCreditWorthiness && (
-                    <SectionCard icon="credit-card" title="If you still need financing" subtitle="How much you could reasonably afford, based on your own numbers">
+                    <SectionCard icon="credit-card" title={t(language, 'needFinancingTitle')} subtitle={t(language, 'needFinancingSubtitle')}>
                         <TouchableOpacity style={s.financingBtn} onPress={() => navigate('credit-worthiness')} activeOpacity={0.85}>
-                            <Text style={s.financingBtnText}>Check my lending capacity</Text>
+                            <Text style={s.financingBtnText}>{t(language, 'checkLendingCapacityBtn')}</Text>
                             <Icon name="arrow-right" size={16} color="#fff" />
                         </TouchableOpacity>
                     </SectionCard>

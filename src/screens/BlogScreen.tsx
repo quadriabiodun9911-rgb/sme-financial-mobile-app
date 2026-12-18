@@ -6,6 +6,7 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Image, Platform } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Icon from '../components/ui/Icon';
@@ -18,7 +19,7 @@ const formatDate = (iso: string) => {
 };
 
 export default function BlogScreen() {
-    const { navigate } = useApp();
+    const { navigate, language } = useApp() as ReturnType<typeof useApp>;
 
     useEffect(() => {
         if (Platform.OS === 'web' && typeof document !== 'undefined') document.title = 'Blog — Quad360';
@@ -40,32 +41,32 @@ export default function BlogScreen() {
                     </TouchableOpacity>
                     <View style={s.navActions}>
                         <TouchableOpacity onPress={goLogin} style={s.navLoginBtn}>
-                            <Text style={s.navLoginText}>Log In</Text>
+                            <Text style={s.navLoginText}>{t(language, 'navLoginBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={goSignup} style={s.navSignupBtn}>
-                            <Text style={s.navSignupText}>Sign Up</Text>
+                            <Text style={s.navSignupText}>{t(language, 'navSignupBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
 
                 <TouchableOpacity onPress={goLanding} style={s.backLink}>
                     <Icon name="arrow-left" size={13} color={Colors.textMuted} />
-                    <Text style={s.backLinkText}>Back to home</Text>
+                    <Text style={s.backLinkText}>{t(language, 'backToHomeText')}</Text>
                 </TouchableOpacity>
 
                 <View style={s.hero}>
-                    <Text style={s.heading}>Blog</Text>
-                    <Text style={s.subtext}>Notes on SME finance, lending, and building Quad360.</Text>
+                    <Text style={s.heading}>{t(language, 'blogTitle')}</Text>
+                    <Text style={s.subtext}>{t(language, 'blogSubtext')}</Text>
                     <Text style={s.northStar}>
-                        Quad360 helps businesses save time, save money, gain clarity, and turn that recovered capacity into profitable growth.
+                        {t(language, 'blogNorthStarText')}
                     </Text>
                 </View>
 
                 {posts.length === 0 ? (
                     <View style={s.emptyCard}>
                         <Icon name="file-text" size={22} color={Colors.textMuted} />
-                        <Text style={s.emptyTitle}>No articles yet</Text>
-                        <Text style={s.emptyText}>Check back soon — new posts land here first.</Text>
+                        <Text style={s.emptyTitle}>{t(language, 'noArticlesYetTitle')}</Text>
+                        <Text style={s.emptyText}>{t(language, 'checkBackSoonBlogText')}</Text>
                     </View>
                 ) : (
                     <View style={s.list}>
@@ -79,7 +80,7 @@ export default function BlogScreen() {
                                 <Text style={s.postMeta}>{formatDate(post.publishedDate)} · {post.author}</Text>
                                 <Text style={s.postTitle}>{post.title}</Text>
                                 <Text style={s.postExcerpt}>{post.excerpt}</Text>
-                                <Text style={s.postReadMore}>Read article →</Text>
+                                <Text style={s.postReadMore}>{t(language, 'readArticleArrow')}</Text>
                             </TouchableOpacity>
                         ))}
                     </View>

@@ -18,6 +18,7 @@ import { classifyByDescription, loadLearnedRules } from '../utils/transactionCat
 import { findMatchingProfile, saveBankProfile, updateProfileLastUsed } from '../utils/bankProfileManager';
 import { localDateStr } from '../utils/localDate';
 import { canWriteBusinessData } from '../utils/rolePermissions';
+import { t } from '../utils/i18n';
 
 // Bank transaction as imported from a statement or manual entry
 interface BankTx {
@@ -113,13 +114,14 @@ const SAMPLE_CSV = `date,description,amount,type
 
 // One chip per CSV column, used by the manual column-mapping modal below --
 // shown only when auto-detection can't recognize a statement's headers.
-function ColumnPicker({ label, required, headers, sample, selected, onSelect }: {
+function ColumnPicker({ label, required, headers, sample, selected, onSelect, language }: {
     label: string;
     required?: boolean;
     headers: string[];
     sample: string[];
     selected: number | undefined;
     onSelect: (index: number) => void;
+    language: Parameters<typeof t>[0];
 }) {
     return (
         <View style={{ marginTop: 14 }}>
@@ -133,7 +135,7 @@ function ColumnPicker({ label, required, headers, sample, selected, onSelect }: 
                         activeOpacity={0.75}
                     >
                         <Text style={[styles.chipText, selected === i && styles.chipTextActive]} numberOfLines={1}>
-                            {h || `Column ${i + 1}`}{sample[i] ? ` · ${sample[i]}` : ''}
+                            {h || `${t(language, 'columnLabel')} ${i + 1}`}{sample[i] ? ` · ${sample[i]}` : ''}
                         </Text>
                     </TouchableOpacity>
                 ))}
@@ -143,7 +145,7 @@ function ColumnPicker({ label, required, headers, sample, selected, onSelect }: 
 }
 
 export default function ReconciliationScreen() {
-    const { transactions, addTransaction, settings, updateSettings, setCurrentScreen, userRole } = useApp();
+    const { transactions, addTransaction, settings, updateSettings, setCurrentScreen, userRole, language } = useApp() as ReturnType<typeof useApp>;
     // external_accountant is allowed onto this screen to see reconciliation
     // status (canViewFinancials), but is documented as read-only everywhere
     // (canWriteBusinessData excludes it) -- same pattern GeneralLedgerScreen
@@ -187,19 +189,19 @@ export default function ReconciliationScreen() {
     // the dedupe/state-update/success-alert logic exists in exactly one place.
     const finishImport = (mapping: ColumnMapping, sourceCsvText: string) => {
         if (!canWrite) {
-            showAlert('Read-only access', 'Importing or reconciling bank transactions is not available for this role.');
+            showAlert(t(language, 'readOnlyAccessTitle'), 'Importing or reconciling bank transactions is not available for this role.');
             return;
         }
         const result = parseCSVWithMapping(sourceCsvText, mapping);
-        const parsed: BankTx[] = result.transactions.map((t, i) => ({
+        const parsed: BankTx[] = result.transactions.map((tx, i) => ({
             id: `bank-${Date.now()}-${i}`,
-            date: normalizeDate(t.date),
-            description: t.description || 'Bank Transaction',
-            amount: t.amount,
-            type: t.type === 'income' ? 'credit' : 'debit',
+            date: normalizeDate(tx.date),
+            description: tx.description || 'Bank Transaction',
+            amount: tx.amount,
+            type: tx.type === 'income' ? 'credit' : 'debit',
         }));
 
-        if (parsed.length === 0) { showAlert('No valid rows found'); return; }
+        if (parsed.length === 0) { showAlert(t(language, 'noValidRowsFoundTitle')); return; }
 
         // How many pasted rows already match a recorded app transaction.
         // We do NOT drop these — reconciliation needs them to show as "Matched" —
@@ -236,19 +238,19 @@ export default function ReconciliationScreen() {
         const recordedNote = alreadyRecorded > 0
             ? `\n\n${alreadyRecorded} of these are already in your recorded transactions and will appear under "Matched".`
             : '';
-        showAlert('Imported', `${parsed.length} rows parsed, ${addedCount} new bank transactions added.${recordedNote}`);
+        showAlert(t(language, 'importedTitle'), `${parsed.length} rows parsed, ${addedCount} new bank transactions added.${recordedNote}`);
     };
 
     const parseCSV = async () => {
         if (!canWrite) {
-            showAlert('Read-only access', 'Importing or reconciling bank transactions is not available for this role.');
+            showAlert(t(language, 'readOnlyAccessTitle'), 'Importing or reconciling bank transactions is not available for this role.');
             return;
         }
-        if (!csvText.trim()) { showAlert('Paste your CSV first'); return; }
+        if (!csvText.trim()) { showAlert(t(language, 'pasteYourCsvFirstTitle')); return; }
         try {
             const rows = csvText.trim().split('\n').filter(l => l.trim());
             if (rows.length < 2) {
-                showAlert('CSV Error', 'Need a header row and at least one data row.');
+                showAlert(t(language, 'csvErrorTitle'), 'Need a header row and at least one data row.');
                 return;
             }
 
@@ -284,21 +286,21 @@ export default function ReconciliationScreen() {
             setManualBankName('');
             setManualMapModal(true);
         } catch {
-            showAlert('Parse Error', 'Could not parse the CSV. Check format.');
+            showAlert(t(language, 'parseErrorTitle'), 'Could not parse the CSV. Check format.');
         }
     };
 
     const confirmManualMapping = () => {
         if (manualMapping.dateColumn === undefined || manualMapping.descriptionColumn === undefined) {
-            showAlert('Missing columns', 'Pick a column for both Date and Description.');
+            showAlert(t(language, 'missingColumnsTitle'), 'Pick a column for both Date and Description.');
             return;
         }
         if (manualAmountMode === 'single' && manualMapping.amountColumn === undefined) {
-            showAlert('Missing column', 'Pick a column for Amount.');
+            showAlert(t(language, 'missingColumnTitle'), 'Pick a column for Amount.');
             return;
         }
         if (manualAmountMode === 'creditDebit' && (manualMapping.creditColumn === undefined || manualMapping.debitColumn === undefined)) {
-            showAlert('Missing columns', 'Pick a column for both Credit and Debit.');
+            showAlert(t(language, 'missingColumnsTitle'), 'Pick a column for both Credit and Debit.');
             return;
         }
 
@@ -330,12 +332,12 @@ export default function ReconciliationScreen() {
 
     const addManualBankTx = () => {
         if (!canWrite) {
-            showAlert('Read-only access', 'Adding bank transactions is not available for this role.');
+            showAlert(t(language, 'readOnlyAccessTitle'), 'Adding bank transactions is not available for this role.');
             return;
         }
-        if (!manualForm.description.trim()) { showAlert('Description required'); return; }
+        if (!manualForm.description.trim()) { showAlert(t(language, 'descriptionRequiredTitle')); return; }
         const amt = parseFloat(manualForm.amount);
-        if (!amt || amt <= 0) { showAlert('Valid amount required'); return; }
+        if (!amt || amt <= 0) { showAlert(t(language, 'validAmountRequiredTitle')); return; }
         const tx: BankTx = {
             id: `bank-manual-${Date.now()}`,
             date: manualForm.date,
@@ -355,11 +357,11 @@ export default function ReconciliationScreen() {
         // Shared duplicate guard — don't re-add a transaction that already exists
         // (e.g. the same statement was already imported via the Dashboard flow).
         if (isDuplicateTransaction({ date: b.date, description: b.description, amount: b.amount, type: txType }, transactions as any)) {
-            showAlert('Already Recorded', `"${b.description}" (${fmt(b.amount)}) already exists in your transactions, so it was not added again.`);
+            showAlert(t(language, 'alreadyRecordedTitle'), `"${b.description}" (${fmt(b.amount)}) already exists in your transactions, so it was not added again.`);
             return;
         }
 
-        confirmAction('Import as Transaction', `Add "${b.description}" (${fmt(b.amount)}) to your app transactions?`, 'Import', () => {
+        confirmAction(t(language, 'importAsTransactionTitle'), `Add "${b.description}" (${fmt(b.amount)}) to your app transactions?`, t(language, 'importBtn'), () => {
             // Same keyword-based categorization the main Import screen uses
             // (see transactionCategorization.ts) -- this used to hardcode
             // every credit as 'Sales' and every debit as 'Operating Expense'
@@ -398,7 +400,7 @@ export default function ReconciliationScreen() {
     };
 
     const clearBankData = () => {
-        confirmAction('Clear Bank Data', 'Remove all imported bank transactions?', 'Clear', () => setBankTxs([]));
+        confirmAction(t(language, 'clearBankDataTitle'), 'Remove all imported bank transactions?', t(language, 'clearBtn'), () => setBankTxs([]));
     };
 
     return (
@@ -410,28 +412,28 @@ export default function ReconciliationScreen() {
                 <View style={styles.banner}>
                     <View style={styles.bannerStat}>
                         <Text style={[styles.bannerValue, { color: Colors.income }]}>{matched.length}</Text>
-                        <Text style={styles.bannerLabel}>Matched</Text>
+                        <Text style={styles.bannerLabel}>{t(language, 'matchedLabel')}</Text>
                     </View>
                     <View style={styles.bannerStat}>
                         <Text style={[styles.bannerValue, { color: Colors.warning }]}>{unmatchedBank.length}</Text>
-                        <Text style={styles.bannerLabel}>Bank Only</Text>
+                        <Text style={styles.bannerLabel}>{t(language, 'bankOnlyLabel')}</Text>
                     </View>
                     <View style={styles.bannerStat}>
                         <Text style={[styles.bannerValue, { color: Colors.expense }]}>{unmatchedApp.length}</Text>
-                        <Text style={styles.bannerLabel}>App Only</Text>
+                        <Text style={styles.bannerLabel}>{t(language, 'appOnlyLabel')}</Text>
                     </View>
                     <TouchableOpacity onPress={clearBankData} style={styles.clearBtn} activeOpacity={0.7}>
-                        <Text style={styles.clearBtnText}>Clear</Text>
+                        <Text style={styles.clearBtnText}>{t(language, 'clearBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             )}
 
             {/* Tab bar */}
             <View style={styles.tabs}>
-                {(['import', 'matched', 'unmatched'] as Tab[]).map(t => (
-                    <TouchableOpacity key={t} style={[styles.tab, tab === t && styles.tabActive]} onPress={() => setTab(t)} activeOpacity={0.75}>
-                        <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-                            {t === 'import' ? 'Import' : t === 'matched' ? `Matched (${matched.length})` : `Unmatched (${unmatchedBank.length + unmatchedApp.length})`}
+                {(['import', 'matched', 'unmatched'] as Tab[]).map(tb => (
+                    <TouchableOpacity key={tb} style={[styles.tab, tab === tb && styles.tabActive]} onPress={() => setTab(tb)} activeOpacity={0.75}>
+                        <Text style={[styles.tabText, tab === tb && styles.tabTextActive]}>
+                            {tb === 'import' ? t(language, 'importBtn') : tb === 'matched' ? `${t(language, 'matchedLabel')} (${matched.length})` : `${t(language, 'unmatchedLabel')} (${unmatchedBank.length + unmatchedApp.length})`}
                         </Text>
                     </TouchableOpacity>
                 ))}
@@ -443,7 +445,7 @@ export default function ReconciliationScreen() {
                 {tab === 'import' && (
                     <>
                         <View style={styles.card}>
-                            <Text style={styles.cardTitle}>Paste Bank Statement CSV</Text>
+                            <Text style={styles.cardTitle}>{t(language, 'pasteBankStatementCsvTitle')}</Text>
                             <Text style={styles.cardSubtitle}>Export from your bank and paste here. Columns are auto-detected — works with most bank formats (date, description/narration, amount or separate credit/debit columns).</Text>
                             <TextInput
                                 style={styles.csvInput}
@@ -455,23 +457,23 @@ export default function ReconciliationScreen() {
                                 numberOfLines={6}
                             />
                             <TouchableOpacity style={styles.primaryBtn} onPress={parseCSV} activeOpacity={0.8}>
-                                <Text style={styles.primaryBtnText}>Parse & Import CSV</Text>
+                                <Text style={styles.primaryBtnText}>{t(language, 'parseAndImportCsvBtn')}</Text>
                             </TouchableOpacity>
                         </View>
 
                         <View style={styles.dividerRow}>
                             <View style={styles.dividerLine} />
-                            <Text style={styles.dividerText}>or</Text>
+                            <Text style={styles.dividerText}>{t(language, 'orWord')}</Text>
                             <View style={styles.dividerLine} />
                         </View>
 
                         <TouchableOpacity style={styles.secondaryBtn} onPress={() => setAddManualModal(true)} activeOpacity={0.8}>
-                            <Text style={styles.secondaryBtnText}>+ Add Bank Transaction Manually</Text>
+                            <Text style={styles.secondaryBtnText}>+ {t(language, 'addBankTransactionManuallyBtn')}</Text>
                         </TouchableOpacity>
 
                         {bankTxs.length > 0 && (
                             <View style={[styles.card, { marginTop: 16 }]}>
-                                <Text style={styles.cardTitle}>{bankTxs.length} Bank Transactions Loaded</Text>
+                                <Text style={styles.cardTitle}>{bankTxs.length} {t(language, 'bankTransactionsLoadedSuffix')}</Text>
                                 {bankTxs.slice(0, 5).map(b => {
                                     const recorded = isDuplicateTransaction(
                                         { date: b.date, description: b.description, amount: b.amount, type: b.type === 'credit' ? 'income' : 'expense' },
@@ -483,14 +485,14 @@ export default function ReconciliationScreen() {
                                             <Text style={styles.miniDesc} numberOfLines={1}>
                                                 {b.description}{recorded ? ' ✓' : ''}
                                             </Text>
-                                            {recorded && <Text style={styles.recordedTag}>recorded</Text>}
+                                            {recorded && <Text style={styles.recordedTag}>{t(language, 'recordedTagLabel')}</Text>}
                                             <Text style={[styles.miniAmt, { color: b.type === 'credit' ? Colors.income : Colors.expense }]}>
                                                 {b.type === 'credit' ? '+' : '-'}{fmt(b.amount)}
                                             </Text>
                                         </View>
                                     );
                                 })}
-                                {bankTxs.length > 5 && <Text style={styles.moreNote}>+{bankTxs.length - 5} more… switch to Matched/Unmatched tabs</Text>}
+                                {bankTxs.length > 5 && <Text style={styles.moreNote}>+{bankTxs.length - 5} {t(language, 'moreSwitchTabsSuffix')}</Text>}
                             </View>
                         )}
                     </>
@@ -504,14 +506,14 @@ export default function ReconciliationScreen() {
                                 <View style={styles.emptyIcon}>
                                     <Icon name="link" size={40} color={Colors.textMuted} />
                                 </View>
-                                <Text style={styles.emptyText}>No matched transactions yet</Text>
-                                <Text style={styles.emptySubtext}>Import bank data from the Import tab</Text>
+                                <Text style={styles.emptyText}>{t(language, 'noMatchedTransactionsYetText')}</Text>
+                                <Text style={styles.emptySubtext}>{t(language, 'matchedEmptyHint')}</Text>
                             </View>
                         )}
                         {matched.map(({ bank, app }) => (
                             <View key={bank.id} style={styles.matchCard}>
                                 <View style={styles.matchSide}>
-                                    <Text style={styles.matchLabel}>BANK</Text>
+                                    <Text style={styles.matchLabel}>{t(language, 'bankUppercaseLabel')}</Text>
                                     <Text style={styles.matchDate}>{bank.date}</Text>
                                     <Text style={styles.matchDesc} numberOfLines={2}>{bank.description}</Text>
                                     <Text style={[styles.matchAmt, { color: bank.type === 'credit' ? Colors.income : Colors.expense }]}>
@@ -522,7 +524,7 @@ export default function ReconciliationScreen() {
                                     <Icon name="link" size={16} color={Colors.income} />
                                 </View>
                                 <View style={styles.matchSide}>
-                                    <Text style={styles.matchLabel}>APP</Text>
+                                    <Text style={styles.matchLabel}>{t(language, 'appUppercaseLabel')}</Text>
                                     <Text style={styles.matchDate}>{app.date}</Text>
                                     <Text style={styles.matchDesc} numberOfLines={2}>{app.description}</Text>
                                     <Text style={[styles.matchAmt, { color: app.type === 'income' ? Colors.income : Colors.expense }]}>
@@ -542,14 +544,14 @@ export default function ReconciliationScreen() {
                                 <View style={styles.emptyIcon}>
                                     <Icon name="check-circle" size={40} color={Colors.income} />
                                 </View>
-                                <Text style={styles.emptyText}>All transactions matched!</Text>
-                                <Text style={styles.emptySubtext}>Your books are reconciled</Text>
+                                <Text style={styles.emptyText}>{t(language, 'allTransactionsMatchedText')}</Text>
+                                <Text style={styles.emptySubtext}>{t(language, 'booksReconciledText')}</Text>
                             </View>
                         )}
 
                         {unmatchedBank.length > 0 && (
                             <>
-                                <Text style={styles.sectionTitle}>In Bank — Not in App ({unmatchedBank.length})</Text>
+                                <Text style={styles.sectionTitle}>{t(language, 'inBankNotInAppLabel')} ({unmatchedBank.length})</Text>
                                 {unmatchedBank.map(b => (
                                     <View key={b.id} style={styles.unmatchCard}>
                                         <View style={styles.unmatchInfo}>
@@ -561,7 +563,7 @@ export default function ReconciliationScreen() {
                                         </View>
                                         {canWrite && (
                                             <TouchableOpacity style={styles.importBtn} onPress={() => importUnmatchedBankTx(b)} activeOpacity={0.8}>
-                                                <Text style={styles.importBtnText}>Import</Text>
+                                                <Text style={styles.importBtnText}>{t(language, 'importBtn')}</Text>
                                             </TouchableOpacity>
                                         )}
                                     </View>
@@ -571,7 +573,7 @@ export default function ReconciliationScreen() {
 
                         {unmatchedApp.length > 0 && (
                             <>
-                                <Text style={[styles.sectionTitle, { marginTop: 20 }]}>In App — Not in Bank ({unmatchedApp.length})</Text>
+                                <Text style={[styles.sectionTitle, { marginTop: 20 }]}>{t(language, 'inAppNotInBankLabel')} ({unmatchedApp.length})</Text>
                                 <Text style={styles.sectionNote}>These may be cash transactions, pending clearances, or entry errors</Text>
                                 {unmatchedApp.map(a => (
                                     <View key={a.id} style={[styles.unmatchCard, { borderLeftColor: Colors.warning }]}>
@@ -585,15 +587,15 @@ export default function ReconciliationScreen() {
                                         <TouchableOpacity
                                             style={[styles.importBtn, { backgroundColor: Colors.warning + '22' }]}
                                             onPress={() => confirmAction(
-                                                'App-only Transaction',
+                                                t(language, 'appOnlyTransactionTitle'),
                                                 `"${a.description || 'This transaction'}" exists in your app but not in the bank statement.\n\nPossible reasons:\n• Cash payment not via bank\n• Pending bank clearance\n• Entry error — check Transactions screen`,
-                                                'Review in Transactions →',
+                                                t(language, 'reviewInTransactionsArrow'),
                                                 () => setCurrentScreen('transactions'),
                                                 false,
                                             )}
                                             activeOpacity={0.7}
                                         >
-                                            <Text style={[styles.importBtnText, { color: Colors.warning }]}>Review</Text>
+                                            <Text style={[styles.importBtnText, { color: Colors.warning }]}>{t(language, 'reviewBtn')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 ))}
@@ -609,32 +611,32 @@ export default function ReconciliationScreen() {
                 <SafeAreaView style={styles.modalSafe}>
                     <View style={[{ flex: 1, width: '100%' }, constrainModalWidth && styles.modalConstrainedColumn]}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Add Bank Transaction</Text>
+                            <Text style={styles.modalTitle}>{t(language, 'addBankTransactionModalTitle')}</Text>
                             <TouchableOpacity onPress={() => setAddManualModal(false)} activeOpacity={0.7}>
                                 <Icon name="x" size={20} color={Colors.textMuted} />
                             </TouchableOpacity>
                         </View>
                         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-                            <Text style={styles.fieldLabel}>Date</Text>
+                            <Text style={styles.fieldLabel}>{t(language, 'dateLabel')}</Text>
                             <TextInput style={styles.input} value={manualForm.date} onChangeText={v => setManualForm(p => ({ ...p, date: v }))} placeholder="YYYY-MM-DD" placeholderTextColor={Colors.textMuted} />
 
-                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Description</Text>
+                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t(language, 'descriptionFieldLabel')}</Text>
                             <TextInput style={styles.input} value={manualForm.description} onChangeText={v => setManualForm(p => ({ ...p, description: v }))} placeholder="e.g. Customer payment" placeholderTextColor={Colors.textMuted} />
 
-                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Amount</Text>
+                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t(language, 'amountLabel')}</Text>
                             <TextInput style={styles.input} value={manualForm.amount} onChangeText={v => setManualForm(p => ({ ...p, amount: v }))} placeholder="e.g. 50000" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" />
 
-                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Type</Text>
+                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t(language, 'typeFieldLabel')}</Text>
                             <View style={styles.segmentRow}>
-                                {(['credit', 'debit'] as const).map(t => (
-                                    <TouchableOpacity key={t} style={[styles.segment, manualForm.type === t && styles.segmentActive]} onPress={() => setManualForm(p => ({ ...p, type: t }))} activeOpacity={0.75}>
-                                        <Text style={[styles.segmentText, manualForm.type === t && styles.segmentTextActive]}>{t === 'credit' ? 'Credit (Money In)' : 'Debit (Money Out)'}</Text>
+                                {(['credit', 'debit'] as const).map(tp => (
+                                    <TouchableOpacity key={tp} style={[styles.segment, manualForm.type === tp && styles.segmentActive]} onPress={() => setManualForm(p => ({ ...p, type: tp }))} activeOpacity={0.75}>
+                                        <Text style={[styles.segmentText, manualForm.type === tp && styles.segmentTextActive]}>{tp === 'credit' ? t(language, 'creditMoneyInSegmentLabel') : t(language, 'debitMoneyOutSegmentLabel')}</Text>
                                     </TouchableOpacity>
                                 ))}
                             </View>
 
                             <TouchableOpacity style={[styles.primaryBtn, { marginTop: 24 }]} onPress={addManualBankTx} activeOpacity={0.8}>
-                                <Text style={styles.primaryBtnText}>Add Transaction</Text>
+                                <Text style={styles.primaryBtnText}>{t(language, 'addTransactionBtn')}</Text>
                             </TouchableOpacity>
                         </ScrollView>
                     </View>
@@ -646,7 +648,7 @@ export default function ReconciliationScreen() {
                 <SafeAreaView style={styles.modalSafe}>
                     <View style={[{ flex: 1, width: '100%' }, constrainModalWidth && styles.modalConstrainedColumn]}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Map Your Columns</Text>
+                            <Text style={styles.modalTitle}>{t(language, 'mapYourColumnsTitle')}</Text>
                             <TouchableOpacity onPress={() => setManualMapModal(false)} activeOpacity={0.7}>
                                 <Icon name="x" size={20} color={Colors.textMuted} />
                             </TouchableOpacity>
@@ -657,77 +659,83 @@ export default function ReconciliationScreen() {
                             </Text>
 
                             <ColumnPicker
-                                label="Date"
+                                label={t(language, 'dateLabel')}
                                 required
                                 headers={pendingHeaders}
                                 sample={pendingSample}
                                 selected={manualMapping.dateColumn}
                                 onSelect={i => setManualMapping(p => ({ ...p, dateColumn: i }))}
+                                language={language}
                             />
                             <ColumnPicker
-                                label="Description"
+                                label={t(language, 'descriptionFieldLabel')}
                                 required
                                 headers={pendingHeaders}
                                 sample={pendingSample}
                                 selected={manualMapping.descriptionColumn}
                                 onSelect={i => setManualMapping(p => ({ ...p, descriptionColumn: i }))}
+                                language={language}
                             />
 
-                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Amount Format</Text>
+                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t(language, 'amountFormatLabel')}</Text>
                             <View style={styles.segmentRow}>
                                 <TouchableOpacity style={[styles.segment, manualAmountMode === 'single' && styles.segmentActive]} onPress={() => setManualAmountMode('single')} activeOpacity={0.75}>
-                                    <Text style={[styles.segmentText, manualAmountMode === 'single' && styles.segmentTextActive]}>Single Amount Column</Text>
+                                    <Text style={[styles.segmentText, manualAmountMode === 'single' && styles.segmentTextActive]}>{t(language, 'singleAmountColumnLabel')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={[styles.segment, manualAmountMode === 'creditDebit' && styles.segmentActive]} onPress={() => setManualAmountMode('creditDebit')} activeOpacity={0.75}>
-                                    <Text style={[styles.segmentText, manualAmountMode === 'creditDebit' && styles.segmentTextActive]}>Separate Credit / Debit Columns</Text>
+                                    <Text style={[styles.segmentText, manualAmountMode === 'creditDebit' && styles.segmentTextActive]}>{t(language, 'separateCreditDebitColumnsLabel')}</Text>
                                 </TouchableOpacity>
                             </View>
 
                             {manualAmountMode === 'single' ? (
                                 <>
                                     <ColumnPicker
-                                        label="Amount"
+                                        label={t(language, 'amountLabel')}
                                         required
                                         headers={pendingHeaders}
                                         sample={pendingSample}
                                         selected={manualMapping.amountColumn}
                                         onSelect={i => setManualMapping(p => ({ ...p, amountColumn: i }))}
+                                language={language}
                                     />
                                     <ColumnPicker
-                                        label="Type (credit/debit) — leave unpicked to guess from the amount sign"
+                                        label={t(language, 'typeColumnGuessHintLabel')}
                                         headers={pendingHeaders}
                                         sample={pendingSample}
                                         selected={manualMapping.typeColumn}
                                         onSelect={i => setManualMapping(p => ({ ...p, typeColumn: i }))}
+                                language={language}
                                     />
                                 </>
                             ) : (
                                 <>
                                     <ColumnPicker
-                                        label="Credit (money in)"
+                                        label={t(language, 'creditMoneyInColumnLabel')}
                                         required
                                         headers={pendingHeaders}
                                         sample={pendingSample}
                                         selected={manualMapping.creditColumn}
                                         onSelect={i => setManualMapping(p => ({ ...p, creditColumn: i }))}
+                                language={language}
                                     />
                                     <ColumnPicker
-                                        label="Debit (money out)"
+                                        label={t(language, 'debitMoneyOutColumnLabel')}
                                         required
                                         headers={pendingHeaders}
                                         sample={pendingSample}
                                         selected={manualMapping.debitColumn}
                                         onSelect={i => setManualMapping(p => ({ ...p, debitColumn: i }))}
+                                language={language}
                                     />
                                 </>
                             )}
 
-                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Bank Name (optional)</Text>
+                            <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t(language, 'bankNameOptionalLabel')}</Text>
                             <Text style={styles.cardSubtitle}>Name it to remember this mapping — next time you paste a statement from this bank, it's applied automatically.</Text>
                             <TextInput style={styles.input} value={manualBankName} onChangeText={setManualBankName} placeholder="e.g. GTBank, Access Bank" placeholderTextColor={Colors.textMuted} />
 
                             <TouchableOpacity style={[styles.primaryBtn, { marginTop: 24 }]} onPress={confirmManualMapping} activeOpacity={0.8}>
-                                <Text style={styles.primaryBtnText}>Import with This Mapping</Text>
+                                <Text style={styles.primaryBtnText}>{t(language, 'importWithThisMappingBtn')}</Text>
                             </TouchableOpacity>
                         </ScrollView>
                     </View>

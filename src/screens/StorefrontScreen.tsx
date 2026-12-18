@@ -8,6 +8,7 @@ import { showAlert } from '../utils/webAlert';
 import { fetchStorefrontSettings, submitStorefrontOrder, StorefrontSettings } from '../utils/storefront';
 import { StorefrontCatalogItem, StorefrontOrderItem } from '../types';
 import { formatCurrency } from '../utils/finance';
+import { t } from '../utils/i18n';
 
 interface CartEntry extends StorefrontOrderItem {}
 
@@ -28,7 +29,7 @@ interface CartEntry extends StorefrontOrderItem {}
 // PaymentLinkScreen for how that already works for an identified,
 // logged-in merchant.
 export default function StorefrontScreen() {
-    const { navParams } = useApp();
+    const { navParams, language } = useApp() as ReturnType<typeof useApp>;
     const ownerUserId = (navParams as any)?.ownerId as string | undefined;
 
     const [loading, setLoading] = useState(true);
@@ -64,12 +65,16 @@ export default function StorefrontScreen() {
     };
 
     const total = useMemo(() => cart.reduce((sum, l) => sum + l.price * l.quantity, 0), [cart]);
-    const currency = store?.currency === 'USD' ? '$' : store?.currency === 'GBP' ? '£' : store?.currency === 'EUR' ? '€' : '₦';
+    // store.currency is already the real display symbol (StorefrontSettingsScreen
+    // publishes settings.currency, not the ISO code) -- no code-to-symbol mapping
+    // needed, or to drift out of sync with Settings' own currency list as more
+    // currencies are added there.
+    const currency = store?.currency || '₦';
 
     const placeOrder = async () => {
         if (submitting || !ownerUserId) return;
-        if (cart.length === 0) { showAlert('Your cart is empty', 'Add at least one item first.'); return; }
-        if (!customerName.trim()) { showAlert('Name needed', 'Enter your name so the business knows who placed this order.'); return; }
+        if (cart.length === 0) { showAlert(t(language, 'cartEmptyTitle'), 'Add at least one item first.'); return; }
+        if (!customerName.trim()) { showAlert(t(language, 'nameNeededTitle'), 'Enter your name so the business knows who placed this order.'); return; }
         setSubmitting(true);
         try {
             const result = await submitStorefrontOrder({
@@ -81,7 +86,7 @@ export default function StorefrontScreen() {
                 notes: notes.trim() || undefined,
             });
             if (!result.ok) {
-                showAlert('Could not place order', result.error || 'Please try again.');
+                showAlert(t(language, 'couldNotPlaceOrderTitle'), result.error || 'Please try again.');
                 return;
             }
             setSubmitted(true);
@@ -103,7 +108,7 @@ export default function StorefrontScreen() {
             <SafeAreaView style={s.safe}>
                 <View style={s.center}>
                     <Icon name="frown" size={28} color={Colors.textMuted} />
-                    <Text style={s.unavailableText}>This storefront isn't available right now.</Text>
+                    <Text style={s.unavailableText}>{t(language, 'storefrontUnavailableText')}</Text>
                 </View>
             </SafeAreaView>
         );
@@ -114,8 +119,8 @@ export default function StorefrontScreen() {
             <SafeAreaView style={s.safe}>
                 <View style={s.center}>
                     <Icon name="check-circle" size={40} color={Colors.income} />
-                    <Text style={s.successTitle}>Order placed!</Text>
-                    <Text style={s.successBody}>{store.businessName} will reach out to confirm and arrange payment.</Text>
+                    <Text style={s.successTitle}>{t(language, 'orderPlacedTitle')}</Text>
+                    <Text style={s.successBody}>{store.businessName} {t(language, 'willReachOutToConfirmSuffix')}</Text>
                 </View>
             </SafeAreaView>
         );
@@ -125,8 +130,8 @@ export default function StorefrontScreen() {
         <SafeAreaView style={s.safe}>
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 <View style={s.header}>
-                    <Text style={s.storeName}>{store.businessName || 'Online Store'}</Text>
-                    <Text style={s.storeSubtitle}>Browse the catalog and place an order below.</Text>
+                    <Text style={s.storeName}>{store.businessName || t(language, 'onlineStoreFallback')}</Text>
+                    <Text style={s.storeSubtitle}>{t(language, 'browseCatalogSubtitle')}</Text>
                 </View>
 
                 <View style={s.grid}>
@@ -137,15 +142,15 @@ export default function StorefrontScreen() {
                                 <Text style={s.gridItemName}>{item.name}</Text>
                                 <Text style={s.gridItemPrice}>{formatCurrency(item.price, currency)}</Text>
                                 <Text style={s.gridItemCategory}>{item.category}</Text>
-                                {!!inCart && <View style={s.inCartBadge}><Text style={s.inCartBadgeText}>{inCart.quantity} in cart</Text></View>}
+                                {!!inCart && <View style={s.inCartBadge}><Text style={s.inCartBadgeText}>{inCart.quantity} {t(language, 'inCartSuffix')}</Text></View>}
                             </TouchableOpacity>
                         );
                     })}
                 </View>
 
-                <Text style={s.sectionLabel}>YOUR ORDER</Text>
+                <Text style={s.sectionLabel}>{t(language, 'yourOrderSectionLabel')}</Text>
                 {cart.length === 0 ? (
-                    <View style={s.emptyCard}><Text style={s.emptyText}>Tap an item above to add it.</Text></View>
+                    <View style={s.emptyCard}><Text style={s.emptyText}>{t(language, 'tapItemToAddText')}</Text></View>
                 ) : (
                     <View style={s.cartCard}>
                         {cart.map(line => (
@@ -164,7 +169,7 @@ export default function StorefrontScreen() {
                             </View>
                         ))}
                         <View style={s.totalRow}>
-                            <Text style={s.totalLabel}>Total</Text>
+                            <Text style={s.totalLabel}>{t(language, 'totalWord')}</Text>
                             <Text style={s.totalValue}>{formatCurrency(total, currency)}</Text>
                         </View>
                     </View>
@@ -172,16 +177,16 @@ export default function StorefrontScreen() {
 
                 {cart.length > 0 && (
                     <>
-                        <Text style={s.sectionLabel}>YOUR DETAILS</Text>
+                        <Text style={s.sectionLabel}>{t(language, 'yourDetailsSectionLabel')}</Text>
                         <TextInput style={s.input} placeholder="Your name *" placeholderTextColor={Colors.textMuted} value={customerName} onChangeText={setCustomerName} />
                         <TextInput style={s.input} placeholder="Phone number" placeholderTextColor={Colors.textMuted} value={customerPhone} onChangeText={setCustomerPhone} keyboardType="phone-pad" />
                         <TextInput style={s.input} placeholder="Delivery address (optional)" placeholderTextColor={Colors.textMuted} value={customerAddress} onChangeText={setCustomerAddress} />
                         <TextInput style={s.input} placeholder="Note (optional)" placeholderTextColor={Colors.textMuted} value={notes} onChangeText={setNotes} />
 
                         <TouchableOpacity style={[s.placeOrderBtn, submitting && { opacity: 0.6 }]} onPress={placeOrder} disabled={submitting}>
-                            <Text style={s.placeOrderBtnText}>{submitting ? 'Placing order…' : `Place Order · ${formatCurrency(total, currency)}`}</Text>
+                            <Text style={s.placeOrderBtnText}>{submitting ? t(language, 'placingOrderEllipsis') : `${t(language, 'placeOrderBtn')} · ${formatCurrency(total, currency)}`}</Text>
                         </TouchableOpacity>
-                        <Text style={s.paymentNote}>Payment is arranged directly with {store.businessName} after they confirm your order.</Text>
+                        <Text style={s.paymentNote}>{t(language, 'paymentArrangedPrefix')} {store.businessName} {t(language, 'paymentArrangedSuffix')}</Text>
                     </>
                 )}
             </ScrollView>

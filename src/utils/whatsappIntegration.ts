@@ -1,5 +1,6 @@
 import { Linking, Alert, Platform } from 'react-native';
 import { Invoice } from '../types';
+import { isInvoiceOverdue } from './overdueTransactions';
 
 /**
  * WhatsApp Integration Utilities for Quad360
@@ -186,7 +187,10 @@ export const formatPhoneToE164 = (phone: string, countryCode: string = '234'): s
 // ─── Helper: Build invoice message ─────────────────────────────────────────
 const buildInvoiceMessage = (invoice: Invoice, businessName: string, currency: string): string => {
   const dueDate = new Date(invoice.dueDate || new Date()).toLocaleDateString();
-  const status = invoice.status === 'overdue' ? '⚠️ OVERDUE' : '📋 DUE';
+  // isInvoiceOverdue, not a raw status check -- nothing ever writes
+  // status: 'overdue' onto a real invoice, so this message always said
+  // "DUE" even when sent specifically to chase a genuinely overdue one.
+  const status = isInvoiceOverdue(invoice) ? '⚠️ OVERDUE' : '📋 DUE';
 
   return `Invoice from ${businessName}\n\n${status}\nInvoice #${invoice.invoiceNumber}\nAmount: ${currency}${invoice.total?.toLocaleString()}\nDue Date: ${dueDate}\n\nPlease mark as paid once you've completed payment.`;
 };

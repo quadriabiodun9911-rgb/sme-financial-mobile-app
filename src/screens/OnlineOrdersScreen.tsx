@@ -12,9 +12,10 @@ import { auditEvents } from '../utils/auditLog';
 import { loadStorefrontOrders, updateStorefrontOrderStatus } from '../utils/storefront';
 import { formatCurrency } from '../utils/finance';
 import { StorefrontOrder, StorefrontOrderStatus } from '../types';
+import { t, TranslationKey } from '../utils/i18n';
 
-const STATUS_LABEL: Record<StorefrontOrderStatus, string> = {
-    new: 'New', accepted: 'Accepted', fulfilled: 'Fulfilled', cancelled: 'Cancelled',
+const STATUS_LABEL_KEY: Record<StorefrontOrderStatus, TranslationKey> = {
+    new: 'orderStatusNew', accepted: 'orderStatusAccepted', fulfilled: 'orderStatusFulfilled', cancelled: 'orderStatusCancelled',
 };
 const STATUS_COLOR: Record<StorefrontOrderStatus, string> = {
     new: Colors.primary, accepted: Colors.warning, fulfilled: Colors.income, cancelled: Colors.textMuted,
@@ -32,7 +33,7 @@ const STATUS_COLOR: Record<StorefrontOrderStatus, string> = {
 // than guessed around: fulfilling an online order does NOT deduct
 // inventory on its own -- adjust stock manually in Inventory if needed.
 export default function OnlineOrdersScreen() {
-    const { navigate, goBack, settings, addTransaction } = useApp();
+    const { navigate, goBack, settings, addTransaction, language } = useApp() as ReturnType<typeof useApp>;
     const currency = settings?.currency || '';
     const [orders, setOrders] = useState<StorefrontOrder[]>([]);
     const [loading, setLoading] = useState(true);
@@ -63,7 +64,7 @@ export default function OnlineOrdersScreen() {
         try {
             const result = await updateStorefrontOrderStatus(order.id, status);
             if (!result.ok) {
-                showAlert('Could not update order', result.error || 'Please try again.');
+                showAlert(t(language, 'couldNotUpdateOrderTitle'), result.error || 'Please try again.');
                 return;
             }
             setOrders(prev => prev.map(o => (o.id === order.id ? { ...o, status } : o)));
@@ -74,9 +75,9 @@ export default function OnlineOrdersScreen() {
 
     const fulfillAndRecordSale = (order: StorefrontOrder) => {
         confirmAction(
-            'Mark fulfilled & record sale?',
+            t(language, 'markFulfilledRecordSaleTitle'),
             `This records a ${formatCurrency(order.total, currency)} sale transaction for ${order.customerName}'s order. It does NOT adjust Inventory stock -- do that manually if these items need deducting.`,
-            'Mark Fulfilled',
+            t(language, 'markFulfilledBtn'),
             async () => {
                 addTransaction({
                     type: 'income',
@@ -106,29 +107,29 @@ export default function OnlineOrdersScreen() {
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             >
                 <TouchableOpacity onPress={() => { if (!goBack()) navigate('dashboard'); }}>
-                    <Text style={s.backLink}>← Back</Text>
+                    <Text style={s.backLink}>← {t(language, 'back')}</Text>
                 </TouchableOpacity>
                 <View style={s.titleRow}>
                     <Icon name="shopping-bag" size={22} color={Colors.textPrimary} />
-                    <Text style={s.title}>Online Orders</Text>
+                    <Text style={s.title}>{t(language, 'onlineOrdersTitle')}</Text>
                 </View>
                 <TouchableOpacity onPress={() => navigate('storefront-settings')}>
-                    <Text style={s.settingsLink}>Storefront Settings →</Text>
+                    <Text style={s.settingsLink}>{t(language, 'storefrontSettingsArrow')}</Text>
                 </TouchableOpacity>
 
                 <View style={s.chipRow}>
                     {(['all', 'new', 'accepted', 'fulfilled', 'cancelled'] as const).map(f => (
                         <TouchableOpacity key={f} style={[s.chip, filter === f && s.chipActive]} onPress={() => setFilter(f)}>
-                            <Text style={[s.chipText, filter === f && s.chipTextActive]}>{f === 'all' ? 'All' : STATUS_LABEL[f]}</Text>
+                            <Text style={[s.chipText, filter === f && s.chipTextActive]}>{f === 'all' ? t(language, 'all') : t(language, STATUS_LABEL_KEY[f])}</Text>
                         </TouchableOpacity>
                     ))}
                 </View>
 
                 {loading ? (
-                    <Text style={s.emptyText}>Loading…</Text>
+                    <Text style={s.emptyText}>{t(language, 'loading')}</Text>
                 ) : visibleOrders.length === 0 ? (
                     <View style={s.emptyCard}>
-                        <Text style={s.emptyText}>No orders here yet.</Text>
+                        <Text style={s.emptyText}>{t(language, 'noOrdersHereYetText')}</Text>
                     </View>
                 ) : (
                     visibleOrders.map(order => (
@@ -136,7 +137,7 @@ export default function OnlineOrdersScreen() {
                             <View style={s.orderHeaderRow}>
                                 <Text style={s.orderCustomer}>{order.customerName}</Text>
                                 <View style={[s.statusBadge, { backgroundColor: STATUS_COLOR[order.status] + '22' }]}>
-                                    <Text style={[s.statusBadgeText, { color: STATUS_COLOR[order.status] }]}>{STATUS_LABEL[order.status]}</Text>
+                                    <Text style={[s.statusBadgeText, { color: STATUS_COLOR[order.status] }]}>{t(language, STATUS_LABEL_KEY[order.status])}</Text>
                                 </View>
                             </View>
                             {!!order.customerPhone && <Text style={s.orderMeta}>📞 {order.customerPhone}</Text>}
@@ -153,23 +154,23 @@ export default function OnlineOrdersScreen() {
                             </View>
                             {!!order.notes && <Text style={s.orderNotes}>"{order.notes}"</Text>}
                             <View style={s.totalRow}>
-                                <Text style={s.totalLabel}>Total</Text>
+                                <Text style={s.totalLabel}>{t(language, 'totalWord')}</Text>
                                 <Text style={s.totalValue}>{formatCurrency(order.total, currency)}</Text>
                             </View>
 
                             {order.status === 'new' && (
                                 <View style={s.actionsRow}>
                                     <TouchableOpacity style={s.acceptBtn} onPress={() => setStatus(order, 'accepted')}>
-                                        <Text style={s.acceptBtnText}>Accept</Text>
+                                        <Text style={s.acceptBtnText}>{t(language, 'acceptBtn')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity style={s.cancelBtn} onPress={() => setStatus(order, 'cancelled')}>
-                                        <Text style={s.cancelBtnText}>Decline</Text>
+                                        <Text style={s.cancelBtnText}>{t(language, 'declineBtn')}</Text>
                                     </TouchableOpacity>
                                 </View>
                             )}
                             {order.status === 'accepted' && (
                                 <TouchableOpacity style={s.fulfillBtn} onPress={() => fulfillAndRecordSale(order)}>
-                                    <Text style={s.fulfillBtnText}>Mark Fulfilled & Record Sale</Text>
+                                    <Text style={s.fulfillBtnText}>{t(language, 'markFulfilledRecordSaleBtn')}</Text>
                                 </TouchableOpacity>
                             )}
                         </View>

@@ -12,6 +12,7 @@
 
 import { Transaction, Invoice } from '../types';
 import { computeAllTimeMonthlyBuckets } from './trendAnalysis';
+import { isInvoiceOverdue } from './overdueTransactions';
 
 export interface MonthlyBriefResult {
     available: boolean;
@@ -63,7 +64,11 @@ export function buildMonthlyBrief(
         ? ((thisBucket.profit - priorBucket.profit) / Math.abs(priorBucket.profit)) * 100
         : null;
 
-    const overdue = invoices.filter(i => i.status === 'overdue');
+    // isInvoiceOverdue, not a raw status check -- nothing ever writes
+    // status: 'overdue' onto a real invoice, so this always read empty.
+    // Anchored to this function's own `now` (the brief is generated right
+    // as the month closes), same as closedMonthDate above.
+    const overdue = invoices.filter(i => isInvoiceOverdue(i, now));
     const overdueInvoiceAmount = overdue.reduce((s, i) => s + i.total, 0);
 
     const catMap: Record<string, number> = {};

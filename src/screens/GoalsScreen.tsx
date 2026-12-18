@@ -30,6 +30,7 @@ import { localDateStr } from '../utils/localDate';
 import { generateId } from '../utils/uuid';
 import { canDeleteRecords } from '../utils/rolePermissions';
 import { auditEvents } from '../utils/auditLog';
+import { isOverdueIncomeTransaction } from '../utils/overdueTransactions';
 
 // Maps each goal type to the closest matching solution category — a
 // revenue/margin goal is fundamentally a pricing/growth problem, a cost or
@@ -1087,8 +1088,11 @@ function DailyActionsSection({ goal, transactions, currency }: { goal: Financial
     const dailyTarget = ['revenue_growth', 'custom'].includes(goal.type) ? remaining / daysLeft : 0;
     const dailyBudget = goal.type === 'cost_reduction' ? goal.targetValue / Math.max(1, daysLeft) : 0;
 
-    const overdueTotal = transactions.filter(t => t.type === 'income' && t.status === 'overdue').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const overdueCount = transactions.filter(t => t.type === 'income' && t.status === 'overdue').length;
+    // isOverdueIncomeTransaction, not a raw status check -- nothing ever
+    // writes status: 'overdue' onto a real transaction, so these always
+    // read 0/₦0 regardless of how much AR was genuinely overdue.
+    const overdueTotal = transactions.filter(t => t.type === 'income' && isOverdueIncomeTransaction(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const overdueCount = transactions.filter(t => t.type === 'income' && isOverdueIncomeTransaction(t)).length;
 
     const fmt = (n: number) => formatCurrency(isNaN(n) ? 0 : n, currency);
     // `remaining` below is in the GOAL's OWN unit (could be '%',  'days', or

@@ -22,8 +22,16 @@ import { computePayrollActivitySummary, describePayrollActivity, computeUnlinked
 import { localDateStr } from '../utils/localDate';
 import { monthlySalaryCost } from '../utils/structuralSnapshot';
 import { canDeleteRecords } from '../utils/rolePermissions';
+import { t, TranslationKey } from '../utils/i18n';
 
 type Tab = 'staff' | 'run' | 'history';
+
+const SALARY_TYPE_META: Record<'monthly' | 'weekly' | 'daily', TranslationKey> = {
+    monthly: 'monthlyFreqLabel', weekly: 'weeklyFreqLabel', daily: 'dailyFreqLabel',
+};
+const STAFF_STATUS_META: Record<'active' | 'inactive', TranslationKey> = {
+    active: 'activeStatusLabel', inactive: 'inactiveStatusLabel',
+};
 
 // Accepts only a real "YYYY-MM" period -- commitPayrollRun
 // (OptimizedContexts.tsx) splits this on '-' and feeds both halves
@@ -52,7 +60,7 @@ const EMPTY_STAFF: Omit<StaffMember, 'id' | 'createdAt'> = {
 };
 
 export default function PayrollScreen() {
-    const { staff, addStaff, updateStaff, deleteStaff, payrollRuns, runPayroll, deletePayrollRun, settings, updateSettings, setCurrentScreen, finance, transactions, locations, userRole } = useApp();
+    const { staff, addStaff, updateStaff, deleteStaff, payrollRuns, runPayroll, deletePayrollRun, settings, updateSettings, setCurrentScreen, finance, transactions, locations, userRole, language } = useApp() as ReturnType<typeof useApp>;
     // Deleting a staff member or a payroll run is a record-destroying
     // action, same tier as deleting a transaction/inventory item/bill --
     // not currently reachable by staff/external_accountant/viewer since
@@ -99,9 +107,9 @@ export default function PayrollScreen() {
     const unlinkedPayroll = useMemo(() => computeUnlinkedPayrollTransactions(transactions, payrollRuns), [transactions, payrollRuns]);
     const applyPayrollTransaction = (transactionId: string, period: string) => {
         if (applyingPayrollRef.current) return;
-        if (activeStaff.length === 0) { showAlert('No active staff', 'Add staff before linking this payment to a payroll run.'); return; }
-        if (!PERIOD_RE.test(period)) { showAlert('Invalid period', 'Enter the payroll period as YYYY-MM.'); return; }
-        if (payrollRuns.some(r => r.period === period)) { showAlert('Already run', `Payroll for ${period} already exists.`); return; }
+        if (activeStaff.length === 0) { showAlert(t(language, 'noActiveStaffAlertTitle'), 'Add staff before linking this payment to a payroll run.'); return; }
+        if (!PERIOD_RE.test(period)) { showAlert(t(language, 'invalidPeriodAlertTitle'), 'Enter the payroll period as YYYY-MM.'); return; }
+        if (payrollRuns.some(r => r.period === period)) { showAlert(t(language, 'alreadyRunAlertTitle'), `Payroll for ${period} already exists.`); return; }
         applyingPayrollRef.current = true;
         try {
             const clampedRate = clampDeductionRate(parseFloat(deductRate) || 0);
@@ -151,22 +159,22 @@ export default function PayrollScreen() {
         setEditingId(s.id); setStaffModal(true);
     };
     const saveStaff = () => {
-        if (!form.name.trim()) { showAlert('Name required'); return; }
-        if (!form.salary || form.salary <= 0) { showAlert('Valid salary required'); return; }
+        if (!form.name.trim()) { showAlert(t(language, 'nameRequiredAlertTitle')); return; }
+        if (!form.salary || form.salary <= 0) { showAlert(t(language, 'validSalaryRequiredAlertTitle')); return; }
         if (editingId) updateStaff(editingId, form);
         else addStaff(form);
         setStaffModal(false);
     };
     const confirmDelete = (id: string, name: string) => {
-        if (!canDelete) { showAlert('Not allowed', 'Removing a staff member is not available for this role.'); return; }
-        confirmAction('Remove Staff', `Remove ${name}?`, 'Remove', () => deleteStaff(id));
+        if (!canDelete) { showAlert(t(language, 'notAllowedAlertTitle'), 'Removing a staff member is not available for this role.'); return; }
+        confirmAction(t(language, 'removeStaffConfirmTitle'), `Remove ${name}?`, t(language, 'removeLabel'), () => deleteStaff(id));
     };
 
     const doRunPayroll = () => {
-        if (activeStaff.length === 0) { showAlert('No active staff'); return; }
-        if (!PERIOD_RE.test(runPeriod)) { showAlert('Invalid period', 'Enter the payroll period as YYYY-MM.'); return; }
+        if (activeStaff.length === 0) { showAlert(t(language, 'noActiveStaffAlertTitle')); return; }
+        if (!PERIOD_RE.test(runPeriod)) { showAlert(t(language, 'invalidPeriodAlertTitle'), 'Enter the payroll period as YYYY-MM.'); return; }
         const existing = payrollRuns.find(r => r.period === runPeriod);
-        if (existing) { showAlert('Already run', `Payroll for ${runPeriod} already exists.`); return; }
+        if (existing) { showAlert(t(language, 'alreadyRunAlertTitle'), `Payroll for ${runPeriod} already exists.`); return; }
         const clampedRate = clampDeductionRate(parseFloat(deductRate) || 0);
         const rate = clampedRate / 100;
         const items: PayrollItem[] = activeStaff.map(m => {
@@ -175,9 +183,9 @@ export default function PayrollScreen() {
             return { staffId: m.id, staffName: m.name, grossSalary: gross, deductions, netSalary: gross - deductions };
         });
         confirmAction(
-            'Run Payroll',
+            t(language, 'payrollRunTabLabel'),
             `Pay ${activeStaff.length} staff for ${runPeriod}?\nTotal Net: ${fmt(items.reduce((s, i) => s + i.netSalary, 0))}`,
-            'Run & Record',
+            t(language, 'runAndRecordLabel'),
             () => { runPayroll(runPeriod, items, clampedRate); setTab('history'); },
         );
     };
@@ -188,10 +196,10 @@ export default function PayrollScreen() {
 
             {/* Tab bar */}
             <View style={styles.tabs}>
-                {(['staff', 'run', 'history'] as Tab[]).map(t => (
-                    <TouchableOpacity key={t} style={[styles.tab, tab === t && styles.tabActive]} onPress={() => setTab(t)} activeOpacity={0.75}>
-                        <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-                            {t === 'staff' ? 'Staff' : t === 'run' ? 'Run Payroll' : 'History'}
+                {(['staff', 'run', 'history'] as Tab[]).map(tb => (
+                    <TouchableOpacity key={tb} style={[styles.tab, tab === tb && styles.tabActive]} onPress={() => setTab(tb)} activeOpacity={0.75}>
+                        <Text style={[styles.tabText, tab === tb && styles.tabTextActive]}>
+                            {tb === 'staff' ? t(language, 'staffRole') : tb === 'run' ? t(language, 'payrollRunTabLabel') : t(language, 'historyTabLabel')}
                         </Text>
                     </TouchableOpacity>
                 ))}
@@ -218,7 +226,7 @@ export default function PayrollScreen() {
                             ? `No payroll run was recorded for ${payrollStatus.missedPeriod} — roughly ${fmt(totalMonthlyPayroll)} across ${activeStaff.length} active staff, based on today's payroll`
                             : `Payroll for ${payrollStatus.period} hasn't been run — ${payrollStatus.daysLeftInMonth} day${payrollStatus.daysLeftInMonth === 1 ? '' : 's'} left in the month (~${fmt(totalMonthlyPayroll)} due)`}
                     </Text>
-                    <Text style={styles.reminderBannerCta}>Run →</Text>
+                    <Text style={styles.reminderBannerCta}>{t(language, 'payrollRunArrowLabel')}</Text>
                 </TouchableOpacity>
             )}
 
@@ -230,20 +238,20 @@ export default function PayrollScreen() {
                         <View style={styles.summaryRow}>
                             <View style={styles.summaryBox}>
                                 <Text style={styles.summaryValue}>{staff.length}</Text>
-                                <Text style={styles.summaryLabel}>Total Staff</Text>
+                                <Text style={styles.summaryLabel}>{t(language, 'totalStaffLabel')}</Text>
                             </View>
                             <View style={styles.summaryBox}>
                                 <Text style={styles.summaryValue}>{activeStaff.length}</Text>
-                                <Text style={styles.summaryLabel}>Active</Text>
+                                <Text style={styles.summaryLabel}>{t(language, 'activeStatusLabel')}</Text>
                             </View>
                             <View style={styles.summaryBox}>
                                 <Text style={[styles.summaryValue, { color: Colors.expense }]}>{fmt(Math.round(animatedMonthlyPayroll))}</Text>
-                                <Text style={styles.summaryLabel}>Monthly Total</Text>
+                                <Text style={styles.summaryLabel}>{t(language, 'monthlyTotalLabel')}</Text>
                             </View>
                         </View>
 
                         <TouchableOpacity style={styles.addBtn} onPress={openAdd} activeOpacity={0.8}>
-                            <Text style={styles.addBtnText}>+ Add Staff Member</Text>
+                            <Text style={styles.addBtnText}>+ {t(language, 'addStaffMemberLabel')}</Text>
                         </TouchableOpacity>
 
                         {staff.length === 0 && (
@@ -251,8 +259,8 @@ export default function PayrollScreen() {
                                 <View style={styles.emptyIconWrap}>
                                     <Icon name="users" size={34} color={Colors.textMuted} />
                                 </View>
-                                <Text style={styles.emptyText}>No staff added yet</Text>
-                                <Text style={styles.emptySubtext}>Add your first team member above</Text>
+                                <Text style={styles.emptyText}>{t(language, 'noStaffAddedYetLabel')}</Text>
+                                <Text style={styles.emptySubtext}>{t(language, 'addFirstTeamMemberHint')}</Text>
                             </View>
                         )}
 
@@ -288,7 +296,7 @@ export default function PayrollScreen() {
                 {tab === 'run' && (
                     <>
                         <View style={styles.card}>
-                            <Text style={styles.cardTitle}>Payroll Period</Text>
+                            <Text style={styles.cardTitle}>{t(language, 'payrollPeriodCardTitle')}</Text>
                             <TextInput
                                 style={styles.input}
                                 value={runPeriod}
@@ -298,8 +306,8 @@ export default function PayrollScreen() {
                             />
                         </View>
                         <View style={styles.card}>
-                            <Text style={styles.cardTitle}>Deduction Rate (%)</Text>
-                            <Text style={styles.cardSubtitle}>Tax, pension, and other statutory deductions</Text>
+                            <Text style={styles.cardTitle}>{t(language, 'deductionRateCardTitle')}</Text>
+                            <Text style={styles.cardSubtitle}>{t(language, 'deductionRateHintText')}</Text>
                             <TextInput
                                 style={styles.input}
                                 value={deductRate}
@@ -323,7 +331,7 @@ export default function PayrollScreen() {
                             actually happen once the run was recorded. */}
                         {activeStaff.length > 0 && (
                             <View style={styles.card}>
-                                <Text style={styles.cardTitle}>Preview</Text>
+                                <Text style={styles.cardTitle}>{t(language, 'previewCardTitle')}</Text>
                                 {activeStaff.map(s => {
                                     const gross = monthlySalaryCost(s);
                                     const deductions = gross * (clampDeductionRate(parseFloat(deductRate) || 0) / 100);
@@ -340,7 +348,7 @@ export default function PayrollScreen() {
                                     );
                                 })}
                                 <View style={styles.previewTotal}>
-                                    <Text style={styles.previewTotalLabel}>Total Net Payroll</Text>
+                                    <Text style={styles.previewTotalLabel}>{t(language, 'totalNetPayrollLabel')}</Text>
                                     <Text style={styles.previewTotalValue}>{fmt(Math.round(animatedNetPreview))}</Text>
                                 </View>
 
@@ -354,9 +362,9 @@ export default function PayrollScreen() {
                         )}
 
                         <TouchableOpacity style={[styles.runBtn, activeStaff.length === 0 && styles.runBtnDisabled]} onPress={doRunPayroll} activeOpacity={0.8} disabled={activeStaff.length === 0}>
-                            <Text style={styles.runBtnText}>Run Payroll for {runPeriod}</Text>
+                            <Text style={styles.runBtnText}>{t(language, 'runPayrollForLabel')} {runPeriod}</Text>
                         </TouchableOpacity>
-                        {activeStaff.length === 0 && <Text style={styles.noStaffNote}>Add staff members first</Text>}
+                        {activeStaff.length === 0 && <Text style={styles.noStaffNote}>{t(language, 'addStaffFirstNote')}</Text>}
                     </>
                 )}
 
@@ -370,7 +378,7 @@ export default function PayrollScreen() {
                             breakdown (a lump bank line can't tell us that),
                             just the real pattern. */}
                         <View style={styles.activityCard}>
-                            <Text style={styles.activityTitle}>Payroll Activity From Your Records</Text>
+                            <Text style={styles.activityTitle}>{t(language, 'payrollActivityTitle')}</Text>
                             {payrollActivity.available ? (
                                 <>
                                     <Text style={styles.activityDescription}>{payrollActivityDescription}</Text>
@@ -382,7 +390,7 @@ export default function PayrollScreen() {
                                         </View>
                                     ))}
                                     {payrollActivity.entries.length > 5 && (
-                                        <Text style={styles.activityMore}>+{payrollActivity.entries.length - 5} more recorded</Text>
+                                        <Text style={styles.activityMore}>+{payrollActivity.entries.length - 5} {t(language, 'moreRecordedSuffixLabel')}</Text>
                                     )}
                                 </>
                             ) : (
@@ -408,7 +416,7 @@ export default function PayrollScreen() {
                                             <Text style={[styles.activityDate, { width: undefined }]}>{p.date} · {fmt(p.amount)}</Text>
                                         </View>
                                         <TouchableOpacity onPress={() => applyPayrollTransaction(p.transactionId, p.period)}>
-                                            <Text style={styles.linkAction}>Run Payroll for {p.period} →</Text>
+                                            <Text style={styles.linkAction}>{t(language, 'runPayrollForLabel')} {p.period} →</Text>
                                         </TouchableOpacity>
                                     </View>
                                 ))}
@@ -416,15 +424,15 @@ export default function PayrollScreen() {
                         )}
 
                         {payrollRuns.length > 0 && (
-                            <NextStepLink text="See the effect of payroll on your cash forecast" onPress={() => setCurrentScreen('cashflow')} />
+                            <NextStepLink text={t(language, 'payrollCashForecastLinkText')} onPress={() => setCurrentScreen('cashflow')} />
                         )}
                         {payrollRuns.length === 0 && (
                             <View style={styles.empty}>
                                 <View style={styles.emptyIconWrap}>
                                     <Icon name="clipboard" size={34} color={Colors.textMuted} />
                                 </View>
-                                <Text style={styles.emptyText}>No payroll runs yet</Text>
-                                <Text style={styles.emptySubtext}>Run your first payroll from the Run tab</Text>
+                                <Text style={styles.emptyText}>{t(language, 'noPayrollRunsYetLabel')}</Text>
+                                <Text style={styles.emptySubtext}>{t(language, 'runFirstPayrollHint')}</Text>
                             </View>
                         )}
                         {[...payrollRuns].sort((a, b) => b.period.localeCompare(a.period)).map(run => (
@@ -436,18 +444,18 @@ export default function PayrollScreen() {
                                             {run.autoGenerated && (
                                                 <View style={styles.autoBadge}>
                                                     <Icon name="zap" size={9} color={Colors.primary} />
-                                                    <Text style={styles.autoBadgeText}>AUTO</Text>
+                                                    <Text style={styles.autoBadgeText}>{t(language, 'autoBadgeLabel')}</Text>
                                                 </View>
                                             )}
                                         </View>
-                                        <Text style={styles.runDate}>Processed {run.runDate.split('T')[0]}</Text>
+                                        <Text style={styles.runDate}>{t(language, 'processedLabel')} {run.runDate.split('T')[0]}</Text>
                                     </View>
                                     <View style={styles.runRight}>
                                         <View style={[styles.runStatus, { backgroundColor: run.status === 'paid' ? Colors.income + '22' : Colors.warning + '22' }]}>
                                             <Text style={[styles.runStatusText, { color: run.status === 'paid' ? Colors.income : Colors.warning }]}>{run.status.toUpperCase()}</Text>
                                         </View>
                                         {canDelete && (
-                                            <TouchableOpacity onPress={() => confirmAction('Delete Run', `Delete payroll run for ${run.period}?`, 'Delete', () => deletePayrollRun(run.id))} activeOpacity={0.7}>
+                                            <TouchableOpacity onPress={() => confirmAction(t(language, 'deleteRunConfirmTitle'), `Delete payroll run for ${run.period}?`, t(language, 'delete'), () => deletePayrollRun(run.id))} activeOpacity={0.7}>
                                                 <Icon name="trash-2" size={15} color={Colors.expense} />
                                             </TouchableOpacity>
                                         )}
@@ -456,15 +464,15 @@ export default function PayrollScreen() {
                                 <View style={styles.runStats}>
                                     <View style={styles.runStat}>
                                         <Text style={styles.runStatValue}>{run.items.length}</Text>
-                                        <Text style={styles.runStatLabel}>Staff</Text>
+                                        <Text style={styles.runStatLabel}>{t(language, 'staffRole')}</Text>
                                     </View>
                                     <View style={styles.runStat}>
                                         <Text style={styles.runStatValue}>{fmt(run.totalGross)}</Text>
-                                        <Text style={styles.runStatLabel}>Gross</Text>
+                                        <Text style={styles.runStatLabel}>{t(language, 'grossStatLabel')}</Text>
                                     </View>
                                     <View style={styles.runStat}>
                                         <Text style={[styles.runStatValue, { color: Colors.expense }]}>{fmt(run.totalNet)}</Text>
-                                        <Text style={styles.runStatLabel}>Net Paid</Text>
+                                        <Text style={styles.runStatLabel}>{t(language, 'netPaidStatLabel')}</Text>
                                     </View>
                                 </View>
                             </View>
@@ -479,20 +487,20 @@ export default function PayrollScreen() {
                 <SafeAreaView style={styles.modalSafe}>
                   <View style={[{ flex: 1, width: '100%' }, constrainModalWidth && styles.modalConstrainedColumn]}>
                     <View style={styles.modalHeader}>
-                        <Text style={styles.modalTitle}>{editingId ? 'Edit Staff' : 'Add Staff'}</Text>
+                        <Text style={styles.modalTitle}>{editingId ? t(language, 'editStaffModalTitle') : t(language, 'addStaffModalTitle')}</Text>
                         <TouchableOpacity onPress={() => setStaffModal(false)} activeOpacity={0.7}>
                             <Text style={styles.modalClose}>✕</Text>
                         </TouchableOpacity>
                     </View>
                     <ScrollView style={styles.modalScroll} contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
                         {([
-                            { label: 'Full Name *', key: 'name', placeholder: 'e.g. Ada Johnson' },
-                            { label: 'Job Title *', key: 'role', placeholder: 'e.g. Sales Manager' },
-                            { label: 'Email', key: 'email', placeholder: 'ada@company.com' },
-                            { label: 'Phone', key: 'phone', placeholder: '+234 800 000 0000' },
-                            { label: 'Bank Name', key: 'bankName', placeholder: 'e.g. GTBank' },
-                            { label: 'Account Number', key: 'accountNumber', placeholder: '0123456789' },
-                            { label: 'Start Date', key: 'startDate', placeholder: 'YYYY-MM-DD' },
+                            { label: t(language, 'fullNameFieldLabel'), key: 'name', placeholder: 'e.g. Ada Johnson' },
+                            { label: t(language, 'jobTitleFieldLabel'), key: 'role', placeholder: 'e.g. Sales Manager' },
+                            { label: t(language, 'email'), key: 'email', placeholder: 'ada@company.com' },
+                            { label: t(language, 'phoneFieldLabel'), key: 'phone', placeholder: '+234 800 000 0000' },
+                            { label: t(language, 'bankNameFieldLabel'), key: 'bankName', placeholder: 'e.g. GTBank' },
+                            { label: t(language, 'accountNumberFieldLabel'), key: 'accountNumber', placeholder: '0123456789' },
+                            { label: t(language, 'startDateLabel'), key: 'startDate', placeholder: 'YYYY-MM-DD' },
                         ] as { label: string; key: keyof typeof EMPTY_STAFF; placeholder: string }[]).map(f => (
                             <View key={f.key} style={{ marginBottom: 14 }}>
                                 <Text style={styles.fieldLabel}>{f.label}</Text>
@@ -507,7 +515,7 @@ export default function PayrollScreen() {
                             </View>
                         ))}
 
-                        <Text style={styles.fieldLabel}>Salary Amount ({sym}) *</Text>
+                        <Text style={styles.fieldLabel}>{t(language, 'salaryAmountLabel')} ({sym}) *</Text>
                         <TextInput
                             style={styles.input}
                             value={form.salary ? String(form.salary) : ''}
@@ -517,11 +525,11 @@ export default function PayrollScreen() {
                             keyboardType="decimal-pad"
                         />
 
-                        <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Salary Type</Text>
+                        <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t(language, 'salaryTypeFieldLabel')}</Text>
                         <View style={styles.segmentRow}>
-                            {(['monthly', 'weekly', 'daily'] as const).map(t => (
-                                <TouchableOpacity key={t} style={[styles.segment, form.salaryType === t && styles.segmentActive]} onPress={() => setForm(p => ({ ...p, salaryType: t }))} activeOpacity={0.75}>
-                                    <Text style={[styles.segmentText, form.salaryType === t && styles.segmentTextActive]}>{t.charAt(0).toUpperCase() + t.slice(1)}</Text>
+                            {(['monthly', 'weekly', 'daily'] as const).map(freq => (
+                                <TouchableOpacity key={freq} style={[styles.segment, form.salaryType === freq && styles.segmentActive]} onPress={() => setForm(p => ({ ...p, salaryType: freq }))} activeOpacity={0.75}>
+                                    <Text style={[styles.segmentText, form.salaryType === freq && styles.segmentTextActive]}>{t(language, SALARY_TYPE_META[freq])}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
@@ -532,7 +540,7 @@ export default function PayrollScreen() {
                             second location actually exists. */}
                         {locations.filter(l => l.isActive).length > 1 && (
                             <>
-                                <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Default Location</Text>
+                                <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t(language, 'defaultLocationFieldLabel')}</Text>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                                     <View style={styles.segmentRow}>
                                         {locations.filter(l => l.isActive).map(loc => (
@@ -550,17 +558,17 @@ export default function PayrollScreen() {
                             </>
                         )}
 
-                        <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Status</Text>
+                        <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t(language, 'statusFieldLabel')}</Text>
                         <View style={styles.segmentRow}>
                             {(['active', 'inactive'] as const).map(s => (
                                 <TouchableOpacity key={s} style={[styles.segment, form.status === s && styles.segmentActive]} onPress={() => setForm(p => ({ ...p, status: s }))} activeOpacity={0.75}>
-                                    <Text style={[styles.segmentText, form.status === s && styles.segmentTextActive]}>{s.charAt(0).toUpperCase() + s.slice(1)}</Text>
+                                    <Text style={[styles.segmentText, form.status === s && styles.segmentTextActive]}>{t(language, STAFF_STATUS_META[s])}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
 
                         <TouchableOpacity style={[styles.runBtn, { marginTop: 24 }]} onPress={saveStaff} activeOpacity={0.8}>
-                            <Text style={styles.runBtnText}>{editingId ? 'Save Changes' : 'Add Staff Member'}</Text>
+                            <Text style={styles.runBtnText}>{editingId ? t(language, 'saveChanges') : t(language, 'addStaffMemberLabel')}</Text>
                         </TouchableOpacity>
                     </ScrollView>
                   </View>

@@ -44,23 +44,24 @@ import {
     unenrollFactor,
     listAllTotpFactors,
 } from '../utils/nativeMfa';
+import { t, TranslationKey } from '../utils/i18n';
 
 interface SetupStep {
     step: number;
-    title: string;
+    titleKey: TranslationKey;
     description: string;
 }
 
 const SETUP_STEPS: SetupStep[] = [
-    { step: 1, title: 'Install Authenticator', description: 'Download Google Authenticator, Authy, or Microsoft Authenticator' },
-    { step: 2, title: 'Scan QR Code', description: 'Open your authenticator app and scan the QR code' },
-    { step: 3, title: 'Verify Code', description: 'Enter the 6-digit code from your authenticator' },
+    { step: 1, titleKey: 'installAuthenticatorStepTitle', description: 'Download Google Authenticator, Authy, or Microsoft Authenticator' },
+    { step: 2, titleKey: 'scanQrCodeStepTitle', description: 'Open your authenticator app and scan the QR code' },
+    { step: 3, titleKey: 'verifyCodeStepTitle', description: 'Enter the 6-digit code from your authenticator' },
 ];
 
 type NativeFactor = { id: string; friendlyName: string; status: string };
 
 export default function TwoFactorSetupScreen() {
-    const { user, isDemoMode, navParams, clearNavParamsFlag } = useApp();
+    const { user, isDemoMode, navParams, clearNavParamsFlag, language } = useApp() as ReturnType<typeof useApp>;
 
     const [factors, setFactors] = useState<NativeFactor[]>([]);
     const [loading, setLoading] = useState(true);
@@ -163,14 +164,14 @@ export default function TwoFactorSetupScreen() {
             setFactors([]);
             setSetupStep(0);
             if (!isDemoMode) auditEvents.twoFactorDisabled();
-            showAlert('2FA Disabled', 'Two-factor authentication has been disabled.');
+            showAlert(t(language, 'twoFaDisabledAlertTitle'), 'Two-factor authentication has been disabled.');
         } catch (e) {
-            showAlert('Error', `Failed to disable 2FA: ${e}`);
+            showAlert(t(language, 'error'), `Failed to disable 2FA: ${e}`);
         }
     };
 
     const handleDisable2FA = () => {
-        confirmAction('Disable 2FA?', 'Are you sure you want to disable two-factor authentication?', 'Disable', () => {
+        confirmAction(t(language, 'disable2faConfirmTitle'), 'Are you sure you want to disable two-factor authentication?', t(language, 'disableBtn'), () => {
             // Demo mode has no real account/PIN behind it -- nothing to
             // step-up-verify, same reasoning as SettingsScreen's own
             // isDemoMode-gated PIN step-ups.
@@ -180,13 +181,13 @@ export default function TwoFactorSetupScreen() {
     };
 
     const handleRemoveFactor = (factorId: string, label: string) => {
-        confirmAction(`Remove ${label}?`, 'You will no longer be able to use this authenticator to sign in.', 'Remove', async () => {
+        confirmAction(`Remove ${label}?`, 'You will no longer be able to use this authenticator to sign in.', t(language, 'removeBtn'), async () => {
             const ok = await unenrollFactor(factorId);
             if (ok) {
                 await loadStatus();
-                showAlert('Removed', `${label} has been removed.`);
+                showAlert(t(language, 'removedAlertTitle'), `${label} has been removed.`);
             } else {
-                showAlert('Error', 'Could not remove that authenticator. Try again.');
+                showAlert(t(language, 'error'), 'Could not remove that authenticator. Try again.');
             }
         });
     };
@@ -213,23 +214,23 @@ export default function TwoFactorSetupScreen() {
             <SafeAreaView style={styles.safe}>
                 <Header />
                 <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
-                    <Text style={styles.title}>Two-Factor Authentication</Text>
+                    <Text style={styles.title}>{t(language, 'twoFactorAuthTitle')}</Text>
 
                     <View style={styles.statusCard}>
                         <View style={styles.statusIconWrap}>
                             <Icon name="check" size={28} color={Colors.income} />
                         </View>
-                        <Text style={styles.statusTitle}>2FA is Enabled</Text>
+                        <Text style={styles.statusTitle}>{t(language, 'twoFaEnabledStatusTitle')}</Text>
                         <Text style={styles.statusText}>Your account is protected with two-factor authentication, enforced by the server -- not just this app.</Text>
                     </View>
 
-                    <Text style={styles.stepsLabel}>Your authenticators</Text>
+                    <Text style={styles.stepsLabel}>{t(language, 'yourAuthenticatorsLabel')}</Text>
                     {verifiedFactors.map(f => (
                         <View key={f.id} style={styles.factorRow}>
                             <Icon name="smartphone" size={16} color={Colors.textSecondary} />
                             <Text style={styles.factorLabel}>{f.friendlyName}</Text>
                             <TouchableOpacity onPress={() => handleRemoveFactor(f.id, f.friendlyName)}>
-                                <Text style={styles.factorRemove}>Remove</Text>
+                                <Text style={styles.factorRemove}>{t(language, 'removeBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     ))}
@@ -240,7 +241,7 @@ export default function TwoFactorSetupScreen() {
                                 You only have one authenticator. If you lose access to it, you won't be able to use a backup code to sign in -- add a second authenticator (a different device, or your password manager's TOTP support) as a safety net.
                             </Text>
                             <TouchableOpacity style={[styles.btn, styles.primaryBtn, { marginTop: Spacing.md }]} onPress={() => startSetup(true)}>
-                                <Text style={styles.btnText}>Add a Backup Authenticator</Text>
+                                <Text style={styles.btnText}>{t(language, 'addBackupAuthenticatorInfoBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     ) : null}
@@ -248,16 +249,16 @@ export default function TwoFactorSetupScreen() {
                     {enrollError ? <Text style={styles.errorText}>{enrollError}</Text> : null}
 
                     <TouchableOpacity style={[styles.btn, styles.dangerBtn]} onPress={handleDisable2FA}>
-                        <Text style={styles.btnText}>Disable 2FA</Text>
+                        <Text style={styles.btnText}>{t(language, 'disable2faBtn')}</Text>
                     </TouchableOpacity>
                 </ScrollView>
                 <FooterNav />
 
                 <PinConfirmModal
                     visible={showDisablePin}
-                    title="Confirm disabling 2FA"
+                    title={t(language, 'confirmDisabling2faTitle')}
                     message="Enter your PIN to disable two-factor authentication."
-                    confirmLabel="Disable 2FA"
+                    confirmLabel={t(language, 'disable2faBtn')}
                     destructive
                     onCancel={() => setShowDisablePin(false)}
                     onConfirm={() => { setShowDisablePin(false); doDisable2FA(); }}
@@ -271,14 +272,14 @@ export default function TwoFactorSetupScreen() {
             <SafeAreaView style={styles.safe}>
                 <Header />
                 <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
-                    <Text style={styles.title}>Two-Factor Authentication</Text>
-                    <Text style={styles.subtitle}>Add an extra layer of security to your account</Text>
+                    <Text style={styles.title}>{t(language, 'twoFactorAuthTitle')}</Text>
+                    <Text style={styles.subtitle}>{t(language, 'twoFactorSetupSubtitle')}</Text>
 
                     {forceMigration && (
                         <View style={styles.migrationCard}>
                             <View style={styles.benefitTitleRow}>
                                 <Icon name="alert-triangle" size={16} color={Colors.warning} />
-                                <Text style={styles.migrationTitle}>Your 2FA needs to be re-set up</Text>
+                                <Text style={styles.migrationTitle}>{t(language, 'mfaNeedsResetupTitle')}</Text>
                             </View>
                             <Text style={styles.migrationText}>
                                 We've upgraded two-factor authentication to be enforced by the server, not just the app. Your old authenticator entry no longer works for signing in -- scan a new QR code below to finish. This takes under a minute.
@@ -289,19 +290,19 @@ export default function TwoFactorSetupScreen() {
                     <View style={styles.benefitsCard}>
                         <View style={styles.benefitTitleRow}>
                             <Icon name="lock" size={16} color={Colors.textPrimary} />
-                            <Text style={styles.benefitTitle}>What is 2FA?</Text>
+                            <Text style={styles.benefitTitle}>{t(language, 'whatIs2faTitle')}</Text>
                         </View>
                         <Text style={styles.benefitText}>
                             Two-factor authentication requires you to verify your identity with something you know (your PIN) and something you have (your phone).
                         </Text>
                     </View>
 
-                    <Text style={styles.stepsLabel}>Setup Steps:</Text>
+                    <Text style={styles.stepsLabel}>{t(language, 'setupStepsLabel')}</Text>
                     {SETUP_STEPS.map((s) => (
                         <View key={s.step} style={styles.stepItem}>
                             <Text style={styles.stepNumber}>{s.step}</Text>
                             <View style={styles.stepContent}>
-                                <Text style={styles.stepTitle}>{s.title}</Text>
+                                <Text style={styles.stepTitle}>{t(language, s.titleKey)}</Text>
                                 <Text style={styles.stepDesc}>{s.description}</Text>
                             </View>
                         </View>
@@ -310,7 +311,7 @@ export default function TwoFactorSetupScreen() {
                     {enrollError ? <Text style={styles.errorText}>{enrollError}</Text> : null}
 
                     <TouchableOpacity style={styles.btn} onPress={() => startSetup(false)}>
-                        <Text style={styles.btnText}>Start Setup</Text>
+                        <Text style={styles.btnText}>{t(language, 'startSetupBtn')}</Text>
                     </TouchableOpacity>
                 </ScrollView>
                 <FooterNav />
@@ -323,23 +324,23 @@ export default function TwoFactorSetupScreen() {
             <SafeAreaView style={styles.safe}>
                 <Header />
                 <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
-                    <Text style={styles.title}>Scan QR Code</Text>
+                    <Text style={styles.title}>{t(language, 'scanQrCodeStepTitle')}</Text>
 
                     <View style={styles.qrCard}>
-                        <Text style={styles.qrLabel}>Open your authenticator app and scan:</Text>
+                        <Text style={styles.qrLabel}>{t(language, 'openAuthenticatorScanLabel')}</Text>
                         <View style={styles.qrWrap}>
                             <QRCode value={qrUri} size={176} backgroundColor="#ffffff" color="#000000" />
                         </View>
                     </View>
 
                     <View style={styles.manualCard}>
-                        <Text style={styles.manualLabel}>Or enter manually:</Text>
+                        <Text style={styles.manualLabel}>{t(language, 'orEnterManuallyLabel')}</Text>
                         <Text style={styles.manualKey}>{formatTOTPSecret(secret)}</Text>
                         <Text style={styles.manualHint}>Account: {accountDisplayName(user?.email)}</Text>
                     </View>
 
                     <TouchableOpacity style={styles.btn} onPress={() => setSetupStep(2)}>
-                        <Text style={styles.btnText}>I've Scanned the QR Code</Text>
+                        <Text style={styles.btnText}>{t(language, 'scannedQrCodeBtn')}</Text>
                     </TouchableOpacity>
                 </ScrollView>
                 <FooterNav />
@@ -352,8 +353,8 @@ export default function TwoFactorSetupScreen() {
             <SafeAreaView style={styles.safe}>
                 <Header />
                 <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
-                    <Text style={styles.title}>Verify Code</Text>
-                    <Text style={styles.subtitle}>Enter the 6-digit code from your authenticator app</Text>
+                    <Text style={styles.title}>{t(language, 'verifyCodeStepTitle')}</Text>
+                    <Text style={styles.subtitle}>{t(language, 'enterSixDigitCodeSubtitle')}</Text>
 
                     <View style={styles.verifyCard}>
                         <TextInput
@@ -377,7 +378,7 @@ export default function TwoFactorSetupScreen() {
                         {verifying ? (
                             <ActivityIndicator color="#fff" />
                         ) : (
-                            <Text style={styles.btnText}>Verify & Continue</Text>
+                            <Text style={styles.btnText}>{t(language, 'verifyAndContinueBtn')}</Text>
                         )}
                     </TouchableOpacity>
                 </ScrollView>
@@ -395,22 +396,22 @@ export default function TwoFactorSetupScreen() {
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
                 <View style={styles.completedRow}>
                     <Icon name="check-circle" size={18} color={Colors.income} />
-                    <Text style={styles.completedLabel}>Primary Authenticator Set Up!</Text>
+                    <Text style={styles.completedLabel}>{t(language, 'primaryAuthenticatorSetUpLabel')}</Text>
                 </View>
 
                 <View style={styles.benefitsCard}>
-                    <Text style={styles.benefitTitle}>Add a backup authenticator?</Text>
+                    <Text style={styles.benefitTitle}>{t(language, 'addBackupAuthenticatorQuestionTitle')}</Text>
                     <Text style={styles.benefitText}>
                         If you lose access to this device, you won't be able to sign in without one. Add a second authenticator now -- a different device, or your password manager's TOTP support -- as a safety net. You can also do this later from Security Center.
                     </Text>
                 </View>
 
                 <TouchableOpacity style={styles.btn} onPress={() => startSetup(true)}>
-                    <Text style={styles.btnText}>Add Backup Authenticator</Text>
+                    <Text style={styles.btnText}>{t(language, 'addBackupAuthenticatorBtn')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={[styles.btn, styles.primaryBtn]} onPress={() => setSetupStep(0)}>
-                    <Text style={styles.btnText}>Skip for Now</Text>
+                    <Text style={styles.btnText}>{t(language, 'skipForNowBtn')}</Text>
                 </TouchableOpacity>
             </ScrollView>
             <FooterNav />

@@ -1,4 +1,4 @@
-import { computeSalesMix } from '../src/utils/salesMix';
+import { computeSalesMix, REFUND_CATEGORY } from '../src/utils/salesMix';
 import { Transaction } from '../src/types';
 
 const makeTx = (overrides: Partial<Transaction>): Transaction => ({
@@ -62,5 +62,31 @@ describe('computeSalesMix', () => {
         const mix = computeSalesMix([makeTx({ amount: 1000, inventoryItemId: 'item1', serviceId: 'svc1' })]);
         expect(mix.retailRevenue).toBe(1000);
         expect(mix.serviceRevenue).toBe(0);
+    });
+
+    it('nets a tagged Checkout Returns refund back out of retailRevenue', () => {
+        const mix = computeSalesMix([
+            makeTx({ amount: 5000, inventoryItemId: 'item1' }),
+            makeTx({ amount: 1200, type: 'expense', category: REFUND_CATEGORY, inventoryItemId: 'item1' }),
+        ]);
+        expect(mix.retailRevenue).toBe(3800);
+    });
+
+    it('does not net an untagged expense even with the same category label', () => {
+        const mix = computeSalesMix([
+            makeTx({ amount: 5000, inventoryItemId: 'item1' }),
+            makeTx({ amount: 1200, type: 'expense', category: REFUND_CATEGORY }), // no inventoryItemId
+        ]);
+        expect(mix.retailRevenue).toBe(5000);
+        expect(mix.otherRevenue).toBe(0); // the refund expense itself isn't counted as revenue either
+    });
+
+    it('floors retailRevenue at 0 rather than going negative', () => {
+        const mix = computeSalesMix([
+            makeTx({ amount: 1000, inventoryItemId: 'item1' }),
+            makeTx({ amount: 1000, type: 'expense', category: REFUND_CATEGORY, inventoryItemId: 'item1' }),
+            makeTx({ amount: 500, type: 'expense', category: REFUND_CATEGORY, inventoryItemId: 'item2' }),
+        ]);
+        expect(mix.retailRevenue).toBe(0);
     });
 });

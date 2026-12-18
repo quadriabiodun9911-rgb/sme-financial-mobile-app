@@ -95,11 +95,11 @@ function payoffDate(loan: Loan): string {
 
 const isOverdue = isLoanPaymentOverdue;
 
-const LEASE_VERDICT_LABEL: Record<LeaseRefinanceCheck['verdict'], string> = {
-    keep_loan: 'Keep loan',
-    consider_lease_relief: 'Worth considering',
-    near_payoff: 'Almost done',
-};
+function leaseVerdictLabel(language: import('../utils/i18n').Language, verdict: LeaseRefinanceCheck['verdict']): string {
+    if (verdict === 'keep_loan') return t(language, 'leaseVerdictKeepLoan');
+    if (verdict === 'consider_lease_relief') return t(language, 'leaseVerdictConsiderLease');
+    return t(language, 'leaseVerdictNearPayoff');
+}
 const LEASE_VERDICT_COLOR: Record<LeaseRefinanceCheck['verdict'], string> = {
     keep_loan: Colors.textMuted,
     consider_lease_relief: Colors.warning,
@@ -380,7 +380,7 @@ export default function LoansScreen() {
     const confirmDelete = useCallback((id: string) => {
         if (!canDelete) return;
         const loan = loans.find(l => l.id === id);
-        confirmAction('Delete Loan', 'Remove this loan and all its payment history?', 'Delete', () => {
+        confirmAction(t(language, 'deleteLoanConfirmTitle'), 'Remove this loan and all its payment history?', t(language, 'delete'), () => {
             deleteLoan(id);
             if (!isDemoMode) auditEvents.loanDelete(id, loan?.lenderName ?? '');
         });
@@ -530,7 +530,7 @@ export default function LoansScreen() {
             <Header />
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
                 <TouchableOpacity onPress={() => navigate('dashboard')}>
-                    <Text style={{ color: Colors.primary, fontSize: 14 }}>← Dashboard</Text>
+                    <Text style={{ color: Colors.primary, fontSize: 14 }}>← {t(language, 'dashboard')}</Text>
                 </TouchableOpacity>
             </View>
             {navParams?.focusTask && (
@@ -577,7 +577,7 @@ export default function LoansScreen() {
                         <View style={[s.strategyCard, { borderLeftWidth: 3, borderLeftColor: dscrStatusColor }]}>
                             <View style={s.strategyTitleRow}>
                                 <Icon name="shield" size={14} color={Colors.textPrimary} />
-                                <Text style={s.strategyTitle}>Can You Afford Your Loans?</Text>
+                                <Text style={s.strategyTitle}>{t(language, 'canAffordLoansTitle')}</Text>
                             </View>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 8 }}>
                                 <RadialGauge
@@ -590,7 +590,7 @@ export default function LoansScreen() {
                                 />
                                 <View style={{ flex: 1 }}>
                                     <Text style={[s.dscrStatusBadge, { backgroundColor: dscrStatusColor + '20', color: dscrStatusColor, alignSelf: 'flex-start' }]}>
-                                        {dscr.status === 'healthy' ? 'HEALTHY' : dscr.status === 'warning' ? 'BORDERLINE' : 'AT RISK'}
+                                        {dscr.status === 'healthy' ? t(language, 'dscrStatusHealthy') : dscr.status === 'warning' ? t(language, 'dscrStatusBorderline') : t(language, 'dscrStatusAtRisk')}
                                     </Text>
                                     <Text style={[s.strategyRecommendation, { marginTop: 6 }]}>
                                         {dscr.status === 'healthy'
@@ -603,30 +603,30 @@ export default function LoansScreen() {
                                 </View>
                             </View>
                             <View style={s.dscrDetailRow}>
-                                <Text style={s.dscrDetailLabel}>Net Operating Income</Text>
+                                <Text style={s.dscrDetailLabel}>{t(language, 'netOperatingIncomeLabel')}</Text>
                                 <Text style={[s.dscrDetailVal, { color: Colors.income }]}>{currency}{Math.round(dscr.netOperatingIncome).toLocaleString()}</Text>
                             </View>
                             <View style={s.dscrDetailRow}>
-                                <Text style={s.dscrDetailLabel}>Annual Debt Payments</Text>
+                                <Text style={s.dscrDetailLabel}>{t(language, 'annualDebtPaymentsLabel')}</Text>
                                 <Text style={[s.dscrDetailVal, { color: Colors.expense }]}>{currency}{Math.round(dscr.totalDebtService).toLocaleString()}</Text>
                             </View>
 
                             <TouchableOpacity style={s.dscrWhyBtn} onPress={() => setDscrWhyOpen(o => !o)}>
-                                <Text style={s.dscrWhyBtnText}>Why? What is this built on?</Text>
+                                <Text style={s.dscrWhyBtnText}>{t(language, 'whyBuiltOnBtn')}</Text>
                                 <Text style={s.dscrWhyBtnText}>{dscrWhyOpen ? '▲' : '▼'}</Text>
                             </TouchableOpacity>
                             {dscrWhyOpen && (
                                 <View style={s.dscrWhyBox}>
-                                    <Text style={s.dscrWhyLabel}>Definition</Text>
+                                    <Text style={s.dscrWhyLabel}>{t(language, 'definitionLabel')}</Text>
                                     <Text style={s.dscrWhyText}>{dscrIntelligence.definition}</Text>
 
-                                    <Text style={s.dscrWhyLabel}>Data confidence</Text>
+                                    <Text style={s.dscrWhyLabel}>{t(language, 'dataConfidenceLabel')}</Text>
                                     <Text style={s.dscrWhyText}>{dscrIntelligence.dataQuality.summary}</Text>
                                     {dscrIntelligence.builtOn.map((line, i) => (
                                         <Text key={i} style={s.dscrWhyBullet}>• {line}</Text>
                                     ))}
 
-                                    <Text style={s.dscrWhyLabel}>Trigger</Text>
+                                    <Text style={s.dscrWhyLabel}>{t(language, 'triggerLabel')}</Text>
                                     <Text style={[s.dscrWhyText, { color: Colors.warning, fontWeight: '700' }]}>⚠️ {dscrIntelligence.trigger}</Text>
                                 </View>
                             )}
@@ -640,7 +640,7 @@ export default function LoansScreen() {
                         below -- three of these calculators stacked open by
                         default was the dense screen this collapses. */}
                     {activeLoans.length > 0 && (
-                        <Collapsible title="Interest Rate Shock">
+                        <Collapsible title={t(language, 'interestRateShockTitle')}>
                             <Text style={s.strategyRecommendation}>What if your loans repriced higher? Model a rate rise and see the effect on repayments and coverage.</Text>
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 10 }}>
                                 {[1, 2, 3, 5].map(p => (
@@ -666,15 +666,15 @@ export default function LoansScreen() {
                                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 4 }}>
                                         <Text style={[s.dscrBigNum, { color: statusColorFor(rateShock.newStatus) }]}>{rateShock.newDSCR > 100 ? '∞' : rateShock.newDSCR.toFixed(2)}x</Text>
                                         <Text style={[s.dscrStatusBadge, { backgroundColor: statusColorFor(rateShock.newStatus) + '20', color: statusColorFor(rateShock.newStatus) }]}>
-                                            {rateShock.newStatus === 'healthy' ? 'HEALTHY' : rateShock.newStatus === 'warning' ? 'BORDERLINE' : 'AT RISK'}
+                                            {rateShock.newStatus === 'healthy' ? t(language, 'dscrStatusHealthy') : rateShock.newStatus === 'warning' ? t(language, 'dscrStatusBorderline') : t(language, 'dscrStatusAtRisk')}
                                         </Text>
                                     </View>
                                     <View style={s.dscrDetailRow}>
-                                        <Text style={s.dscrDetailLabel}>New Monthly Debt Payments</Text>
+                                        <Text style={s.dscrDetailLabel}>{t(language, 'newMonthlyDebtPaymentsLabel')}</Text>
                                         <Text style={[s.dscrDetailVal, { color: Colors.expense }]}>{currency}{Math.round(rateShock.newMonthlyDebtService).toLocaleString()}</Text>
                                     </View>
                                     <View style={s.dscrDetailRow}>
-                                        <Text style={s.dscrDetailLabel}>Extra Cost per Year</Text>
+                                        <Text style={s.dscrDetailLabel}>{t(language, 'extraCostPerYearLabel')}</Text>
                                         <Text style={[s.dscrDetailVal, { color: Colors.expense }]}>+{currency}{Math.round(rateShock.extraAnnualCost).toLocaleString()}</Text>
                                     </View>
                                 </>
@@ -687,7 +687,7 @@ export default function LoansScreen() {
                         reasoning as Interest Rate Shock above -- collapsed
                         by default. */}
                     {activeLoans.length > 0 && (
-                        <Collapsible title="Revenue Stress on Debt Coverage">
+                        <Collapsible title={t(language, 'revenueStressTitle')}>
                             <Text style={s.strategyRecommendation}>What if a slower month cut your revenue? See the effect on your coverage ratio -- same income, same debt payments, just less coming in.</Text>
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 10 }}>
                                 {[10, 20, 30].map(p => (
@@ -713,12 +713,12 @@ export default function LoansScreen() {
                                     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 4 }}>
                                         <Text style={[s.dscrBigNum, { color: statusColorFor(revenueStress.status) }]}>{revenueStress.dscr > 100 ? '∞' : revenueStress.dscr.toFixed(2)}x</Text>
                                         <Text style={[s.dscrStatusBadge, { backgroundColor: statusColorFor(revenueStress.status) + '20', color: statusColorFor(revenueStress.status) }]}>
-                                            {revenueStress.status === 'healthy' ? 'HEALTHY' : revenueStress.status === 'warning' ? 'BORDERLINE' : 'AT RISK'}
+                                            {revenueStress.status === 'healthy' ? t(language, 'dscrStatusHealthy') : revenueStress.status === 'warning' ? t(language, 'dscrStatusBorderline') : t(language, 'dscrStatusAtRisk')}
                                         </Text>
                                         <Text style={{ fontSize: 11, color: Colors.textMuted }}>vs. {dscr.dscr > 100 ? '∞' : dscr.dscr.toFixed(2)}x today</Text>
                                     </View>
                                     <View style={s.dscrDetailRow}>
-                                        <Text style={s.dscrDetailLabel}>Net Operating Income at -{revenueStressPct}%</Text>
+                                        <Text style={s.dscrDetailLabel}>{t(language, 'netOperatingIncomeAtLabel')} -{revenueStressPct}%</Text>
                                         <Text style={[s.dscrDetailVal, { color: Colors.expense }]}>{currency}{Math.round(revenueStress.netOperatingIncome).toLocaleString()}</Text>
                                     </View>
                                 </>
@@ -772,16 +772,16 @@ export default function LoansScreen() {
                         honest answer is "keep it," which isn't worth
                         surfacing by default on an already-dense screen. */}
                     {leaseChecks.length > 0 && (
-                        <Collapsible title="Refinance to Lease?">
+                        <Collapsible title={t(language, 'refinanceToLeaseTitle')}>
                             <Text style={s.leaseCheckIntro}>
                                 For loans you're already paying — not a new purchase — checks whether switching what's left of one into a lease would actually help.
                             </Text>
                             {leaseChecks.map(check => (
                                 <View key={check.loanId} style={s.leaseCheckRow}>
                                     <View style={s.leaseCheckHeader}>
-                                        <Text style={s.leaseCheckLender} numberOfLines={1}>{check.lenderName || 'Unnamed lender'}</Text>
+                                        <Text style={s.leaseCheckLender} numberOfLines={1}>{check.lenderName || t(language, 'unnamedLenderLabel')}</Text>
                                         <View style={[s.leaseCheckBadge, { backgroundColor: LEASE_VERDICT_COLOR[check.verdict] + '20' }]}>
-                                            <Text style={[s.leaseCheckBadgeText, { color: LEASE_VERDICT_COLOR[check.verdict] }]}>{LEASE_VERDICT_LABEL[check.verdict]}</Text>
+                                            <Text style={[s.leaseCheckBadgeText, { color: LEASE_VERDICT_COLOR[check.verdict] }]}>{leaseVerdictLabel(language, check.verdict)}</Text>
                                         </View>
                                     </View>
                                     <Text style={s.leaseCheckRationale}>{check.rationale}</Text>
@@ -857,7 +857,7 @@ export default function LoansScreen() {
                                             <View style={s.loanPickRow}>
                                                 {activeLoans.map(l => (
                                                     <TouchableOpacity key={l.id} style={s.loanPickChip} onPress={() => applyRepaymentToLoan(r.transactionId, l.id)}>
-                                                        <Text style={s.loanPickChipText}>{l.lenderName || 'Loan'}</Text>
+                                                        <Text style={s.loanPickChipText}>{l.lenderName || t(language, 'loanFallbackWord')}</Text>
                                                     </TouchableOpacity>
                                                 ))}
                                             </View>
@@ -865,15 +865,15 @@ export default function LoansScreen() {
                                     </View>
                                     {activeLoans.length === 0 ? (
                                         <TouchableOpacity onPress={() => openAddForRepayment(r.description)}>
-                                            <Text style={s.unlinkedAdd}>Add the loan first →</Text>
+                                            <Text style={s.unlinkedAdd}>{t(language, 'addLoanFirstLabel')} →</Text>
                                         </TouchableOpacity>
                                     ) : activeLoans.length === 1 ? (
                                         <TouchableOpacity onPress={() => applyRepaymentToLoan(r.transactionId, activeLoans[0].id)}>
-                                            <Text style={s.unlinkedAdd}>Apply to {activeLoans[0].lenderName || 'loan'} →</Text>
+                                            <Text style={s.unlinkedAdd}>{t(language, 'applyToLabel')} {activeLoans[0].lenderName || t(language, 'loanFallbackWord')} →</Text>
                                         </TouchableOpacity>
                                     ) : pickingLoanForRepayment !== r.transactionId ? (
                                         <TouchableOpacity onPress={() => setPickingLoanForRepayment(r.transactionId)}>
-                                            <Text style={s.unlinkedAdd}>Apply to loan →</Text>
+                                            <Text style={s.unlinkedAdd}>{t(language, 'applyToLabel')} {t(language, 'loanFallbackWord')} →</Text>
                                         </TouchableOpacity>
                                     ) : null}
                                 </View>
@@ -891,7 +891,7 @@ export default function LoansScreen() {
                                 {t(language, 'noLoansYetSub')}
                             </Text>
                             <TouchableOpacity style={s.emptyAddBtn} onPress={openAdd}>
-                                <Text style={s.emptyAddBtnText}>+ Add Loan</Text>
+                                <Text style={s.emptyAddBtnText}>{t(language, 'addLoanBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     ) : (
@@ -924,7 +924,7 @@ export default function LoansScreen() {
 
                     {debtToCashFlowReading && (
                         <View style={s.strategyCard}>
-                            <Text style={s.strategyTitle}>Debt-to-Cash-Flow — In Plain Language</Text>
+                            <Text style={s.strategyTitle}>{t(language, 'debtToCashFlowPlainTitle')}</Text>
                             <RatioReadingRow reading={debtToCashFlowReading} />
                         </View>
                     )}
@@ -936,7 +936,7 @@ export default function LoansScreen() {
                         -if calculators. Moved here from Reports > Planning &
                         Forecasts, which duplicated "Loans & Debt" as a
                         second destination; this is now the one home for it. */}
-                    <Collapsible title="Debt Structure & Leverage Analysis">
+                    <Collapsible title={t(language, 'debtStructureLeverageTitle')}>
                         <LoansAndDebt
                             finance={finance}
                             currency={currency}
@@ -972,7 +972,7 @@ export default function LoansScreen() {
 
                             {!editingId && (
                                 <>
-                                    <FieldLabel text="Quick add" />
+                                    <FieldLabel text={t(language, 'quickAddLabel')} />
                                     <TextInput
                                         style={[s.input, { minHeight: 60, textAlignVertical: 'top' }]}
                                         value={qaText}
@@ -1003,7 +1003,7 @@ export default function LoansScreen() {
                             <TextInput style={s.input} value={rate} onChangeText={setRate}
                                 placeholder="e.g. 15 for 15% (enter 0 if interest-free)" placeholderTextColor={Colors.muted} keyboardType="decimal-pad" />
 
-                            <FieldLabel text="Arrangement / Processing Fee (optional, % of loan amount)" />
+                            <FieldLabel text={t(language, 'arrangementFeeOptionalLabel')} />
                             <TextInput style={s.input} value={arrangementFeePct} onChangeText={setArrangementFeePct}
                                 placeholder="e.g. 2 — leave blank if none/unknown" placeholderTextColor={Colors.muted} keyboardType="decimal-pad" />
 
@@ -1011,7 +1011,7 @@ export default function LoansScreen() {
                             <TextInput style={s.input} value={term} onChangeText={setTerm}
                                 placeholder="e.g. 12 for 1 year, 24 for 2 years" placeholderTextColor={Colors.muted} keyboardType="number-pad" />
 
-                            <FieldLabel text="Repayment Frequency" />
+                            <FieldLabel text={t(language, 'repaymentFrequencyLabel')} />
                             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
                                 {(['monthly', 'seasonal'] as const).map(f => {
                                     const active = frequency === f;
@@ -1023,20 +1023,20 @@ export default function LoansScreen() {
                                                 backgroundColor: active ? Colors.primary + '18' : Colors.surface,
                                             }}>
                                             <Text style={{ fontSize: 12.5, fontWeight: '600', color: active ? Colors.primary : Colors.textPrimary }}>
-                                                {f === 'monthly' ? 'Monthly (default)' : 'Seasonal / custom months'}
+                                                {f === 'monthly' ? t(language, 'monthlyDefaultOption') : t(language, 'seasonalCustomOption')}
                                             </Text>
                                         </TouchableOpacity>
                                     );
                                 })}
                             </View>
 
-                            <FieldLabel text="Grace Period (optional, months before first payment)" />
+                            <FieldLabel text={t(language, 'gracePeriodOptionalLabel')} />
                             <TextInput style={s.input} value={grace} onChangeText={setGrace}
                                 placeholder="e.g. 3 — leave blank for none" placeholderTextColor={Colors.muted} keyboardType="number-pad" />
 
                             {frequency === 'seasonal' && (
                                 <View style={{ marginTop: 4, marginBottom: 10 }}>
-                                    <FieldLabel text="Which months are payments due?" />
+                                    <FieldLabel text={t(language, 'whichMonthsPaymentsDueLabel')} />
                                     <Text style={[s.marketplaceToggleHint, { marginBottom: 8 }]}>
                                         Pick the months this business can actually pay — e.g. just after harvest or peak season — instead of every month.
                                     </Text>
@@ -1062,15 +1062,15 @@ export default function LoansScreen() {
                             <FieldLabel text={t(language, 'startDateLabel')} />
                             <DateInput value={startDate} onChange={setStart} />
 
-                            <FieldLabel text="Security / Collateral Pledged (optional)" />
+                            <FieldLabel text={t(language, 'collateralOptionalLabel')} />
                             <TextInput style={s.input} value={collateralPledged} onChangeText={setCollateralPledged}
                                 placeholder="e.g. Delivery van, shop inventory -- leave blank if unsecured" placeholderTextColor={Colors.muted} />
 
-                            <FieldLabel text="Covenants / Restrictions (optional)" />
+                            <FieldLabel text={t(language, 'covenantsOptionalLabel')} />
                             <TextInput style={s.input} value={covenants} onChangeText={setCovenants}
                                 placeholder="e.g. No further borrowing without lender consent" placeholderTextColor={Colors.muted} />
 
-                            <FieldLabel text="Minimum DSCR Covenant (optional)" />
+                            <FieldLabel text={t(language, 'minDscrCovenantOptionalLabel')} />
                             <TextInput style={s.input} value={covenantMinDSCR} onChangeText={setCovenantMinDSCR}
                                 placeholder="e.g. 1.25 — leave blank if the facility sets no DSCR requirement" placeholderTextColor={Colors.muted} keyboardType="decimal-pad" />
                             <Text style={{ fontSize: 11, color: Colors.textMuted, marginTop: -8, marginBottom: 10 }}>Set this to track your DSCR trend against this facility's own requirement, with an early warning before it's breached.</Text>
@@ -1087,7 +1087,7 @@ export default function LoansScreen() {
 
                             {fromMarketplace && linkableListings.length > 0 && (
                                 <View style={{ marginTop: 10, marginBottom: 4 }}>
-                                    <FieldLabel text="Which listing was this? (optional)" />
+                                    <FieldLabel text={t(language, 'whichListingLabel')} />
                                     <Text style={[s.marketplaceToggleHint, { marginBottom: 8 }]}>
                                         Links this loan back to the listing's own grade/score snapshot, so Quad360 can eventually tell which readiness signals actually preceded a funded loan.
                                     </Text>
@@ -1139,39 +1139,39 @@ export default function LoansScreen() {
                                     : mPay;
                                 return (
                                     <View style={s.previewBox}>
-                                        <Text style={s.previewTitle}>Repayment Preview</Text>
+                                        <Text style={s.previewTitle}>{t(language, 'repaymentPreviewTitle')}</Text>
                                         <Text style={s.previewLine}>
-                                            {isSeasonal ? 'Average monthly cost' : 'Monthly payment'}: <Text style={s.previewVal}>{currency}{mPay.toFixed(2)}</Text>
+                                            {isSeasonal ? t(language, 'averageMonthlyCostLabel') : t(language, 'monthlyPaymentLabel')}: <Text style={s.previewVal}>{currency}{mPay.toFixed(2)}</Text>
                                         </Text>
                                         {isSeasonal && (
                                             <Text style={s.previewLine}>
-                                                Actual payment due ({scheduleMonthsLabel(scheduleMonths)}): <Text style={s.previewVal}>{currency}{installmentAmount.toFixed(2)}</Text>
+                                                {t(language, 'actualPaymentDueLabel')} ({scheduleMonthsLabel(scheduleMonths)}): <Text style={s.previewVal}>{currency}{installmentAmount.toFixed(2)}</Text>
                                             </Text>
                                         )}
                                         {grace.trim() && !isNaN(parseInt(grace, 10)) && parseInt(grace, 10) > 0 && (
-                                            <Text style={s.previewLine}>Grace period: <Text style={s.previewVal}>{grace} month{parseInt(grace, 10) === 1 ? '' : 's'} before the first payment</Text></Text>
+                                            <Text style={s.previewLine}>{t(language, 'gracePeriodColonLabel')}: <Text style={s.previewVal}>{grace} month{parseInt(grace, 10) === 1 ? '' : 's'} {t(language, 'beforeFirstPaymentSuffix')}</Text></Text>
                                         )}
-                                        <Text style={s.previewLine}>Total interest: <Text style={[s.previewVal, { color: Colors.expense }]}>{currency}{totalInterest(parseFloat(principal), parseFloat(rate), parseInt(term)).toFixed(2)}</Text></Text>
+                                        <Text style={s.previewLine}>{t(language, 'totalInterestMetricLabel')}: <Text style={[s.previewVal, { color: Colors.expense }]}>{currency}{totalInterest(parseFloat(principal), parseFloat(rate), parseInt(term)).toFixed(2)}</Text></Text>
                                         {offer && (
-                                            <Text style={s.previewLine}>Arrangement fee ({feePct}%): <Text style={[s.previewVal, { color: Colors.expense }]}>{currency}{offer.arrangementFee.toFixed(2)}</Text></Text>
+                                            <Text style={s.previewLine}>{t(language, 'arrangementFeeColonLabel')} ({feePct}%): <Text style={[s.previewVal, { color: Colors.expense }]}>{currency}{offer.arrangementFee.toFixed(2)}</Text></Text>
                                         )}
-                                        <Text style={s.previewLine}>Total repayable: <Text style={s.previewVal}>{currency}{totalRepayable.toFixed(2)}</Text></Text>
+                                        <Text style={s.previewLine}>{t(language, 'totalRepayableLabel')}: <Text style={s.previewVal}>{currency}{totalRepayable.toFixed(2)}</Text></Text>
 
                                         {/* Effect on profit */}
                                         <View style={s.impactDivider} />
-                                        <Text style={s.previewTitle}>Effect on Monthly Profit</Text>
-                                        <Text style={s.previewLine}>Current monthly profit: <Text style={s.previewVal}>{currency}{monthlyProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text></Text>
+                                        <Text style={s.previewTitle}>{t(language, 'effectOnMonthlyProfitTitle')}</Text>
+                                        <Text style={s.previewLine}>{t(language, 'currentMonthlyProfitLabel')}: <Text style={s.previewVal}>{currency}{monthlyProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text></Text>
                                         <Text style={s.previewLine}>
-                                            Profit after repayment:{' '}
+                                            {t(language, 'profitAfterRepaymentLabel')}:{' '}
                                             <Text style={[s.previewVal, { color: affordable ? Colors.income : Colors.expense }]}>
                                                 {currency}{profitAfter.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                             </Text>
                                         </Text>
                                         <Text style={s.previewLine}>
-                                            Repayment uses{' '}
+                                            {t(language, 'repaymentUsesPrefix')}{' '}
                                             <Text style={[s.previewVal, { color: tight || !affordable ? Colors.expense : Colors.textPrimary }]}>
-                                                {isFinite(profitShare) ? `${profitShare.toFixed(0)}%` : 'more than 100%'}
-                                            </Text>{' '}of current profit
+                                                {isFinite(profitShare) ? `${profitShare.toFixed(0)}%` : t(language, 'moreThan100PercentLabel')}
+                                            </Text>{' '}{t(language, 'ofCurrentProfitSuffix')}
                                         </Text>
 
                                         {/* Verdict */}
@@ -1191,7 +1191,7 @@ export default function LoansScreen() {
                                             );
                                         })()}
                                         {(!affordable || tight) && (
-                                            <NextStepLink text="See the full effect on your cash forecast before committing" onPress={() => navigate('cashflow')} />
+                                            <NextStepLink text={t(language, 'seeCashForecastEffect')} onPress={() => navigate('cashflow')} />
                                         )}
 
                                         {/* Before You Take This On -- two questions worth
@@ -1210,17 +1210,17 @@ export default function LoansScreen() {
                                             return (
                                                 <>
                                                     <View style={s.impactDivider} />
-                                                    <Text style={s.previewTitle}>Before You Take This On</Text>
+                                                    <Text style={s.previewTitle}>{t(language, 'beforeYouTakeThisOnTitle')}</Text>
                                                     {tenorCheck && (
                                                         <View style={[s.tenorNote, tenorCheck.status === 'shorter_than_cycle' && s.tenorNoteWarn]}>
                                                             <View style={s.tenorNoteLabelRow}>
                                                                 <Icon name={tenorCheck.status === 'shorter_than_cycle' ? 'alert-triangle' : 'check-circle'} size={13} color={tenorCheck.status === 'shorter_than_cycle' ? Colors.warning : Colors.income} />
-                                                                <Text style={s.tenorNoteLabel}>Tenor vs. Cash Cycle</Text>
+                                                                <Text style={s.tenorNoteLabel}>{t(language, 'tenorVsCashCycleLabel')}</Text>
                                                             </View>
                                                             <Text style={s.tenorNoteText}>{tenorCheck.message}</Text>
                                                             {tenorCheck.status === 'shorter_than_cycle' && (
                                                                 <TouchableOpacity style={s.fixBtn} onPress={() => setTerm(String(Math.ceil(tenorCheck.cccMonths)))} activeOpacity={0.75}>
-                                                                    <Text style={s.fixBtnText}>Lengthen term to {Math.ceil(tenorCheck.cccMonths)} months →</Text>
+                                                                    <Text style={s.fixBtnText}>{t(language, 'lengthenTermToPrefix')} {Math.ceil(tenorCheck.cccMonths)} {t(language, 'monthsWord')} →</Text>
                                                                 </TouchableOpacity>
                                                             )}
                                                         </View>
@@ -1232,7 +1232,7 @@ export default function LoansScreen() {
                                                         <View style={[s.tenorNote, !seasonalCheck.aligned && s.tenorNoteWarn]}>
                                                             <View style={s.tenorNoteLabelRow}>
                                                                 <Icon name={seasonalCheck.aligned ? 'check-circle' : 'alert-triangle'} size={13} color={seasonalCheck.aligned ? Colors.income : Colors.warning} />
-                                                                <Text style={s.tenorNoteLabel}>Repayment vs. Sales Pattern</Text>
+                                                                <Text style={s.tenorNoteLabel}>{t(language, 'repaymentVsSalesPatternLabel')}</Text>
                                                             </View>
                                                             <Text style={s.tenorNoteText}>{seasonalCheck.message}</Text>
                                                             {!seasonalCheck.aligned && (() => {
@@ -1247,7 +1247,7 @@ export default function LoansScreen() {
                                                                 if (suggested.length === 0) return null;
                                                                 return (
                                                                     <TouchableOpacity style={s.fixBtn} onPress={() => { setFrequency('seasonal'); setScheduleMonths(suggested); }} activeOpacity={0.75}>
-                                                                        <Text style={s.fixBtnText}>Switch to a seasonal schedule ({scheduleMonthsLabel(suggested)}) →</Text>
+                                                                        <Text style={s.fixBtnText}>{t(language, 'switchToSeasonalSchedulePrefix')} ({scheduleMonthsLabel(suggested)}) →</Text>
                                                                     </TouchableOpacity>
                                                                 );
                                                             })()}
@@ -1257,7 +1257,7 @@ export default function LoansScreen() {
                                                         <View style={[s.tenorNote, weekdayCheck.concentrated && s.tenorNoteWarn]}>
                                                             <View style={s.tenorNoteLabelRow}>
                                                                 <Icon name={weekdayCheck.concentrated ? 'alert-triangle' : 'check-circle'} size={13} color={weekdayCheck.concentrated ? Colors.warning : Colors.income} />
-                                                                <Text style={s.tenorNoteLabel}>Repayment vs. Weekday Cash Flow</Text>
+                                                                <Text style={s.tenorNoteLabel}>{t(language, 'repaymentVsWeekdayLabel')}</Text>
                                                             </View>
                                                             <Text style={s.tenorNoteText}>{weekdayCheck.message}</Text>
                                                         </View>
@@ -1328,20 +1328,20 @@ export default function LoansScreen() {
                     <View style={s.overlay}>
                         <View style={[s.sheet, { maxHeight: 620 }, constrainSheetWidth && s.sheetWide]}>
                             <ScrollView showsVerticalScrollIndicator={false}>
-                                <Text style={s.modalTitle}>Restructure Loan</Text>
+                                <Text style={s.modalTitle}>{t(language, 'restructureLoanTitle')}</Text>
                                 <Text style={[s.marketplaceToggleHint, { marginBottom: 14 }]}>
                                     Changes only the remaining repayment terms for {restructuringLoan.lenderName} — principal ({currency}{restructuringLoan.principal.toLocaleString()}) and the {(restructuringLoan.payments ?? []).length} payment{(restructuringLoan.payments ?? []).length === 1 ? '' : 's'} already made stay exactly as they are.
                                 </Text>
 
-                                <FieldLabel text="Annual Interest Rate (%)" />
+                                <FieldLabel text={t(language, 'annualInterestRateLabel')} />
                                 <TextInput style={s.input} value={rsRate} onChangeText={setRsRate}
                                     placeholder="e.g. 15 for 15%" placeholderTextColor={Colors.muted} keyboardType="decimal-pad" />
 
-                                <FieldLabel text="Term (months)" />
+                                <FieldLabel text={t(language, 'loanTermLabel')} />
                                 <TextInput style={s.input} value={rsTerm} onChangeText={setRsTerm}
                                     placeholder="e.g. 12 for 1 year" placeholderTextColor={Colors.muted} keyboardType="number-pad" />
 
-                                <FieldLabel text="Repayment Frequency" />
+                                <FieldLabel text={t(language, 'repaymentFrequencyLabel')} />
                                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
                                     {(['monthly', 'seasonal'] as const).map(f => {
                                         const active = rsFrequency === f;
@@ -1353,20 +1353,20 @@ export default function LoansScreen() {
                                                     backgroundColor: active ? Colors.primary + '18' : Colors.surface,
                                                 }}>
                                                 <Text style={{ fontSize: 12.5, fontWeight: '600', color: active ? Colors.primary : Colors.textPrimary }}>
-                                                    {f === 'monthly' ? 'Monthly (default)' : 'Seasonal / custom months'}
+                                                    {f === 'monthly' ? t(language, 'monthlyDefaultOption') : t(language, 'seasonalCustomOption')}
                                                 </Text>
                                             </TouchableOpacity>
                                         );
                                     })}
                                 </View>
 
-                                <FieldLabel text="Grace Period (optional, months before next payment)" />
+                                <FieldLabel text={t(language, 'gracePeriodOptionalRestructureLabel')} />
                                 <TextInput style={s.input} value={rsGrace} onChangeText={setRsGrace}
                                     placeholder="e.g. 3 — leave blank for none" placeholderTextColor={Colors.muted} keyboardType="number-pad" />
 
                                 {rsFrequency === 'seasonal' && (
                                     <View style={{ marginTop: 4, marginBottom: 10 }}>
-                                        <FieldLabel text="Which months are payments due?" />
+                                        <FieldLabel text={t(language, 'whichMonthsPaymentsDueLabel')} />
                                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                                             {MONTH_ABBREV.map((name, idx) => {
                                                 const monthNum = idx + 1;
@@ -1391,7 +1391,7 @@ export default function LoansScreen() {
                                         <Text style={s.btnSecText}>{t(language, 'cancel')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity style={s.btn} onPress={handleRestructureSave}>
-                                        <Text style={s.btnText}>Save Restructure</Text>
+                                        <Text style={s.btnText}>{t(language, 'saveRestructureBtn')}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </ScrollView>
@@ -1567,7 +1567,7 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
         if (!next) {
             const { ok } = await revokeLoanMonitoringShare(loan.id);
             if (!ok) {
-                showAlert('Could not revoke sharing', "That didn't go through -- please check your connection and try again.");
+                showAlert(t(language, 'couldNotRevokeSharingTitle'), "That didn't go through -- please check your connection and try again.");
                 return;
             }
         }
@@ -1617,7 +1617,7 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
             const filePath = await generatePDF(exportData);
             await sharePDF(filePath, exportData.title);
         } catch {
-            showAlert('Share failed', 'Could not generate the status summary. Please try again.');
+            showAlert(t(language, 'shareFailedTitle'), 'Could not generate the status summary. Please try again.');
         } finally {
             setSharing(false);
         }
@@ -1655,7 +1655,7 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
                 {/* Key metrics row */}
                 <View style={s.metricsRow}>
                     <Metric
-                        label={hasFlexibleSchedule && installmentAmount !== monthly ? 'Per Installment' : t(language, 'monthlyMetricLabel')}
+                        label={hasFlexibleSchedule && installmentAmount !== monthly ? t(language, 'perInstallmentLabel') : t(language, 'monthlyMetricLabel')}
                         value={formatCurrency(hasFlexibleSchedule ? installmentAmount : monthly, currency)}
                     />
                     <Metric label={t(language, 'rateMetricLabel')} value={`${loan.interestRate ?? 0}% p.a.`} />
@@ -1665,8 +1665,8 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
                 {hasFlexibleSchedule && (
                     <Text style={s.feeLine}>
                         {!isFullMonthlySchedule(loan.scheduleMonths) && loan.scheduleMonths
-                            ? `Scheduled in ${scheduleMonthsLabel(loan.scheduleMonths)}`
-                            : 'Monthly schedule'}
+                            ? `${t(language, 'scheduledInMonthsPrefix')} ${scheduleMonthsLabel(loan.scheduleMonths)}`
+                            : t(language, 'monthlyScheduleLabel')}
                         {(loan.graceMonths ?? 0) > 0 ? ` · ${loan.graceMonths}-month grace period` : ''}
                         {' · '}avg. {formatCurrency(monthly, currency)}/mo over the full term
                     </Text>
@@ -1680,7 +1680,7 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
                     <View style={[s.tenorNote, s.tenorNoteWarn, { marginTop: 8 }]}>
                         <View style={s.tenorNoteLabelRow}>
                             <Icon name="alert-triangle" size={13} color={Colors.expense} />
-                            <Text style={[s.tenorNoteLabel, { color: Colors.expense }]}>Cash May Not Cover This Payment</Text>
+                            <Text style={[s.tenorNoteLabel, { color: Colors.expense }]}>{t(language, 'cashMayNotCoverLabel')}</Text>
                         </View>
                         <Text style={s.tenorNoteText}>
                             Due in {paymentRisk.daysUntilDue} day{paymentRisk.daysUntilDue === 1 ? '' : 's'} — projected cash on hand by then is about {currency}{Math.max(0, paymentRisk.projectedCashAtDueDate).toLocaleString(undefined, { maximumFractionDigits: 0 })}, a projected shortfall of {currency}{paymentRisk.shortfall.toLocaleString(undefined, { maximumFractionDigits: 0 })}.
@@ -1695,23 +1695,23 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
                 <View style={s.expanded}>
                     {(loan.collateralPledged || loan.covenants) && (
                         <View style={s.securityBox}>
-                            <Text style={s.securityBoxTitle}>🔒 Security &amp; Covenants</Text>
+                            <Text style={s.securityBoxTitle}>🔒 {t(language, 'securityCovenantsTitle')}</Text>
                             {loan.collateralPledged && (
-                                <Text style={s.securityBoxLine}><Text style={s.securityBoxLabel}>Pledged: </Text>{loan.collateralPledged}</Text>
+                                <Text style={s.securityBoxLine}><Text style={s.securityBoxLabel}>{t(language, 'pledgedLabel')}: </Text>{loan.collateralPledged}</Text>
                             )}
                             {loan.covenants && (
-                                <Text style={s.securityBoxLine}><Text style={s.securityBoxLabel}>Covenants: </Text>{loan.covenants}</Text>
+                                <Text style={s.securityBoxLine}><Text style={s.securityBoxLabel}>{t(language, 'covenantsLabel')}: </Text>{loan.covenants}</Text>
                             )}
                         </View>
                     )}
                     {covenantTracking.available && (
                         <View style={[s.securityBox, { borderColor: covenantTracking.severity === 'critical' ? Colors.expense : covenantTracking.severity === 'warning' ? Colors.warning : Colors.border }]}>
                             <Text style={s.securityBoxTitle}>
-                                {covenantTracking.inBreach ? '🚨' : covenantTracking.severity === 'warning' ? '⚠️' : '📐'} DSCR Covenant ({covenantTracking.covenantMinDSCR.toFixed(2)}x minimum)
+                                {covenantTracking.inBreach ? '🚨' : covenantTracking.severity === 'warning' ? '⚠️' : '📐'} {t(language, 'dscrCovenantLabel')} ({covenantTracking.covenantMinDSCR.toFixed(2)}x minimum)
                             </Text>
                             <Text style={[s.securityBoxLine, { fontWeight: '700', color: covenantTracking.inBreach ? Colors.expense : Colors.textPrimary }]}>
-                                Current: {covenantTracking.currentDSCR >= 900 ? '∞' : covenantTracking.currentDSCR.toFixed(2)}x
-                                {' '}({covenantTracking.inBreach ? 'in breach' : `${covenantTracking.headroomMultiple.toFixed(2)}x headroom`})
+                                {t(language, 'currentColonLabel')}: {covenantTracking.currentDSCR >= 900 ? '∞' : covenantTracking.currentDSCR.toFixed(2)}x
+                                {' '}({covenantTracking.inBreach ? t(language, 'inBreachLabel') : `${covenantTracking.headroomMultiple.toFixed(2)}x ${t(language, 'headroomLabel')}`})
                             </Text>
                             {otherActiveLoanCount > 0 && (
                                 <Text style={[s.securityBoxLine, { fontStyle: 'italic', color: Colors.textMuted }]}>
@@ -1851,7 +1851,7 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
                         </TouchableOpacity>
                         {loan.status === 'active' && (
                             <TouchableOpacity style={s.actionBtn} onPress={() => onRestructure(loan)}>
-                                <Text style={s.actionBtnText}>Restructure</Text>
+                                <Text style={s.actionBtnText}>{t(language, 'restructureBtnLabel')}</Text>
                             </TouchableOpacity>
                         )}
                         {onDelete && (
@@ -1865,9 +1865,9 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
 
             <PinConfirmModal
                 visible={pinConfirmVisible}
-                title="Confirm sharing with lender"
+                title={t(language, 'confirmSharingLenderTitle')}
                 message={`Enter your PIN to start sharing this loan's status with ${loan.lenderName || 'this lender'}.`}
-                confirmLabel="Share status"
+                confirmLabel={t(language, 'shareStatusBtn')}
                 onCancel={() => setPinConfirmVisible(false)}
                 onConfirm={() => { setPinConfirmVisible(false); applyShareConsent(true); }}
             />

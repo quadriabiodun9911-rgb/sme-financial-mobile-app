@@ -1,6 +1,7 @@
 import React from 'react';
 import { SafeAreaView, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
@@ -8,7 +9,7 @@ import Icon from '../components/ui/Icon';
 import { Spacing } from '../theme/tokens';
 
 export default function RestrictedAccessScreen() {
-    const { setCurrentScreen } = useApp();
+    const { setCurrentScreen, language } = useApp() as ReturnType<typeof useApp>;
 
     return (
         <SafeAreaView style={s.safe}>
@@ -17,12 +18,12 @@ export default function RestrictedAccessScreen() {
                 <View style={s.iconWrap}>
                     <Icon name="lock" size={40} color={Colors.textMuted} />
                 </View>
-                <Text style={s.title}>This is for the business owner</Text>
+                <Text style={s.title}>{t(language, 'forBusinessOwnerTitle')}</Text>
                 <Text style={s.text}>
-                    Full financial reports, bank details, and account settings are only visible to the owner and accountant on this account. Ask the owner if you need to see this.
+                    {t(language, 'restrictedAccessText')}
                 </Text>
                 <TouchableOpacity style={s.btn} onPress={() => setCurrentScreen('dashboard')}>
-                    <Text style={s.btnText}>Back to Home</Text>
+                    <Text style={s.btnText}>{t(language, 'backToHomeBtn')}</Text>
                 </TouchableOpacity>
             </View>
             <FooterNav />

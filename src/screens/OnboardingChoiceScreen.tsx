@@ -2,6 +2,7 @@ import React from 'react';
 import { SafeAreaView, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import { Screen } from '../types';
 import Icon from '../components/ui/Icon';
@@ -16,7 +17,7 @@ import { canWriteBusinessData } from '../utils/rolePermissions';
 // paths being taken, so this is asked explicitly instead of leaving a new
 // user to discover it (or not) on a busy Dashboard.
 export default function OnboardingChoiceScreen() {
-    const { setCurrentScreen, user, settings, updateSettings, userRole } = useApp();
+    const { setCurrentScreen, user, settings, updateSettings, userRole, language } = useApp() as ReturnType<typeof useApp>;
     const canWrite = canWriteBusinessData(userRole);
 
     // Any choice here — including Skip — already answers "how do I get my
@@ -35,7 +36,7 @@ export default function OnboardingChoiceScreen() {
                 <View style={s.iconWrap}>
                     <Icon name="smile" size={36} color={Colors.primary} />
                 </View>
-                <Text style={s.title}>Welcome{user?.businessName ? `, ${user.businessName}` : ''}!</Text>
+                <Text style={s.title}>{t(language, 'welcomeExclaim')}{user?.businessName ? `, ${user.businessName}` : ''}!</Text>
                 <Text style={s.subtitle}>
                     Let's find out where your business stands financially. Choose how you'd like to start —
                     you can always do the other one later.
@@ -45,7 +46,7 @@ export default function OnboardingChoiceScreen() {
                     priority list and the action plan what to surface first.
                     Editable later in Settings, same as the rest of the
                     business profile. */}
-                <Text style={s.goalLabel}>What matters most to you right now?</Text>
+                <Text style={s.goalLabel}>{t(language, 'whatMattersMostLabel')}</Text>
                 <View style={s.goalRow}>
                     {PRIMARY_GOAL_OPTIONS.map(opt => {
                         const selected = (settings.primaryGoal ?? null) === opt.value;
@@ -67,28 +68,28 @@ export default function OnboardingChoiceScreen() {
                     <View style={s.cardIconBadge}>
                         <Icon name="file-text" size={22} color={Colors.primary} />
                     </View>
-                    <Text style={s.cardTitle}>Upload My Bank Statement</Text>
+                    <Text style={s.cardTitle}>{t(language, 'uploadBankStatementTitle')}</Text>
                     <Text style={s.cardDesc}>
                         Get an instant read on your business — cash position, what's working, what needs
                         fixing — from a CSV, Excel, or PDF statement.
                     </Text>
-                    <Text style={s.cardCta}>Recommended if you have one handy →</Text>
+                    <Text style={s.cardCta}>{t(language, 'recommendedIfHandyArrow')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={s.card} onPress={() => choose('goals')} activeOpacity={0.85}>
                     <View style={s.cardIconBadge}>
                         <Icon name="target" size={22} color={Colors.primary} />
                     </View>
-                    <Text style={s.cardTitle}>Set a Financial Goal</Text>
+                    <Text style={s.cardTitle}>{t(language, 'setFinancialGoalTitle')}</Text>
                     <Text style={s.cardDesc}>
                         No statement handy yet? Set a target — grow revenue, cut costs, build cash reserve —
                         and log your transactions as you go to track real progress toward it.
                     </Text>
-                    <Text style={s.cardCta}>Good starting point either way →</Text>
+                    <Text style={s.cardCta}>{t(language, 'goodStartingPointArrow')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={s.skip} onPress={() => choose('dashboard')}>
-                    <Text style={s.skipText}>Skip for now</Text>
+                    <Text style={s.skipText}>{t(language, 'skipForNowBtn')}</Text>
                 </TouchableOpacity>
             </View>
         </SafeAreaView>

@@ -37,6 +37,7 @@ import ProfitAndLossStatement from '../components/ProfitAndLossStatement';
 import { computeRevenueByPaymentMethod } from '../utils/revenueByPaymentMethod';
 import { computeSalesMix } from '../utils/salesMix';
 import { computeSalesByStaff } from '../utils/salesByStaff';
+import { computeExpensesByStaff } from '../utils/expensesByStaff';
 import BalanceSheetStatement from '../components/BalanceSheetStatement';
 import LiabilitiesWorklistCard from '../components/LiabilitiesWorklistCard';
 import ChangesInEquityStatement from '../components/ChangesInEquityStatement';
@@ -269,6 +270,7 @@ export default function ReportsScreen() {
     const revenueByPaymentMethod = useMemo(() => computeRevenueByPaymentMethod(filteredTx), [filteredTx]);
     const salesMix = useMemo(() => computeSalesMix(filteredTx), [filteredTx]);
     const salesByStaff = useMemo(() => computeSalesByStaff(filteredTx), [filteredTx]);
+    const expensesByStaff = useMemo(() => computeExpensesByStaff(filteredTx), [filteredTx]);
     const bizSize    = classifyBusinessSize(enhPnL.revenue);
 
     const prevFinance = useMemo(() => {
@@ -829,6 +831,21 @@ export default function ReportsScreen() {
                                         />
                                     ))}
                                     <StatRow label="Total Tagged" value={formatCurrency(salesByStaff.totalTagged, currency)} color={Colors.textPrimary} bold />
+                                </View>
+                            )}
+
+                            {expensesByStaff.anyTagged && (
+                                <View style={styles.card}>
+                                    <Text style={styles.cardTitle}>Expenses by Staff</Text>
+                                    {expensesByStaff.entries.map(entry => (
+                                        <StatRow
+                                            key={entry.staffId}
+                                            label={`${entry.name} (${entry.expenseCount} expense${entry.expenseCount !== 1 ? 's' : ''})`}
+                                            value={formatCurrency(entry.amount, currency)}
+                                            color={Colors.expense}
+                                        />
+                                    ))}
+                                    <StatRow label="Total Tagged" value={formatCurrency(expensesByStaff.totalTagged, currency)} color={Colors.textPrimary} bold />
                                 </View>
                             )}
 

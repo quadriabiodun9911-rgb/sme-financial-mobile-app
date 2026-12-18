@@ -8,6 +8,7 @@ import FooterNav from '../components/FooterNav';
 import RadialGauge from '../components/RadialGauge';
 import { computeProductivityAssessment, ProductivityFactor } from '../utils/productivityAssessment';
 import { RiskScore, formatCurrency } from '../utils/finance';
+import { t } from '../utils/i18n';
 
 const BAND_COLOR: Record<RiskScore['band'], string> = {
     Excellent: Colors.income,
@@ -33,8 +34,8 @@ export default function ProductivityAssessmentScreen() {
     const {
         transactions, assets, inventory, staff, loans,
         badDebtProvisions, receivableWriteOffs, inventoryWriteDowns,
-        settings, navigate,
-    } = useApp();
+        settings, navigate, language,
+    } = useApp() as ReturnType<typeof useApp>;
     const currency = settings?.currency ?? '₦';
 
     const assessment = useMemo(
@@ -46,30 +47,30 @@ export default function ProductivityAssessmentScreen() {
         <SafeAreaView style={s.safe}>
             <Header />
             <TouchableOpacity style={s.backLinkRow} onPress={() => navigate('dashboard')}>
-                <Text style={s.backBtn}>← Dashboard</Text>
+                <Text style={s.backBtn}>← {t(language, 'dashboard')}</Text>
             </TouchableOpacity>
             <View style={s.headerRow}>
-                <Text style={s.screenTitle}>⚙️ Productivity Assessment</Text>
+                <Text style={s.screenTitle}>⚙️ {t(language, 'productivityAssessmentTitle')}</Text>
             </View>
             <Text style={s.screenSub}>
-                Not whether the business is bigger — whether it's getting more out of the money, inventory and time it already has.
+                {t(language, 'productivityScreenSubtitle')}
             </Text>
 
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 {!assessment.available ? (
                     <View style={s.emptyState}>
                         <Text style={s.emptyIcon}>📊</Text>
-                        <Text style={s.emptyTitle}>Not enough data yet</Text>
+                        <Text style={s.emptyTitle}>{t(language, 'notEnoughDataYetTitle')}</Text>
                         <Text style={s.emptyBody}>{assessment.reason}</Text>
                         <TouchableOpacity style={s.emptyBtn} onPress={() => navigate('transactions')}>
-                            <Text style={s.emptyBtnText}>Add Transactions →</Text>
+                            <Text style={s.emptyBtnText}>{t(language, 'addTransactionsArrow')}</Text>
                         </TouchableOpacity>
                     </View>
                 ) : (
                     <>
                         <View style={[s.scoreCard, { borderTopColor: BAND_COLOR[assessment.band], borderTopWidth: 4 }]}>
                             <Text style={s.scoreEmoji}>{BAND_EMOJI[assessment.band]}</Text>
-                            <Text style={s.scoreLabel}>Productivity Score</Text>
+                            <Text style={s.scoreLabel}>{t(language, 'productivityScoreLabel')}</Text>
                             <RadialGauge
                                 displayValue={`${assessment.score}`}
                                 label="/100"
@@ -86,36 +87,36 @@ export default function ProductivityAssessmentScreen() {
 
                         {assessment.priorityFactor && (
                             <View style={[s.priorityBox, { borderColor: BAND_COLOR[assessment.band] }]}>
-                                <Text style={s.priorityTitle}>⚡ Priority to Address</Text>
+                                <Text style={s.priorityTitle}>⚡ {t(language, 'priorityToAddressTitle')}</Text>
                                 <Text style={s.priorityLabel}>{assessment.priorityFactor.label}</Text>
                                 <Text style={s.priorityExplanation}>{assessment.priorityFactor.explanation}</Text>
                             </View>
                         )}
 
-                        <Text style={s.sectionTitle}>Factor Breakdown</Text>
+                        <Text style={s.sectionTitle}>{t(language, 'factorBreakdownTitle')}</Text>
                         {assessment.factors.map(f => (
                             <FactorCard key={f.key} factor={f} />
                         ))}
 
                         <View style={s.laborCard}>
                             <View style={s.laborHeaderRow}>
-                                <Text style={s.laborTitle}>👥 Labor Productivity</Text>
-                                <Text style={s.laborInfoTag}>Informational — not scored</Text>
+                                <Text style={s.laborTitle}>👥 {t(language, 'laborProductivityTitle')}</Text>
+                                <Text style={s.laborInfoTag}>{t(language, 'informationalNotScoredTag')}</Text>
                             </View>
                             {assessment.laborProductivity.available ? (
                                 <>
                                     <View style={s.statRow}>
                                         <View style={s.statBox}>
-                                            <Text style={s.statLabel}>Revenue per Employee</Text>
+                                            <Text style={s.statLabel}>{t(language, 'revenuePerEmployeeLabel')}</Text>
                                             <Text style={s.statValue}>{formatCurrency(assessment.laborProductivity.revenuePerEmployee, currency)}/mo</Text>
                                         </View>
                                         <View style={s.statBox}>
-                                            <Text style={s.statLabel}>Labor Cost % of Revenue</Text>
+                                            <Text style={s.statLabel}>{t(language, 'laborCostPctOfRevenueLabel')}</Text>
                                             <Text style={s.statValue}>{assessment.laborProductivity.laborCostPctOfRevenue.toFixed(1)}%</Text>
                                         </View>
                                     </View>
                                     <Text style={s.laborFootnote}>
-                                        {assessment.laborProductivity.activeStaffCount} active staff · {assessment.laborProductivity.periodLabel}
+                                        {assessment.laborProductivity.activeStaffCount} {t(language, 'activeStaffLabel')} · {assessment.laborProductivity.periodLabel}
                                         {assessment.laborProductivity.note ? ` · ${assessment.laborProductivity.note}` : ''}
                                     </Text>
                                 </>

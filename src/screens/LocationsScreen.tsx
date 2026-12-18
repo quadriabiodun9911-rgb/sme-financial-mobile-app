@@ -8,12 +8,14 @@ import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
 import { Location } from '../types';
 import { canWriteBusinessData } from '../utils/rolePermissions';
+import { t } from '../utils/i18n';
 
 function AddEditForm({ initial, onSave, onCancel }: {
     initial?: Location;
     onSave: (name: string, address: string) => void;
     onCancel: () => void;
 }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const [name, setName] = useState(initial?.name ?? '');
     const [address, setAddress] = useState(initial?.address ?? '');
     // A fresh instance (and a fresh ref) mounts each time the form is
@@ -24,7 +26,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
     const savingRef = useRef(false);
     return (
         <View style={s.form}>
-            <Text style={s.formLabel}>Name</Text>
+            <Text style={s.formLabel}>{t(language, 'nameLabel')}</Text>
             <TextInput
                 style={s.input}
                 placeholder="e.g. Lagos Store"
@@ -33,7 +35,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
                 onChangeText={setName}
                 autoFocus
             />
-            <Text style={s.formLabel}>Address (optional)</Text>
+            <Text style={s.formLabel}>{t(language, 'addressOptionalLabel')}</Text>
             <TextInput
                 style={s.input}
                 placeholder="e.g. 14 Allen Avenue, Ikeja"
@@ -43,7 +45,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
             />
             <View style={s.formActions}>
                 <TouchableOpacity style={s.cancelBtn} onPress={onCancel}>
-                    <Text style={s.cancelBtnText}>Cancel</Text>
+                    <Text style={s.cancelBtnText}>{t(language, 'cancel')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[s.saveBtn, !name.trim() && { opacity: 0.5 }]}
@@ -54,7 +56,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
                     }}
                     disabled={!name.trim()}
                 >
-                    <Text style={s.saveBtnText}>Save</Text>
+                    <Text style={s.saveBtnText}>{t(language, 'save')}</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -62,7 +64,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
 }
 
 export default function LocationsScreen() {
-    const { locations, addLocation, updateLocation, selectedLocationId, setSelectedLocationId, navigate, userRole } = useApp();
+    const { locations, addLocation, updateLocation, selectedLocationId, setSelectedLocationId, navigate, userRole, language } = useApp() as ReturnType<typeof useApp>;
     const [adding, setAdding] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     // Opening a new branch (or editing/deactivating one) is a write action,
@@ -79,12 +81,12 @@ export default function LocationsScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 <TouchableOpacity onPress={() => navigate('settings')}>
-                    <Text style={s.backLink}>← Settings</Text>
+                    <Text style={s.backLink}>← {t(language, 'settings')}</Text>
                 </TouchableOpacity>
 
                 <View style={s.titleRow}>
                     <Icon name="map-pin" size={22} color={Colors.textPrimary} />
-                    <Text style={s.title}>Locations</Text>
+                    <Text style={s.title}>{t(language, 'locationsLabel')}</Text>
                 </View>
                 <Text style={s.subtitle}>
                     Your business's stores or branches. Tag transactions, invoices, and inventory with one to
@@ -94,7 +96,7 @@ export default function LocationsScreen() {
 
                 {locations.length === 0 && !adding && (
                     <View style={s.emptyCard}>
-                        <Text style={s.emptyTitle}>Still one location</Text>
+                        <Text style={s.emptyTitle}>{t(language, 'stillOneLocationTitle')}</Text>
                         <Text style={s.emptyText}>
                             Nothing changes until you add a second one. Add your stores here, then tag new
                             transactions/invoices/inventory with the right one as you go.
@@ -121,13 +123,13 @@ export default function LocationsScreen() {
                                         {!!loc.address && <Text style={s.locAddress}>{loc.address}</Text>}
                                     </View>
                                     {selectedLocationId === loc.id && (
-                                        <View style={s.activeBadge}><Text style={s.activeBadgeText}>Viewing</Text></View>
+                                        <View style={s.activeBadge}><Text style={s.activeBadgeText}>{t(language, 'viewingBadge')}</Text></View>
                                     )}
                                 </TouchableOpacity>
                                 {canManage && (
                                     <View style={s.cardActions}>
                                         <TouchableOpacity style={s.smallBtn} onPress={() => setEditingId(loc.id)}>
-                                            <Text style={s.smallBtnText}>Edit</Text>
+                                            <Text style={s.smallBtnText}>{t(language, 'edit')}</Text>
                                         </TouchableOpacity>
                                         <TouchableOpacity
                                             style={[s.smallBtn, s.deactivateBtn]}
@@ -140,7 +142,7 @@ export default function LocationsScreen() {
                                                 if (selectedLocationId === loc.id) setSelectedLocationId(null);
                                             }}
                                         >
-                                            <Text style={[s.smallBtnText, s.deactivateBtnText]}>Deactivate</Text>
+                                            <Text style={[s.smallBtnText, s.deactivateBtnText]}>{t(language, 'deactivateBtn')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 )}
@@ -160,24 +162,24 @@ export default function LocationsScreen() {
                     ) : (
                         <TouchableOpacity style={s.addBtn} onPress={() => setAdding(true)}>
                             <Icon name="plus" size={16} color={Colors.primary} />
-                            <Text style={s.addBtnText}>Add a location</Text>
+                            <Text style={s.addBtnText}>{t(language, 'addLocationBtn')}</Text>
                         </TouchableOpacity>
                     )
                 )}
 
                 {inactiveLocations.length > 0 && (
                     <>
-                        <Text style={s.sectionLabel}>DEACTIVATED</Text>
+                        <Text style={s.sectionLabel}>{t(language, 'deactivatedSectionLabel')}</Text>
                         {inactiveLocations.map(loc => (
                             <View key={loc.id} style={[s.card, s.cardInactive]}>
                                 <View style={s.cardRow}>
                                     <View style={{ flex: 1 }}>
                                         <Text style={[s.locName, s.locNameInactive]}>{loc.name}</Text>
-                                        <Text style={s.locAddress}>Past transactions/reports still show it — just hidden from new entries.</Text>
+                                        <Text style={s.locAddress}>{t(language, 'pastTransactionsStillShowText')}</Text>
                                     </View>
                                     {canManage && (
                                         <TouchableOpacity style={s.smallBtn} onPress={() => updateLocation(loc.id, { isActive: true })}>
-                                            <Text style={s.smallBtnText}>Reactivate</Text>
+                                            <Text style={s.smallBtnText}>{t(language, 'reactivateBtn')}</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>
