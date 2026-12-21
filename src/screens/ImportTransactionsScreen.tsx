@@ -26,6 +26,7 @@ import DataConfidenceBadge from '../components/DataConfidenceBadge';
 import { describeDataConfidenceTrend } from '../utils/dataConfidenceHistory';
 import AhaMomentFeedback from '../components/AhaMomentFeedback';
 import { canWriteBusinessData } from '../utils/rolePermissions';
+import { t, TranslationKey } from '../utils/i18n';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -339,14 +340,14 @@ function parseRows(raw: Record<string, string>[], industry?: string): {
 // path uses, so a scanned receipt lands in the identical review step
 // (flagged rows, category picker, dedup) instead of a separate flow.
 function rowsFromScan(transactions: ScannedTransaction[], industry?: string): ParsedRow[] {
-    const rows = transactions.map((t, i) => {
-        const { category, subCategory, flagged } = classifyByDescription(t.description, t.direction, industry);
+    const rows = transactions.map((tx, i) => {
+        const { category, subCategory, flagged } = classifyByDescription(tx.description, tx.direction, industry);
         return {
             id:          `scan_${Date.now()}_${i}`,
-            date:        parseDate(t.date),
-            description: t.description.trim() || 'Scanned transaction',
-            amount:      Math.abs(t.amount) || 0,
-            type:        t.direction,
+            date:        parseDate(tx.date),
+            description: tx.description.trim() || 'Scanned transaction',
+            amount:      Math.abs(tx.amount) || 0,
+            type:        tx.direction,
             category,
             subCategory,
             flagged,
@@ -358,35 +359,35 @@ function rowsFromScan(transactions: ScannedTransaction[], industry?: string): Pa
 
 // ─── Category options shown in the picker ────────────────────────────────────
 
-const CATEGORY_OPTIONS: { label: string; category: TxCategory; subCategory: string }[] = [
-    { label: '💰 Sales Revenue',     category: 'income',   subCategory: 'Sales Revenue' },
-    { label: '💰 Transfer Received', category: 'income',   subCategory: 'Transfer Received' },
-    { label: '💰 Other Income',      category: 'income',   subCategory: 'Other Income' },
-    { label: '📦 Cost of Goods',     category: 'cost',     subCategory: 'Cost of Goods' },
-    { label: '🏭 Payroll',           category: 'expense',  subCategory: 'Payroll' },
-    { label: '🏠 Rent',              category: 'expense',  subCategory: 'Rent' },
-    { label: '⚡ Utilities',         category: 'expense',  subCategory: 'Utilities' },
-    { label: '🌐 Internet',          category: 'expense',  subCategory: 'Internet' },
-    { label: '⛽ Fuel & Generator',  category: 'expense',  subCategory: 'Fuel & Generator' },
-    { label: '📢 Marketing',         category: 'expense',  subCategory: 'Marketing' },
-    { label: '🚗 Transport',         category: 'expense',  subCategory: 'Transport' },
-    { label: '🛍️ POS Purchase',      category: 'expense',  subCategory: 'POS Purchase' },
-    { label: '🏦 Bank Charges',      category: 'expense',  subCategory: 'Bank Charges' },
-    { label: '💳 Loan Repayment',    category: 'expense',  subCategory: 'Loan Repayment' },
-    { label: '📱 Other Expense',     category: 'expense',  subCategory: 'Other Expense' },
-    { label: '🏢 Asset Purchase',    category: 'asset',    subCategory: 'Asset Purchase' },
+const CATEGORY_OPTIONS: { emoji: string; labelKey: TranslationKey; category: TxCategory; subCategory: string }[] = [
+    { emoji: '💰', labelKey: 'importCatSalesRevenueLabel',     category: 'income',   subCategory: 'Sales Revenue' },
+    { emoji: '💰', labelKey: 'importCatTransferReceivedLabel', category: 'income',   subCategory: 'Transfer Received' },
+    { emoji: '💰', labelKey: 'importCatOtherIncomeLabel',      category: 'income',   subCategory: 'Other Income' },
+    { emoji: '📦', labelKey: 'importCatCostOfGoodsLabel',      category: 'cost',     subCategory: 'Cost of Goods' },
+    { emoji: '🏭', labelKey: 'importCatPayrollLabel',          category: 'expense',  subCategory: 'Payroll' },
+    { emoji: '🏠', labelKey: 'importCatRentLabel',             category: 'expense',  subCategory: 'Rent' },
+    { emoji: '⚡', labelKey: 'importCatUtilitiesLabel',        category: 'expense',  subCategory: 'Utilities' },
+    { emoji: '🌐', labelKey: 'importCatInternetLabel',         category: 'expense',  subCategory: 'Internet' },
+    { emoji: '⛽', labelKey: 'importCatFuelGeneratorLabel',    category: 'expense',  subCategory: 'Fuel & Generator' },
+    { emoji: '📢', labelKey: 'importCatMarketingLabel',        category: 'expense',  subCategory: 'Marketing' },
+    { emoji: '🚗', labelKey: 'importCatTransportLabel',        category: 'expense',  subCategory: 'Transport' },
+    { emoji: '🛍️', labelKey: 'importCatPosPurchaseLabel',      category: 'expense',  subCategory: 'POS Purchase' },
+    { emoji: '🏦', labelKey: 'importCatBankChargesLabel',      category: 'expense',  subCategory: 'Bank Charges' },
+    { emoji: '💳', labelKey: 'importCatLoanRepaymentLabel',    category: 'expense',  subCategory: 'Loan Repayment' },
+    { emoji: '📱', labelKey: 'importCatOtherExpenseLabel',     category: 'expense',  subCategory: 'Other Expense' },
+    { emoji: '🏢', labelKey: 'importCatAssetPurchaseLabel',    category: 'asset',    subCategory: 'Asset Purchase' },
     // A deliberate escape hatch: forcing a guess out of someone who genuinely
     // doesn't know what a line item was leads to bad data (wrong category
     // silently treated as certain). This imports it safely as Uncategorized
     // instead of blocking the whole import or teaching the auto-categoriser
     // a wrong pattern — it can be fixed later from the Transactions screen.
-    { label: '🤷 Not sure — skip for now', category: 'unknown', subCategory: 'Uncategorized' },
+    { emoji: '🤷', labelKey: 'importCatNotSureSkipLabel', category: 'unknown', subCategory: 'Uncategorized' },
 ];
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function ImportTransactionsScreen() {
-    const { navigate, goBack, addTransaction, transactions, invoices, finance, settings, loans, inventory, assets, navParams, userRole, dataConfidenceHistory } = useApp();
+    const { navigate, goBack, addTransaction, transactions, invoices, finance, settings, loans, inventory, assets, navParams, userRole, dataConfidenceHistory, language } = useApp() as ReturnType<typeof useApp>;
     // external_accountant is allowed onto this screen (reporting visibility),
     // but is documented as read-only everywhere -- canWriteBusinessData
     // excludes it, same as ReconciliationScreen/GeneralLedgerScreen's own gate.
@@ -455,8 +456,8 @@ export default function ImportTransactionsScreen() {
     useEffect(() => {
         if (!skipToDiagnosis) return;
         setImported(transactions.length);
-        setImportedIn(transactions.filter(t => t.type === 'income').reduce((s, t) => s + (t.amount || 0), 0));
-        setImportedOut(transactions.filter(t => t.type === 'expense').reduce((s, t) => s + (t.amount || 0), 0));
+        setImportedIn(transactions.filter(tx => tx.type === 'income').reduce((s, tx) => s + (tx.amount || 0), 0));
+        setImportedOut(transactions.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (tx.amount || 0), 0));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -838,7 +839,7 @@ export default function ImportTransactionsScreen() {
             confirmAction(
                 `${brokenAmount.length} transaction${brokenAmount.length > 1 ? 's' : ''} ${brokenAmount.length > 1 ? "couldn't" : "didn't"} parse an amount`,
                 `Tap ${brokenAmount.length > 1 ? 'them' : 'it'} above to fix the amount, or skip ${brokenAmount.length > 1 ? 'them' : 'it'} and import the rest now.`,
-                'Skip & Import Rest',
+                t(language, 'skipAndImportRestBtn'),
                 () => setRows(prev => prev.filter(r => !(r.amountFlagged && r.amount <= 0))),
                 false,
             );
@@ -857,7 +858,7 @@ export default function ImportTransactionsScreen() {
             confirmAction(
                 `${flagged.length} transaction${flagged.length > 1 ? 's' : ''} still need${flagged.length > 1 ? '' : 's'} a category`,
                 `You can import now anyway — ${flagged.length > 1 ? 'they' : 'it'} will be saved as "Uncategorized" and you can fix ${flagged.length > 1 ? 'them' : 'it'} anytime from Transactions.`,
-                'Import Anyway',
+                t(language, 'importAnywayBtn'),
                 () => {
                     const resolved = rows.map(r =>
                         r.flagged ? { ...r, category: 'unknown' as TxCategory, subCategory: 'Uncategorized', flagged: false } : r
@@ -904,14 +905,14 @@ export default function ImportTransactionsScreen() {
             <ScrollView style={styles.container} contentContainerStyle={styles.content}>
                 <View style={styles.header}>
                     <TouchableOpacity onPress={() => { if (!goBack()) navigate('dashboard'); }}>
-                        <Text style={styles.backBtn}>← Back</Text>
+                        <Text style={styles.backBtn}>{t(language, 'backArrow')}</Text>
                     </TouchableOpacity>
-                    <Text style={styles.title}>Import Bank Statement</Text>
+                    <Text style={styles.title}>{t(language, 'importBankStatementTitle')}</Text>
                 </View>
 
                 {/* How to export guide */}
                 <View style={styles.card}>
-                    <Text style={styles.cardTitle}>How to export your statement</Text>
+                    <Text style={styles.cardTitle}>{t(language, 'howToExportStatementTitle')}</Text>
                     {[
                         { bank: 'GTBank',     steps: 'Internet banking → Accounts → Statement → Export → CSV' },
                         { bank: 'Access',     steps: 'Internet banking → History → Download → Excel' },
@@ -928,7 +929,7 @@ export default function ImportTransactionsScreen() {
                 </View>
 
                 <View style={styles.card}>
-                    <Text style={styles.cardTitle}>Supported formats</Text>
+                    <Text style={styles.cardTitle}>{t(language, 'supportedFormatsTitle')}</Text>
                     <View style={styles.supportedRow}>
                         <Icon name="check" size={13} color={Colors.income} />
                         <Text style={styles.supportedText}>CSV  (.csv)</Text>
@@ -947,11 +948,11 @@ export default function ImportTransactionsScreen() {
                     </View>
                     <View style={styles.supportedRow}>
                         <Icon name="check" size={13} color={Colors.income} />
-                        <Text style={styles.supportedText}>Works with all Nigerian banks</Text>
+                        <Text style={styles.supportedText}>{t(language, 'worksWithAllNigerianBanksText')}</Text>
                     </View>
                     <View style={styles.supportedRow}>
                         <Icon name="check" size={13} color={Colors.income} />
-                        <Text style={styles.supportedText}>Processed on your device — never uploaded</Text>
+                        <Text style={styles.supportedText}>{t(language, 'processedOnDeviceNeverUploadedText')}</Text>
                     </View>
                 </View>
 
@@ -959,7 +960,7 @@ export default function ImportTransactionsScreen() {
                     <View style={styles.iosGuideCard}>
                         <View style={styles.iosGuideTitleRow}>
                             <Icon name="smartphone" size={16} color={Colors.textPrimary} />
-                            <Text style={styles.iosGuideTitle}>iPhone tip</Text>
+                            <Text style={styles.iosGuideTitle}>{t(language, 'iphoneTipTitle')}</Text>
                         </View>
                         <Text style={styles.iosGuideText}>
                             1. Open your bank's website or app and download your statement as <Text style={styles.bold}>Excel or CSV</Text>.{'\n'}
@@ -987,7 +988,7 @@ export default function ImportTransactionsScreen() {
                         : (
                             <View style={styles.primaryBtnContent}>
                                 <Icon name="upload" size={16} color="#fff" />
-                                <Text style={styles.primaryBtnText}>Choose file (CSV, TXT, Excel or PDF)</Text>
+                                <Text style={styles.primaryBtnText}>{t(language, 'chooseFileBtn')}</Text>
                             </View>
                         )
                     }
@@ -995,7 +996,7 @@ export default function ImportTransactionsScreen() {
 
                 <View style={styles.orDivider}>
                     <View style={styles.orLine} />
-                    <Text style={styles.orText}>OR SCAN A PHOTO</Text>
+                    <Text style={styles.orText}>{t(language, 'orScanPhotoDivider')}</Text>
                     <View style={styles.orLine} />
                 </View>
                 <Text style={styles.scanHint}>
@@ -1013,7 +1014,7 @@ export default function ImportTransactionsScreen() {
                             : (
                                 <View style={styles.primaryBtnContent}>
                                     <Icon name="camera" size={16} color={Colors.primary} />
-                                    <Text style={styles.secondaryBtnText}>Scan with Camera</Text>
+                                    <Text style={styles.secondaryBtnText}>{t(language, 'scanWithCameraBtn')}</Text>
                                 </View>
                             )
                         }
@@ -1025,7 +1026,7 @@ export default function ImportTransactionsScreen() {
                     >
                         <View style={styles.primaryBtnContent}>
                             <Icon name="image" size={16} color={Colors.primary} />
-                            <Text style={styles.secondaryBtnText}>Upload a Photo</Text>
+                            <Text style={styles.secondaryBtnText}>{t(language, 'uploadPhotoBtn')}</Text>
                         </View>
                     </TouchableOpacity>
                 </View>
@@ -1048,11 +1049,11 @@ export default function ImportTransactionsScreen() {
                 </View>
                 <Text style={styles.doneTitle}>
                     {skipToDiagnosis
-                        ? diagnosisSource === 'guest' ? "Here's your Business Health check" : 'Your Quick Health Check results'
+                        ? diagnosisSource === 'guest' ? t(language, 'businessHealthCheckHeadingText') : t(language, 'quickHealthCheckResultsTitle')
                         : `${imported} transaction${imported !== 1 ? 's' : ''} imported`}
                 </Text>
                 <Text style={styles.doneSub}>
-                    {skipToDiagnosis ? 'Based on the numbers you just gave us.' : 'Your dashboard and reports have been updated.'}
+                    {skipToDiagnosis ? t(language, 'basedOnNumbersGivenText') : t(language, 'dashboardReportsUpdatedText')}
                 </Text>
                 {duplicatesSkipped > 0 && (
                     <Text style={styles.doneSkippedNote}>
@@ -1066,7 +1067,7 @@ export default function ImportTransactionsScreen() {
                     what "3 transactions imported" actually added up to. */}
                 {imported > 0 && (importedIn + importedOut) > 0 && (
                     <View style={styles.flowBreakdownCard}>
-                        <Text style={styles.flowBreakdownTitle}>{skipToDiagnosis ? 'Money in vs money out' : 'From this upload'}</Text>
+                        <Text style={styles.flowBreakdownTitle}>{skipToDiagnosis ? t(language, 'moneyInVsMoneyOutTitle') : t(language, 'fromThisUploadTitle')}</Text>
                         <View style={styles.flowBar}>
                             {importedIn > 0 && (
                                 <View style={[styles.flowBarSegment, { flex: importedIn, backgroundColor: Colors.income }]} />
@@ -1079,21 +1080,21 @@ export default function ImportTransactionsScreen() {
                             <View style={styles.flowItem}>
                                 <View style={styles.flowItemHeader}>
                                     <View style={[styles.flowDot, { backgroundColor: Colors.income }]} />
-                                    <Text style={styles.flowItemLabel}>Money in</Text>
+                                    <Text style={styles.flowItemLabel}>{t(language, 'moneyInLabel')}</Text>
                                 </View>
                                 <Text style={[styles.flowItemValue, { color: Colors.income }]}>{fmt(importedIn)}</Text>
                                 <Text style={styles.flowItemPct}>
-                                    {Math.round((importedIn / (importedIn + importedOut)) * 100)}% of total
+                                    {Math.round((importedIn / (importedIn + importedOut)) * 100)}% {t(language, 'ofTotalSuffix')}
                                 </Text>
                             </View>
                             <View style={styles.flowItem}>
                                 <View style={styles.flowItemHeader}>
                                     <View style={[styles.flowDot, { backgroundColor: '#ef4444' }]} />
-                                    <Text style={styles.flowItemLabel}>Money out</Text>
+                                    <Text style={styles.flowItemLabel}>{t(language, 'moneyOutLabel')}</Text>
                                 </View>
                                 <Text style={[styles.flowItemValue, { color: '#ef4444' }]}>{fmt(importedOut)}</Text>
                                 <Text style={styles.flowItemPct}>
-                                    {Math.round((importedOut / (importedIn + importedOut)) * 100)}% of total
+                                    {Math.round((importedOut / (importedIn + importedOut)) * 100)}% {t(language, 'ofTotalSuffix')}
                                 </Text>
                             </View>
                         </View>
@@ -1109,7 +1110,7 @@ export default function ImportTransactionsScreen() {
                     <>
                         <View style={styles.diagnosisPreviewCard}>
                             <View style={styles.diagnosisPreviewHeader}>
-                                <Text style={styles.diagnosisPreviewLabel}>Business health, based on this data</Text>
+                                <Text style={styles.diagnosisPreviewLabel}>{t(language, 'businessHealthBasedOnDataLabel')}</Text>
                                 <View style={[styles.diagnosisPreviewBadge, { backgroundColor: healthColor + '22' }]}>
                                     <Text style={[styles.diagnosisPreviewScore, { color: healthColor }]}>{diagnosis.overallHealth}/100</Text>
                                 </View>
@@ -1152,16 +1153,16 @@ export default function ImportTransactionsScreen() {
                     on FinancialAssessmentScreen, right after the data that
                     powers it just arrived. */}
                 <TouchableOpacity style={[styles.primaryBtn, { marginTop: 20, width: 280 }]} onPress={() => navigate('financial-assessment')}>
-                    <Text style={styles.primaryBtnText}>Get Your Free Business Health Audit →</Text>
+                    <Text style={styles.primaryBtnText}>{t(language, 'getFreeBusinessHealthAuditBtn')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.ghostBtn, { marginTop: 4 }]} onPress={() => navigate('action-tracker')}>
-                    <Text style={styles.ghostBtnText}>See Recommended Actions</Text>
+                    <Text style={styles.ghostBtnText}>{t(language, 'seeRecommendedActionsBtn')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.ghostBtn} onPress={() => navigate('transactions')}>
-                    <Text style={styles.ghostBtnText}>View Transactions</Text>
+                    <Text style={styles.ghostBtnText}>{t(language, 'viewTransactionsBtn')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.ghostBtn} onPress={() => { importingRef.current = false; setStep('upload'); setRows([]); setError(''); setSkippedNote(''); setScanWarning(''); setOpeningBalance(undefined); setClosingBalance(undefined); setDuplicatesSkipped(0); }}>
-                    <Text style={styles.ghostBtnText}>{skipToDiagnosis ? 'Upload a bank statement for a fuller picture' : 'Import another file'}</Text>
+                    <Text style={styles.ghostBtnText}>{skipToDiagnosis ? t(language, 'uploadStatementFullerPictureBtn') : t(language, 'importAnotherFileBtn')}</Text>
                 </TouchableOpacity>
             </ScrollView>
         );
@@ -1175,10 +1176,10 @@ export default function ImportTransactionsScreen() {
             {/* Fixed header */}
             <View style={styles.previewHeader}>
                 <TouchableOpacity onPress={() => { importingRef.current = false; setStep('upload'); setRows([]); setScanWarning(''); }}>
-                    <Text style={styles.backBtn}>← Back</Text>
+                    <Text style={styles.backBtn}>{t(language, 'backArrow')}</Text>
                 </TouchableOpacity>
                 <View style={{ flex: 1 }}>
-                    <Text style={styles.previewTitle}>{rows.length} transactions found</Text>
+                    <Text style={styles.previewTitle}>{rows.length} {t(language, 'transactionsFoundSuffix')}</Text>
                     {duplicateCount > 0 && (
                         <View style={styles.noteRow}>
                             <Icon name="alert-triangle" size={12} color="#ef4444" />
@@ -1190,7 +1191,7 @@ export default function ImportTransactionsScreen() {
                     {flaggedRows.length > 0 && (
                         <View style={styles.noteRow}>
                             <Icon name="alert-triangle" size={12} color="#f59e0b" />
-                            <Text style={styles.flaggedNote}>{flaggedRows.length} need a category — tap to fix</Text>
+                            <Text style={styles.flaggedNote}>{flaggedRows.length} {t(language, 'needCategoryTapToFixSuffix')}</Text>
                         </View>
                     )}
                     {!!skippedNote && (
@@ -1213,24 +1214,24 @@ export default function ImportTransactionsScreen() {
                 <View style={styles.summaryItem}>
                     <Text style={styles.summaryVal}>{fmt(totalIn)}</Text>
                     <Text style={styles.summaryLabel}>
-                        Income{(totalIn + totalOut) > 0 ? ` · ${Math.round((totalIn / (totalIn + totalOut)) * 100)}%` : ''}
+                        {t(language, 'totalIncome')}{(totalIn + totalOut) > 0 ? ` · ${Math.round((totalIn / (totalIn + totalOut)) * 100)}%` : ''}
                     </Text>
                 </View>
                 <View style={styles.summaryItem}>
                     <Text style={[styles.summaryVal, { color: '#ef4444' }]}>{fmt(totalOut)}</Text>
                     <Text style={styles.summaryLabel}>
-                        Expenses{(totalIn + totalOut) > 0 ? ` · ${Math.round((totalOut / (totalIn + totalOut)) * 100)}%` : ''}
+                        {t(language, 'totalExpenses')}{(totalIn + totalOut) > 0 ? ` · ${Math.round((totalOut / (totalIn + totalOut)) * 100)}%` : ''}
                     </Text>
                 </View>
                 <View style={styles.summaryItem}>
                     <Text style={styles.summaryVal}>{incomeRows.length + expenseRows.length}</Text>
-                    <Text style={styles.summaryLabel}>Rows</Text>
+                    <Text style={styles.summaryLabel}>{t(language, 'rowsLabel')}</Text>
                 </View>
                 <View style={styles.summaryItem}>
                     <Text style={[styles.summaryVal, flaggedRows.length > 0 ? { color: '#f59e0b' } : {}]}>
                         {flaggedRows.length}
                     </Text>
-                    <Text style={styles.summaryLabel}>Flagged</Text>
+                    <Text style={styles.summaryLabel}>{t(language, 'flaggedLabel')}</Text>
                 </View>
             </View>
 
@@ -1243,14 +1244,14 @@ export default function ImportTransactionsScreen() {
                         <Text style={styles.summaryVal}>
                             {openingBalance !== undefined ? fmt(openingBalance) : '—'}
                         </Text>
-                        <Text style={styles.summaryLabel}>Started with</Text>
+                        <Text style={styles.summaryLabel}>{t(language, 'startedWithLabel')}</Text>
                     </View>
                     <Text style={styles.balanceArrow}>→</Text>
                     <View style={styles.summaryItem}>
                         <Text style={styles.summaryVal}>
                             {closingBalance !== undefined ? fmt(closingBalance) : '—'}
                         </Text>
-                        <Text style={styles.summaryLabel}>Ended with</Text>
+                        <Text style={styles.summaryLabel}>{t(language, 'endedWithLabel')}</Text>
                     </View>
                 </View>
             )}
@@ -1265,7 +1266,7 @@ export default function ImportTransactionsScreen() {
                 <View style={styles.balanceDiscrepancyBanner}>
                     <Icon name="alert-triangle" size={16} color={Colors.expense} />
                     <View style={{ flex: 1 }}>
-                        <Text style={styles.balanceDiscrepancyTitle}>⚠️ Data discrepancy detected</Text>
+                        <Text style={styles.balanceDiscrepancyTitle}>{t(language, 'dataDiscrepancyDetectedTitle')}</Text>
                         <Text style={styles.balanceDiscrepancyText}>
                             We found a {fmt(Math.abs(balanceCheck.discrepancy))} difference between what these
                             transactions add up to ({fmt(balanceCheck.expectedClosing)}) and the closing balance
@@ -1293,14 +1294,14 @@ export default function ImportTransactionsScreen() {
                             <Text style={styles.txDesc} numberOfLines={1}>{r.description}</Text>
                             <TouchableOpacity onPress={() => setPickerRow(r.id)} activeOpacity={0.7}>
                                 <Text style={[styles.txCat, r.flagged && styles.txCatFlagged]}>
-                                    {r.flagged ? '⚠️ Tap to categorise' : `${r.type === 'income' ? '💰' : '📤'} ${r.subCategory} ▾`}
+                                    {r.flagged ? t(language, 'tapToCategoriseText') : `${r.type === 'income' ? '💰' : '📤'} ${r.subCategory} ▾`}
                                 </Text>
                             </TouchableOpacity>
                             {r.amountFlagged && (
-                                <Text style={styles.txAmountWarning}>⚠️ Unusually large — tap the amount to check it</Text>
+                                <Text style={styles.txAmountWarning}>{t(language, 'unusuallyLargeTapToCheckText')}</Text>
                             )}
                             {isDuplicate && (
-                                <Text style={styles.txDuplicateWarning}>⚠️ Already in your records — won't be added again</Text>
+                                <Text style={styles.txDuplicateWarning}>{t(language, 'alreadyInRecordsWontBeAddedText')}</Text>
                             )}
                         </View>
                         <View style={styles.txRight}>
@@ -1329,7 +1330,7 @@ export default function ImportTransactionsScreen() {
                             {duplicateCount === 0
                                 ? `Import ${rows.length} transaction${rows.length !== 1 ? 's' : ''}`
                                 : duplicateCount === rows.length
-                                    ? 'All transactions already recorded — nothing new to import'
+                                    ? t(language, 'allTransactionsAlreadyRecordedText')
                                     : `Import ${rows.length - duplicateCount} new transaction${rows.length - duplicateCount !== 1 ? 's' : ''} (${duplicateCount} duplicate${duplicateCount !== 1 ? 's' : ''} skipped)`}
                         </Text>
                     </TouchableOpacity>
@@ -1340,7 +1341,7 @@ export default function ImportTransactionsScreen() {
             <Modal visible={!!pickerRow} transparent animationType="slide" onRequestClose={() => { setPickerRow(null); setCustomCategoryLabel(''); }}>
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setPickerRow(null); setCustomCategoryLabel(''); }}>
                     <View style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
-                        <Text style={styles.modalTitle}>Select Category</Text>
+                        <Text style={styles.modalTitle}>{t(language, 'selectCategoryTitle')}</Text>
                         <ScrollView>
                             {CATEGORY_OPTIONS.map(opt => (
                                 <TouchableOpacity
@@ -1348,7 +1349,7 @@ export default function ImportTransactionsScreen() {
                                     style={styles.catOption}
                                     onPress={() => pickerRow && applyCategory(pickerRow, opt)}
                                 >
-                                    <Text style={styles.catOptionText}>{opt.label}</Text>
+                                    <Text style={styles.catOptionText}>{opt.emoji} {t(language, opt.labelKey)}</Text>
                                 </TouchableOpacity>
                             ))}
                         </ScrollView>
@@ -1364,7 +1365,7 @@ export default function ImportTransactionsScreen() {
                             disabled={!customCategoryLabel.trim()}
                             onPress={() => pickerRow && applyCustomCategoryLabel(pickerRow, customCategoryLabel)}
                         >
-                            <Text style={styles.amountEditSaveBtnText}>Use This Category</Text>
+                            <Text style={styles.amountEditSaveBtnText}>{t(language, 'useThisCategoryBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 </TouchableOpacity>
@@ -1374,7 +1375,7 @@ export default function ImportTransactionsScreen() {
             <Modal visible={!!editAmountRow} transparent animationType="slide" onRequestClose={() => setEditAmountRow(null)}>
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setEditAmountRow(null)}>
                     <TouchableOpacity activeOpacity={1} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
-                        <Text style={styles.modalTitle}>Correct Amount</Text>
+                        <Text style={styles.modalTitle}>{t(language, 'correctAmountTitle')}</Text>
                         <Text style={styles.amountEditHint}>
                             If this looks wrong (e.g. far bigger than the rest of the statement), fix it here or remove the row instead.
                         </Text>
@@ -1386,7 +1387,7 @@ export default function ImportTransactionsScreen() {
                             autoFocus
                         />
                         <TouchableOpacity style={styles.amountEditSaveBtn} onPress={saveAmountEdit}>
-                            <Text style={styles.amountEditSaveBtnText}>Save Amount</Text>
+                            <Text style={styles.amountEditSaveBtnText}>{t(language, 'saveAmountBtn')}</Text>
                         </TouchableOpacity>
                     </TouchableOpacity>
                 </TouchableOpacity>

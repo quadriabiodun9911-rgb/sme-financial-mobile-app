@@ -5,6 +5,7 @@ import {
     Animated, Easing,
 } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t, TranslationKey } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
@@ -47,16 +48,16 @@ const GOAL_TYPE_SOLUTION: Record<GoalType, ImpactSource> = {
     custom: 'expense',
 };
 
-const GOAL_TYPES: { type: GoalType; label: string; icon: IconName; description: string }[] = [
-    { type: 'revenue_growth', label: 'Increase Revenue', icon: 'trending-up', description: 'Grow total income to a target amount' },
-    { type: 'margin_improvement', label: 'Improve Margin', icon: 'percent', description: 'Raise profit margin to a target percentage' },
-    { type: 'cost_reduction', label: 'Reduce Costs', icon: 'scissors', description: 'Cut total operating expenses' },
-    { type: 'cash_reserve', label: 'Build Cash Reserve', icon: 'save', description: 'Grow cash balance to a target amount' },
-    { type: 'reduce_overdue_ar', label: 'Clear Overdue AR', icon: 'clipboard', description: 'Collect all outstanding receivables' },
-    { type: 'customer_concentration', label: 'Diversify Customers', icon: 'users', description: "Cap any single customer's share of revenue" },
-    { type: 'supplier_concentration', label: 'Diversify Suppliers', icon: 'truck', description: "Cap any single supplier's share of spend" },
-    { type: 'customer_frequency', label: 'Rebuild Repeat Purchases', icon: 'users', description: 'Get returning customers buying as often as they used to' },
-    { type: 'custom', label: 'Custom Goal', icon: 'target', description: 'Define your own financial milestone' },
+const GOAL_TYPES: { type: GoalType; labelKey: TranslationKey; icon: IconName; descriptionKey: TranslationKey }[] = [
+    { type: 'revenue_growth', labelKey: 'goalTypeRevenueGrowthLabel', icon: 'trending-up', descriptionKey: 'goalTypeRevenueGrowthDesc' },
+    { type: 'margin_improvement', labelKey: 'goalTypeMarginImprovementLabel', icon: 'percent', descriptionKey: 'goalTypeMarginImprovementDesc' },
+    { type: 'cost_reduction', labelKey: 'goalTypeCostReductionLabel', icon: 'scissors', descriptionKey: 'goalTypeCostReductionDesc' },
+    { type: 'cash_reserve', labelKey: 'goalTypeCashReserveLabel', icon: 'save', descriptionKey: 'goalTypeCashReserveDesc' },
+    { type: 'reduce_overdue_ar', labelKey: 'goalTypeReduceOverdueArLabel', icon: 'clipboard', descriptionKey: 'goalTypeReduceOverdueArDesc' },
+    { type: 'customer_concentration', labelKey: 'goalTypeCustomerConcentrationLabel', icon: 'users', descriptionKey: 'goalTypeCustomerConcentrationDesc' },
+    { type: 'supplier_concentration', labelKey: 'goalTypeSupplierConcentrationLabel', icon: 'truck', descriptionKey: 'goalTypeSupplierConcentrationDesc' },
+    { type: 'customer_frequency', labelKey: 'goalTypeCustomerFrequencyLabel', icon: 'users', descriptionKey: 'goalTypeCustomerFrequencyDesc' },
+    { type: 'custom', labelKey: 'goalTypeCustomLabel', icon: 'target', descriptionKey: 'goalTypeCustomDesc' },
 ];
 
 const STATUS_COLORS: Record<FinancialGoal['status'], string> = {
@@ -66,27 +67,42 @@ const STATUS_COLORS: Record<FinancialGoal['status'], string> = {
     off_track: Colors.expense,
 };
 
-const STATUS_LABELS: Record<FinancialGoal['status'], string> = {
-    achieved: 'Achieved',
-    on_track: 'On Track',
-    at_risk: 'At Risk',
-    off_track: 'Off Track',
+const STATUS_LABEL_KEY: Record<FinancialGoal['status'], TranslationKey> = {
+    achieved: 'goalStatusAchievedLabel',
+    on_track: 'onTrack',
+    at_risk: 'atRisk',
+    off_track: 'offTrack',
 };
 
 const PRIORITY_COLORS = { high: Colors.expense, medium: Colors.warning, low: Colors.textMuted };
+const PRIORITY_LABEL_KEY: Record<'high' | 'medium' | 'low', TranslationKey> = {
+    high: 'goalPriorityHighLabel', medium: 'goalPriorityMediumLabel', low: 'goalPriorityLowLabel',
+};
 
 const FEASIBILITY_COLORS: Record<string, string> = { easy: Colors.income, medium: Colors.warning, difficult: Colors.expense };
+const FEASIBILITY_LABEL_KEY: Record<string, TranslationKey> = {
+    easy: 'goalFeasibilityEasyLabel', medium: 'goalFeasibilityMediumLabel', difficult: 'goalFeasibilityDifficultLabel',
+};
 
 const READINESS_BAND_COLORS: Record<string, string> = { Strong: Colors.income, Moderate: Colors.warning, Weak: Colors.expense };
+const READINESS_BAND_LABEL_KEY: Record<string, TranslationKey> = {
+    Strong: 'goalReadinessStrongLabel', Moderate: 'goalReadinessModerateLabel', Weak: 'goalReadinessWeakLabel',
+};
 
 const RISK_SEVERITY_COLORS: Record<GoalRiskSeverity, string> = { high: Colors.expense, medium: Colors.warning, low: Colors.textMuted };
+const RISK_SEVERITY_LABEL_KEY: Record<GoalRiskSeverity, TranslationKey> = {
+    high: 'goalRiskHighLabel', medium: 'goalRiskMediumLabel', low: 'goalRiskLowLabel',
+};
 
 const ALIGNMENT_STATUS_COLORS: Record<string, string> = { aligned: Colors.income, budget_too_high: Colors.expense, no_active_budget: Colors.warning };
+const ALIGNMENT_STATUS_LABEL_KEY: Record<string, TranslationKey> = {
+    aligned: 'goalAlignedLabel', budget_too_high: 'goalNotAlignedLabel', no_active_budget: 'goalNoBudgetSetLabel',
+};
 
-const APPROACH_LABEL: Record<'revenue-focused' | 'expense-focused' | 'hybrid', string> = {
-    'revenue-focused': 'Revenue-Focused',
-    'expense-focused': 'Expense-Focused',
-    hybrid: 'Hybrid',
+const APPROACH_LABEL_KEY: Record<'revenue-focused' | 'expense-focused' | 'hybrid', TranslationKey> = {
+    'revenue-focused': 'goalApproachRevenueFocusedLabel',
+    'expense-focused': 'goalApproachExpenseFocusedLabel',
+    hybrid: 'goalApproachHybridLabel',
 };
 const APPROACH_ICON: Record<'revenue-focused' | 'expense-focused' | 'hybrid', IconName> = {
     'revenue-focused': 'trending-up',
@@ -95,7 +111,7 @@ const APPROACH_ICON: Record<'revenue-focused' | 'expense-focused' | 'hybrid', Ic
 };
 
 export default function GoalsScreen() {
-    const { goals, addGoal, deleteGoal, updateGoal, finance, transactions, invoices, settings, navParams, navigate, setCurrentScreen, loans, inventory, budgets, assets, userRole, isDemoMode } = useApp();
+    const { goals, addGoal, deleteGoal, updateGoal, finance, transactions, invoices, settings, navParams, navigate, setCurrentScreen, loans, inventory, budgets, assets, userRole, isDemoMode, language } = useApp() as ReturnType<typeof useApp>;
     const canDelete = canDeleteRecords(userRole);
     // Reentrancy guard for Create/Save-changes -- a fast double-tap before
     // the modal closes would otherwise call addGoal/updateGoal twice with
@@ -334,8 +350,8 @@ export default function GoalsScreen() {
         const meta = GOAL_TYPES.find(g => g.type === type)!;
         const defaults = goalDefaults(type, finance, settings, transactions, loans);
         setForm({
-            title: overrides?.title ?? defaults.title ?? meta.label,
-            description: overrides?.description ?? defaults.description ?? meta.description,
+            title: overrides?.title ?? defaults.title ?? t(language, meta.labelKey),
+            description: overrides?.description ?? defaults.description ?? t(language, meta.descriptionKey),
             // != null (not truthy) -- a legitimate default target of exactly 0
             // (reduce_overdue_ar's "eliminate all overdue AR" is always 0;
             // customer_frequency falls back to 0 when there's no detectable
@@ -455,8 +471,8 @@ export default function GoalsScreen() {
 
     const daysRemaining = (deadline: string) => {
         const d = daysUntilDeadline(deadline);
-        if (d < 0) return 'Overdue';
-        if (d === 0) return 'Due today';
+        if (d < 0) return t(language, 'overdue');
+        if (d === 0) return t(language, 'goalDueTodayLabel');
         return `${d} day${d !== 1 ? 's' : ''} left`;
     };
 
@@ -471,7 +487,7 @@ export default function GoalsScreen() {
             <Header />
             <ScrollView style={styles.scroll}>
                 <View style={styles.pad}>
-                    <Text style={styles.title}>Your Goals</Text>
+                    <Text style={styles.title}>{t(language, 'financialGoals')}</Text>
                     <Text style={styles.subtitle}>
                         Set a measurable target, and know — daily, not just at the end — whether you're actually getting closer, with a personalised strategy to help you get there.
                     </Text>
@@ -482,7 +498,7 @@ export default function GoalsScreen() {
                             <View style={styles.emptyIcon}>
                                 <Icon name="target" size={36} color={Colors.textMuted} />
                             </View>
-                            <Text style={styles.emptyTitle}>No goals yet</Text>
+                            <Text style={styles.emptyTitle}>{t(language, 'goalsEmptyTitle')}</Text>
                             <Text style={styles.emptyText}>
                                 Add your first goal below. The app will analyse your financials and generate a step-by-step strategy to help you achieve it.
                             </Text>
@@ -497,6 +513,7 @@ export default function GoalsScreen() {
                                     currency={currency}
                                     daysRemaining={daysRemaining(goal.deadline)}
                                     feasibility={feasibilityByGoalId[goal.id]}
+                                    language={language}
                                     onPlan={handlePlanGoal}
                                     onEdit={openEditModal}
                                     onDelete={canDelete ? handleDelete : undefined}
@@ -510,13 +527,14 @@ export default function GoalsScreen() {
                             {/* Achieved goals */}
                             {achievedGoals.length > 0 && (
                                 <>
-                                    <Text style={styles.achievedHeader}>Achieved Goals</Text>
+                                    <Text style={styles.achievedHeader}>{t(language, 'goalsAchievedHeader')}</Text>
                                     {achievedGoals.map(goal => (
                                         <GoalCard
                                             key={goal.id}
                                             goal={goal}
                                             currency={currency}
                                             daysRemaining={daysRemaining(goal.deadline)}
+                                            language={language}
                                             onPlan={handlePlanGoal}
                                             onEdit={openEditModal}
                                             onDelete={canDelete ? handleDelete : undefined}
@@ -528,7 +546,7 @@ export default function GoalsScreen() {
                     )}
 
                     {/* Add Goal */}
-                    <Text style={styles.sectionTitle}>Add a New Goal</Text>
+                    <Text style={styles.sectionTitle}>{t(language, 'goalsAddNewSectionTitle')}</Text>
                     <View style={styles.typeGrid}>
                         {GOAL_TYPES.map(gt => (
                             <TouchableOpacity
@@ -539,8 +557,8 @@ export default function GoalsScreen() {
                                 <View style={styles.typeIcon}>
                                     <Icon name={gt.icon} size={22} color={Colors.primary} />
                                 </View>
-                                <Text style={styles.typeLabel}>{gt.label}</Text>
-                                <Text style={styles.typeDesc}>{gt.description}</Text>
+                                <Text style={styles.typeLabel}>{t(language, gt.labelKey)}</Text>
+                                <Text style={styles.typeDesc}>{t(language, gt.descriptionKey)}</Text>
                             </TouchableOpacity>
                         ))}
                     </View>
@@ -556,35 +574,35 @@ export default function GoalsScreen() {
                             <View style={styles.modalTitleRow}>
                                 {selectedType && <Icon name={GOAL_TYPES.find(g => g.type === selectedType)!.icon} size={18} color={Colors.textPrimary} />}
                                 <Text style={styles.modalTitle}>
-                                    {GOAL_TYPES.find(g => g.type === selectedType)?.label}
+                                    {(() => { const gt = GOAL_TYPES.find(g => g.type === selectedType); return gt ? t(language, gt.labelKey) : ''; })()}
                                 </Text>
                             </View>
 
-                            <FieldLabel>Goal Title</FieldLabel>
+                            <FieldLabel>{t(language, 'goalFieldTitleLabel')}</FieldLabel>
                             <TextInput style={styles.input} value={form.title} onChangeText={v => setForm(f => ({ ...f, title: v }))} placeholder="e.g. Grow revenue to $200k" placeholderTextColor={Colors.muted} />
 
-                            <FieldLabel>Description (optional)</FieldLabel>
+                            <FieldLabel>{t(language, 'goalFieldDescriptionLabel')}</FieldLabel>
                             <TextInput style={[styles.input, { height: 70 }]} value={form.description} onChangeText={v => setForm(f => ({ ...f, description: v }))} placeholder="Why this goal matters..." placeholderTextColor={Colors.muted} multiline />
 
                             {selectedType && PCT_TYPES.includes(selectedType) && (
                                 <>
-                                    <FieldLabel>% Target (e.g. 20 for 20%)</FieldLabel>
+                                    <FieldLabel>{t(language, 'goalFieldPercentTargetLabel')}</FieldLabel>
                                     <TextInput style={styles.input} value={form.percentTarget} onChangeText={handlePercentTargetChange} keyboardType="numeric" placeholder="e.g. 20" placeholderTextColor={Colors.muted} />
                                 </>
                             )}
 
-                            <FieldLabel>Target Value ({selectedTypeUnit})</FieldLabel>
+                            <FieldLabel>{t(language, 'goalFieldTargetValueLabel')} ({selectedTypeUnit})</FieldLabel>
                             <TextInput style={styles.input} value={form.targetValue} onChangeText={handleTargetValueChange} keyboardType="numeric" placeholder="e.g. 200000" placeholderTextColor={Colors.muted} />
 
-                            <FieldLabel>Deadline</FieldLabel>
+                            <FieldLabel>{t(language, 'goalFieldDeadlineLabel')}</FieldLabel>
                             <DateInput value={form.deadline} onChange={v => setForm(f => ({ ...f, deadline: v }))} />
 
                             <View style={styles.modalBtns}>
                                 <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Colors.muted }]} onPress={() => setAddModalOpen(false)}>
-                                    <Text style={styles.modalBtnText}>Cancel</Text>
+                                    <Text style={styles.modalBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Colors.primary }]} onPress={handleCreate}>
-                                    <Text style={styles.modalBtnText}>Create Goal</Text>
+                                    <Text style={styles.modalBtnText}>{t(language, 'goalCreateBtn')}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -597,33 +615,33 @@ export default function GoalsScreen() {
                 <View style={styles.overlay}>
                     <ScrollView keyboardShouldPersistTaps="handled">
                         <View style={[styles.modal, constrainSheetWidth && styles.modalWide]}>
-                            <Text style={styles.modalTitle}>Edit Goal</Text>
+                            <Text style={styles.modalTitle}>{t(language, 'goalEditModalTitle')}</Text>
 
-                            <FieldLabel>Goal Title</FieldLabel>
+                            <FieldLabel>{t(language, 'goalFieldTitleLabel')}</FieldLabel>
                             <TextInput style={styles.input} value={form.title} onChangeText={v => setForm(f => ({ ...f, title: v }))} placeholder="Goal title" placeholderTextColor={Colors.muted} />
 
-                            <FieldLabel>Description (optional)</FieldLabel>
+                            <FieldLabel>{t(language, 'goalFieldDescriptionLabel')}</FieldLabel>
                             <TextInput style={[styles.input, { height: 70 }]} value={form.description} onChangeText={v => setForm(f => ({ ...f, description: v }))} multiline placeholderTextColor={Colors.muted} />
 
                             {selectedType && PCT_TYPES.includes(selectedType) && (
                                 <>
-                                    <FieldLabel>% Target (e.g. 20 for 20%)</FieldLabel>
+                                    <FieldLabel>{t(language, 'goalFieldPercentTargetLabel')}</FieldLabel>
                                     <TextInput style={styles.input} value={form.percentTarget} onChangeText={handlePercentTargetChange} keyboardType="numeric" placeholder="e.g. 20" placeholderTextColor={Colors.muted} />
                                 </>
                             )}
 
-                            <FieldLabel>Target Value ({selectedTypeUnit})</FieldLabel>
+                            <FieldLabel>{t(language, 'goalFieldTargetValueLabel')} ({selectedTypeUnit})</FieldLabel>
                             <TextInput style={styles.input} value={form.targetValue} onChangeText={handleTargetValueChange} keyboardType="numeric" placeholderTextColor={Colors.muted} />
 
-                            <FieldLabel>Deadline</FieldLabel>
+                            <FieldLabel>{t(language, 'goalFieldDeadlineLabel')}</FieldLabel>
                             <DateInput value={form.deadline} onChange={v => setForm(f => ({ ...f, deadline: v }))} />
 
                             <View style={styles.modalBtns}>
                                 <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Colors.muted }]} onPress={() => setEditGoal(null)}>
-                                    <Text style={styles.modalBtnText}>Cancel</Text>
+                                    <Text style={styles.modalBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Colors.primary }]} onPress={handleEditSave}>
-                                    <Text style={styles.modalBtnText}>Save Changes</Text>
+                                    <Text style={styles.modalBtnText}>{t(language, 'saveChanges')}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -640,10 +658,10 @@ export default function GoalsScreen() {
                 <View style={styles.overlay}>
                     <ScrollView keyboardShouldPersistTaps="handled">
                         <View style={[styles.modal, constrainSheetWidth && styles.modalWide]}>
-                            <Text style={styles.modalTitle}>Update Progress</Text>
+                            <Text style={styles.modalTitle}>{t(language, 'goalUpdateProgressModalTitle')}</Text>
                             {progressGoal && (
                                 <Text style={cardStyles.desc}>
-                                    {progressGoal.title} — target{' '}
+                                    {progressGoal.title} — {t(language, 'goalProgressTargetWord')}{' '}
                                     {progressGoal.unit === '%' ? `${progressGoal.targetValue}%`
                                         : progressGoal.unit === 'days' ? `${Math.round(progressGoal.targetValue)} days`
                                         : progressGoal.unit === currency ? formatCurrency(progressGoal.targetValue, currency)
@@ -651,7 +669,7 @@ export default function GoalsScreen() {
                                 </Text>
                             )}
 
-                            <FieldLabel>Where does this stand right now?</FieldLabel>
+                            <FieldLabel>{t(language, 'goalProgressQuestionLabel')}</FieldLabel>
                             <TextInput
                                 style={styles.input} value={progressValue} onChangeText={setProgressValue}
                                 keyboardType="numeric" placeholder="e.g. 45000" placeholderTextColor={Colors.muted}
@@ -659,10 +677,10 @@ export default function GoalsScreen() {
 
                             <View style={styles.modalBtns}>
                                 <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Colors.muted }]} onPress={() => setProgressGoal(null)}>
-                                    <Text style={styles.modalBtnText}>Cancel</Text>
+                                    <Text style={styles.modalBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Colors.primary }]} onPress={handleSaveProgress}>
-                                    <Text style={styles.modalBtnText}>Save</Text>
+                                    <Text style={styles.modalBtnText}>{t(language, 'save')}</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -681,7 +699,7 @@ export default function GoalsScreen() {
                         <View style={[styles.modal, constrainSheetWidth && styles.modalWide]}>
                             {planGoal && (
                                 <>
-                                    <Text style={styles.modalTitle}>Plan: {planGoal.title}</Text>
+                                    <Text style={styles.modalTitle}>{t(language, 'goalPlanModalTitlePrefix')} {planGoal.title}</Text>
 
                                     <View style={styles.planTabs}>
                                         <TouchableOpacity
@@ -690,7 +708,7 @@ export default function GoalsScreen() {
                                         >
                                             <View style={styles.planTabInner}>
                                                 <Icon name="compass" size={13} color={planTab === 'bridge' ? '#fff' : Colors.textMuted} />
-                                                <Text style={[styles.planTabText, planTab === 'bridge' && styles.planTabTextActive]}>Bridge</Text>
+                                                <Text style={[styles.planTabText, planTab === 'bridge' && styles.planTabTextActive]}>{t(language, 'goalPlanTabBridge')}</Text>
                                             </View>
                                         </TouchableOpacity>
                                         <TouchableOpacity
@@ -699,7 +717,7 @@ export default function GoalsScreen() {
                                         >
                                             <View style={styles.planTabInner}>
                                                 <Icon name="clipboard" size={13} color={planTab === 'strategy' ? '#fff' : Colors.textMuted} />
-                                                <Text style={[styles.planTabText, planTab === 'strategy' && styles.planTabTextActive]}>Strategy</Text>
+                                                <Text style={[styles.planTabText, planTab === 'strategy' && styles.planTabTextActive]}>{t(language, 'goalPlanTabStrategy')}</Text>
                                             </View>
                                         </TouchableOpacity>
                                         <TouchableOpacity
@@ -708,7 +726,7 @@ export default function GoalsScreen() {
                                         >
                                             <View style={styles.planTabInner}>
                                                 <Icon name="alert-triangle" size={13} color={planTab === 'risks' ? '#fff' : Colors.textMuted} />
-                                                <Text style={[styles.planTabText, planTab === 'risks' && styles.planTabTextActive]}>Risks</Text>
+                                                <Text style={[styles.planTabText, planTab === 'risks' && styles.planTabTextActive]}>{t(language, 'goalPlanTabRisks')}</Text>
                                             </View>
                                         </TouchableOpacity>
                                         {showAlignmentTab && (
@@ -718,7 +736,7 @@ export default function GoalsScreen() {
                                             >
                                                 <View style={styles.planTabInner}>
                                                     <Icon name="git-merge" size={13} color={planTab === 'alignment' ? '#fff' : Colors.textMuted} />
-                                                    <Text style={[styles.planTabText, planTab === 'alignment' && styles.planTabTextActive]}>Alignment</Text>
+                                                    <Text style={[styles.planTabText, planTab === 'alignment' && styles.planTabTextActive]}>{t(language, 'goalPlanTabAlignment')}</Text>
                                                 </View>
                                             </TouchableOpacity>
                                         )}
@@ -728,45 +746,45 @@ export default function GoalsScreen() {
                                         <>
                                             <View style={[styles.assessmentCard, { borderLeftColor: FEASIBILITY_COLORS[planBridge.feasibility] }]}>
                                                 <View style={styles.assessmentHeader}>
-                                                    <Text style={styles.assessmentLabel}>Feasibility Assessment</Text>
+                                                    <Text style={styles.assessmentLabel}>{t(language, 'goalFeasibilityAssessmentLabel')}</Text>
                                                     <View style={[styles.feasibilityBadge, { backgroundColor: FEASIBILITY_COLORS[planBridge.feasibility] + '22', borderColor: FEASIBILITY_COLORS[planBridge.feasibility] }]}>
                                                         <Text style={[styles.feasibilityText, { color: FEASIBILITY_COLORS[planBridge.feasibility] }]}>
-                                                            {planBridge.feasibility.toUpperCase()}
+                                                            {t(language, FEASIBILITY_LABEL_KEY[planBridge.feasibility]).toUpperCase()}
                                                         </Text>
                                                     </View>
                                                 </View>
 
                                                 <View style={styles.assessmentRow}>
-                                                    <Text style={styles.assessmentRowLabel}>Required Monthly Pace:</Text>
+                                                    <Text style={styles.assessmentRowLabel}>{t(language, 'goalRequiredMonthlyPaceLabel')}:</Text>
                                                     <Text style={styles.assessmentRowValue}>{fmtCheckpointValue(planBridge.requiredMonthlyImprovement)}</Text>
                                                 </View>
 
                                                 <View style={styles.assessmentRow}>
-                                                    <Text style={styles.assessmentRowLabel}>Required Weekly Pace:</Text>
+                                                    <Text style={styles.assessmentRowLabel}>{t(language, 'goalRequiredWeeklyPaceLabel')}:</Text>
                                                     <Text style={styles.assessmentRowValue}>{fmtCheckpointValue(planBridge.requiredWeeklyImprovement)}</Text>
                                                 </View>
 
                                                 <View style={styles.assessmentRow}>
-                                                    <Text style={styles.assessmentRowLabel}>Required Daily Pace:</Text>
+                                                    <Text style={styles.assessmentRowLabel}>{t(language, 'goalRequiredDailyPaceLabel')}:</Text>
                                                     <Text style={styles.assessmentRowValue}>{fmtCheckpointValue(planBridge.requiredDailyImprovement)}</Text>
                                                 </View>
 
                                                 <View style={styles.assessmentRow}>
-                                                    <Text style={styles.assessmentRowLabel}>Realistic Timeline:</Text>
-                                                    <Text style={styles.assessmentRowValue}>{planBridge.achievableTimeline} months</Text>
-                                                    <Text style={styles.timelineNote}>({planBridge.goal.timelineMonths} month target)</Text>
+                                                    <Text style={styles.assessmentRowLabel}>{t(language, 'goalRealisticTimelineLabel')}:</Text>
+                                                    <Text style={styles.assessmentRowValue}>{planBridge.achievableTimeline} {t(language, 'goalMonthsSuffix')}</Text>
+                                                    <Text style={styles.timelineNote}>({planBridge.goal.timelineMonths} {t(language, 'goalMonthTargetLabel')})</Text>
                                                 </View>
 
                                                 <View style={styles.assessmentRow}>
-                                                    <Text style={styles.assessmentRowLabel}>Recommended Approach:</Text>
+                                                    <Text style={styles.assessmentRowLabel}>{t(language, 'goalRecommendedApproachLabel')}:</Text>
                                                     <View style={[styles.approachBadge, { backgroundColor: Colors.primary + '22' }]}>
                                                         <Icon name={APPROACH_ICON[planBridge.recommendedApproach]} size={12} color={Colors.primary} />
-                                                        <Text style={styles.approachBadgeText}>{APPROACH_LABEL[planBridge.recommendedApproach]}</Text>
+                                                        <Text style={styles.approachBadgeText}>{t(language, APPROACH_LABEL_KEY[planBridge.recommendedApproach])}</Text>
                                                     </View>
                                                 </View>
 
                                                 <View style={styles.assessmentRow}>
-                                                    <Text style={styles.assessmentRowLabel}>Success Probability:</Text>
+                                                    <Text style={styles.assessmentRowLabel}>{t(language, 'goalSuccessProbabilityLabel')}:</Text>
                                                     <View style={styles.probabilityContainer}>
                                                         <View style={styles.probabilityBar}>
                                                             <View
@@ -783,7 +801,7 @@ export default function GoalsScreen() {
 
                                             <View style={styles.sectionTitleRow}>
                                                 <Icon name="map" size={15} color={Colors.textPrimary} />
-                                                <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Tactics Roadmap</Text>
+                                                <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>{t(language, 'goalTacticsRoadmapTitle')}</Text>
                                             </View>
                                             {planBridge.tactics.map((allocation, idx) => (
                                                 <View key={idx} style={styles.roadmapNode}>
@@ -793,7 +811,7 @@ export default function GoalsScreen() {
                                                     </View>
                                                     <View style={styles.roadmapCard}>
                                                         <Text style={styles.roadmapCardTitle}>{allocation.tactic.title}</Text>
-                                                        <Text style={styles.roadmapCardMonth}>Month {Math.round(allocation.monthStart)}-{Math.round(allocation.monthEnd)}</Text>
+                                                        <Text style={styles.roadmapCardMonth}>{t(language, 'goalMonthWord')} {Math.round(allocation.monthStart)}-{Math.round(allocation.monthEnd)}</Text>
                                                         <Text style={[styles.roadmapCardContribution, { color: allocation.tactic.impactType === 'revenue' ? Colors.income : Colors.expense }]}>
                                                             +{formatCurrency(allocation.contributionToGoal, currency)}
                                                         </Text>
@@ -803,7 +821,7 @@ export default function GoalsScreen() {
 
                                             <View style={[styles.sectionTitleRow, { marginTop: 16 }]}>
                                                 <Icon name="flag" size={15} color={Colors.textPrimary} />
-                                                <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Milestones</Text>
+                                                <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>{t(language, 'goalMilestonesTitle')}</Text>
                                             </View>
                                             <Text style={styles.strategyFooter}>
                                                 Fixed checkpoints from when you set this goal to your deadline -- once a checkpoint's date has passed, it's checked against where you actually stand today.
@@ -811,18 +829,18 @@ export default function GoalsScreen() {
                                             {planCheckpoints.map((checkpoint, idx) => {
                                                 const dotColor = checkpoint.state === 'behind' ? Colors.expense : checkpoint.state === 'ahead' ? Colors.income : Colors.primary;
                                                 const varianceText = checkpoint.state === 'upcoming'
-                                                    ? `Due ${checkpoint.date}`
+                                                    ? `${t(language, 'goalDueLabel')} ${checkpoint.date}`
                                                     : checkpoint.state === 'ahead'
-                                                    ? `✓ Past checkpoint — ${fmtCheckpointValue(checkpoint.varianceValue)} ahead of target`
-                                                    : `⚠ Past checkpoint — ${fmtCheckpointValue(checkpoint.varianceValue)} behind target`;
+                                                    ? `${t(language, 'goalPastCheckpointAheadPrefix')} ${fmtCheckpointValue(checkpoint.varianceValue)} ${t(language, 'goalAheadOfTargetSuffix')}`
+                                                    : `${t(language, 'goalPastCheckpointBehindPrefix')} ${fmtCheckpointValue(checkpoint.varianceValue)} ${t(language, 'goalBehindTargetSuffix')}`;
                                                 return (
                                                     <View key={idx} style={[styles.milestoneCard, { borderLeftColor: dotColor }]}>
                                                         <View style={styles.milestoneLeft}>
                                                             <View style={[styles.milestoneDot, { backgroundColor: dotColor }]} />
                                                             <View style={styles.milestoneContent}>
-                                                                <Text style={styles.milestoneMonth}>Month {checkpoint.month}{checkpoint.isFinal ? ' (deadline)' : ''}</Text>
+                                                                <Text style={styles.milestoneMonth}>{t(language, 'goalMonthWord')} {checkpoint.month}{checkpoint.isFinal ? ` ${t(language, 'goalMilestoneDeadlineSuffix')}` : ''}</Text>
                                                                 <Text style={styles.milestoneDescription}>
-                                                                    {checkpoint.isFinal ? 'Goal achieved: ' : 'Reach '}{fmtCheckpointValue(checkpoint.targetValue)}
+                                                                    {checkpoint.isFinal ? t(language, 'goalMilestoneAchievedPrefix') : t(language, 'goalMilestoneReachPrefix')} {fmtCheckpointValue(checkpoint.targetValue)}
                                                                 </Text>
                                                                 <Text style={[styles.milestoneVariance, { color: dotColor }]}>{varianceText}</Text>
                                                             </View>
@@ -842,7 +860,7 @@ export default function GoalsScreen() {
                                                 to its initial value on its own -- no manual reset
                                                 needed. */}
                                             <TouchableOpacity style={styles.ctaButton} onPress={() => setCurrentScreen('action-tracker')}>
-                                                <Text style={styles.ctaButtonText}>Start Executing This Plan →</Text>
+                                                <Text style={styles.ctaButtonText}>{t(language, 'goalStartExecutingPlanBtn')}</Text>
                                             </TouchableOpacity>
                                         </>
                                     )}
@@ -850,7 +868,7 @@ export default function GoalsScreen() {
                                     {planTab === 'strategy' && strategy && (
                                         <>
                                             <Text style={styles.strategyIntro}>
-                                                Based on your live financial data, here is a prioritised action plan to achieve this goal.
+                                                {t(language, 'goalStrategyIntroText')}
                                             </Text>
 
                                             {strategy.actions.map((action, i) => (
@@ -858,7 +876,7 @@ export default function GoalsScreen() {
                                                     <View style={styles.actionHeader}>
                                                         <View style={[styles.priorityBadge, { backgroundColor: PRIORITY_COLORS[action.priority] + '22' }]}>
                                                             <Text style={[styles.priorityText, { color: PRIORITY_COLORS[action.priority] }]}>
-                                                                {action.priority.toUpperCase()} PRIORITY
+                                                                {t(language, PRIORITY_LABEL_KEY[action.priority]).toUpperCase()}
                                                             </Text>
                                                         </View>
                                                     </View>
@@ -876,7 +894,7 @@ export default function GoalsScreen() {
                                             <DailyActionsSection goal={planGoal} transactions={transactions} currency={currency} />
 
                                             <Text style={styles.strategyFooter}>
-                                                Strategy refreshes automatically as your financial data changes.
+                                                {t(language, 'goalStrategyFooterText')}
                                             </Text>
                                         </>
                                     )}
@@ -885,10 +903,10 @@ export default function GoalsScreen() {
                                         <>
                                             <View style={[styles.assessmentCard, { borderLeftColor: READINESS_BAND_COLORS[planGoalRisk.readinessBand] }]}>
                                                 <View style={styles.assessmentHeader}>
-                                                    <Text style={styles.assessmentLabel}>Growth Readiness</Text>
+                                                    <Text style={styles.assessmentLabel}>{t(language, 'goalGrowthReadinessLabel')}</Text>
                                                     <View style={[styles.feasibilityBadge, { backgroundColor: READINESS_BAND_COLORS[planGoalRisk.readinessBand] + '22', borderColor: READINESS_BAND_COLORS[planGoalRisk.readinessBand] }]}>
                                                         <Text style={[styles.feasibilityText, { color: READINESS_BAND_COLORS[planGoalRisk.readinessBand] }]}>
-                                                            {planGoalRisk.readinessBand.toUpperCase()}
+                                                            {t(language, READINESS_BAND_LABEL_KEY[planGoalRisk.readinessBand]).toUpperCase()}
                                                         </Text>
                                                     </View>
                                                 </View>
@@ -910,11 +928,11 @@ export default function GoalsScreen() {
 
                                             <View style={styles.sectionTitleRow}>
                                                 <Icon name="alert-triangle" size={15} color={Colors.textPrimary} />
-                                                <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>What Could Stop This Goal</Text>
+                                                <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>{t(language, 'goalWhatCouldStopTitle')}</Text>
                                             </View>
 
                                             {planGoalRisk.risks.length === 0 && (
-                                                <Text style={styles.strategyIntro}>Nothing currently threatens this goal — a clear runway to hit your target.</Text>
+                                                <Text style={styles.strategyIntro}>{t(language, 'goalNoRisksEmptyText')}</Text>
                                             )}
 
                                             {planGoalRisk.risks.map((risk, i) => (
@@ -922,7 +940,7 @@ export default function GoalsScreen() {
                                                     <View style={styles.actionHeader}>
                                                         <View style={[styles.priorityBadge, { backgroundColor: RISK_SEVERITY_COLORS[risk.severity] + '22' }]}>
                                                             <Text style={[styles.priorityText, { color: RISK_SEVERITY_COLORS[risk.severity] }]}>
-                                                                {risk.severity.toUpperCase()} RISK
+                                                                {t(language, RISK_SEVERITY_LABEL_KEY[risk.severity]).toUpperCase()}
                                                             </Text>
                                                         </View>
                                                     </View>
@@ -930,7 +948,7 @@ export default function GoalsScreen() {
                                                     <Text style={styles.actionDetail}>{risk.summary}</Text>
                                                     {risk.financialImpact > 0 && (
                                                         <View style={styles.metricPill}>
-                                                            <Text style={styles.metricText}>{formatCurrency(risk.financialImpact, currency)} at stake</Text>
+                                                            <Text style={styles.metricText}>{formatCurrency(risk.financialImpact, currency)} {t(language, 'goalAtStakeSuffix')}</Text>
                                                         </View>
                                                     )}
                                                     <Text style={[styles.actionDetail, { marginTop: 6, fontStyle: 'italic' }]}>→ {risk.action}</Text>
@@ -946,7 +964,7 @@ export default function GoalsScreen() {
                                                 <>
                                                     <View style={styles.sectionTitleRow}>
                                                         <Icon name="help-circle" size={15} color={Colors.textMuted} />
-                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Not Yet Assessed</Text>
+                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>{t(language, 'goalNotYetAssessedTitle')}</Text>
                                                     </View>
                                                     {planGoalRisk.dataGaps.map((gap, i) => (
                                                         <View key={i} style={[styles.actionCard, { borderLeftColor: Colors.border }]}>
@@ -954,12 +972,12 @@ export default function GoalsScreen() {
                                                             <Text style={styles.actionDetail}>{gap.note}</Text>
                                                         </View>
                                                     ))}
-                                                    <NextStepLink text="Add your economic assumptions in Settings" onPress={() => setCurrentScreen('settings')} />
+                                                    <NextStepLink text={t(language, 'goalAddEconomicAssumptionsLink')} onPress={() => setCurrentScreen('settings')} />
                                                 </>
                                             )}
 
                                             <Text style={styles.strategyFooter}>
-                                                Risks refresh automatically as your financial data changes.
+                                                {t(language, 'goalRisksFooterText')}
                                             </Text>
                                         </>
                                     )}
@@ -970,21 +988,21 @@ export default function GoalsScreen() {
                                                 <>
                                                     <View style={styles.sectionTitleRow}>
                                                         <Icon name="git-merge" size={15} color={Colors.textPrimary} />
-                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Does Your Budget Support This Goal?</Text>
+                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>{t(language, 'goalBudgetSupportTitle')}</Text>
                                                     </View>
                                                     <View style={[styles.assessmentCard, { borderLeftColor: ALIGNMENT_STATUS_COLORS[planBudgetAlignment.status!] }]}>
                                                         <View style={styles.assessmentHeader}>
-                                                            <Text style={styles.assessmentLabel}>This Month's Budget</Text>
+                                                            <Text style={styles.assessmentLabel}>{t(language, 'goalThisMonthsBudgetLabel')}</Text>
                                                             <View style={[styles.feasibilityBadge, { backgroundColor: ALIGNMENT_STATUS_COLORS[planBudgetAlignment.status!] + '22', borderColor: ALIGNMENT_STATUS_COLORS[planBudgetAlignment.status!] }]}>
                                                                 <Text style={[styles.feasibilityText, { color: ALIGNMENT_STATUS_COLORS[planBudgetAlignment.status!] }]}>
-                                                                    {planBudgetAlignment.status === 'aligned' ? 'ALIGNED' : planBudgetAlignment.status === 'budget_too_high' ? 'NOT ALIGNED' : 'NO BUDGET SET'}
+                                                                    {t(language, ALIGNMENT_STATUS_LABEL_KEY[planBudgetAlignment.status!]).toUpperCase()}
                                                                 </Text>
                                                             </View>
                                                         </View>
                                                         <Text style={styles.readinessNarrative}>{planBudgetAlignment.message}</Text>
                                                     </View>
                                                     {planBudgetAlignment.status !== 'aligned' && (
-                                                        <NextStepLink text="Review your budget" onPress={() => setCurrentScreen('budget')} />
+                                                        <NextStepLink text={t(language, 'goalReviewBudgetLink')} onPress={() => setCurrentScreen('budget')} />
                                                     )}
                                                 </>
                                             )}
@@ -993,21 +1011,21 @@ export default function GoalsScreen() {
                                                 <>
                                                     <View style={[styles.sectionTitleRow, { marginTop: 16 }]}>
                                                         <Icon name="trending-up" size={15} color={Colors.textPrimary} />
-                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Is Your Forecast On Pace?</Text>
+                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>{t(language, 'goalForecastOnPaceTitle')}</Text>
                                                     </View>
                                                     <View style={[styles.assessmentCard, { borderLeftColor: planForecastAlignment.onPace ? Colors.income : Colors.expense }]}>
                                                         <View style={styles.assessmentHeader}>
-                                                            <Text style={styles.assessmentLabel}>Near-Term Cash Flow Forecast</Text>
+                                                            <Text style={styles.assessmentLabel}>{t(language, 'goalNearTermCashFlowForecastLabel')}</Text>
                                                             <View style={[styles.feasibilityBadge, { backgroundColor: (planForecastAlignment.onPace ? Colors.income : Colors.expense) + '22', borderColor: planForecastAlignment.onPace ? Colors.income : Colors.expense }]}>
                                                                 <Text style={[styles.feasibilityText, { color: planForecastAlignment.onPace ? Colors.income : Colors.expense }]}>
-                                                                    {planForecastAlignment.onPace ? 'ON PACE' : 'BEHIND PACE'}
+                                                                    {t(language, planForecastAlignment.onPace ? 'goalOnPaceLabel' : 'goalBehindPaceLabel').toUpperCase()}
                                                                 </Text>
                                                             </View>
                                                         </View>
                                                         <Text style={styles.readinessNarrative}>{planForecastAlignment.message}</Text>
                                                     </View>
                                                     {!planForecastAlignment.onPace && (
-                                                        <NextStepLink text="See the full cash flow forecast" onPress={() => setCurrentScreen('cashflow')} />
+                                                        <NextStepLink text={t(language, 'goalSeeFullCashFlowForecastLink')} onPress={() => setCurrentScreen('cashflow')} />
                                                     )}
                                                 </>
                                             )}
@@ -1016,21 +1034,21 @@ export default function GoalsScreen() {
                                                 <>
                                                     <View style={[styles.sectionTitleRow, { marginTop: 16 }]}>
                                                         <Icon name="trending-up" size={15} color={Colors.textPrimary} />
-                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Is Your Forecast On Pace?</Text>
+                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>{t(language, 'goalForecastOnPaceTitle')}</Text>
                                                     </View>
                                                     <View style={[styles.assessmentCard, { borderLeftColor: planRevenueMarginForecastAlignment.onPace ? Colors.income : Colors.expense }]}>
                                                         <View style={styles.assessmentHeader}>
-                                                            <Text style={styles.assessmentLabel}>Near-Term Revenue Forecast</Text>
+                                                            <Text style={styles.assessmentLabel}>{t(language, 'goalNearTermRevenueForecastLabel')}</Text>
                                                             <View style={[styles.feasibilityBadge, { backgroundColor: (planRevenueMarginForecastAlignment.onPace ? Colors.income : Colors.expense) + '22', borderColor: planRevenueMarginForecastAlignment.onPace ? Colors.income : Colors.expense }]}>
                                                                 <Text style={[styles.feasibilityText, { color: planRevenueMarginForecastAlignment.onPace ? Colors.income : Colors.expense }]}>
-                                                                    {planRevenueMarginForecastAlignment.onPace ? 'ON PACE' : 'BEHIND PACE'}
+                                                                    {t(language, planRevenueMarginForecastAlignment.onPace ? 'goalOnPaceLabel' : 'goalBehindPaceLabel').toUpperCase()}
                                                                 </Text>
                                                             </View>
                                                         </View>
                                                         <Text style={styles.readinessNarrative}>{planRevenueMarginForecastAlignment.message}</Text>
                                                     </View>
                                                     {!planRevenueMarginForecastAlignment.onPace && (
-                                                        <NextStepLink text="See the full revenue forecast" onPress={() => navigate('future-statements')} />
+                                                        <NextStepLink text={t(language, 'goalSeeFullRevenueForecastLink')} onPress={() => navigate('future-statements')} />
                                                     )}
                                                 </>
                                             )}
@@ -1039,13 +1057,13 @@ export default function GoalsScreen() {
                                                 <>
                                                     <View style={[styles.sectionTitleRow, { marginTop: 16 }]}>
                                                         <Icon name="target" size={15} color={Colors.textPrimary} />
-                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>Target vs. Forecast</Text>
+                                                        <Text style={[styles.sectionTitle, styles.sectionTitleInRow]}>{t(language, 'goalTargetVsForecastTitle')}</Text>
                                                     </View>
                                                     <View style={[styles.assessmentCard, { borderLeftColor: planGoalForecastGap.gap > 0 ? Colors.expense : Colors.income }]}>
                                                         <Text style={styles.readinessNarrative}>{planGoalForecastGap.headline}</Text>
                                                         {planGoalForecastGap.gap > 0 && (
                                                             <Text style={[styles.readinessNarrative, { marginTop: 6, fontWeight: '700' }]}>
-                                                                Gap: {formatCurrency(planGoalForecastGap.gap, settings.currency)}
+                                                                {t(language, 'goalGapLabel')}: {formatCurrency(planGoalForecastGap.gap, settings.currency)}
                                                             </Text>
                                                         )}
                                                     </View>
@@ -1056,13 +1074,13 @@ export default function GoalsScreen() {
                                             )}
 
                                             <Text style={styles.strategyFooter}>
-                                                Alignment refreshes automatically as your budget and financial data change.
+                                                {t(language, 'goalAlignmentFooterText')}
                                             </Text>
                                         </>
                                     )}
 
                                     <TouchableOpacity style={[styles.modalBtn, { backgroundColor: Colors.primary, marginTop: 16 }]} onPress={() => setPlanGoalId(null)}>
-                                        <Text style={styles.modalBtnText}>Close</Text>
+                                        <Text style={styles.modalBtnText}>{t(language, 'close')}</Text>
                                     </TouchableOpacity>
                                 </>
                             )}
@@ -1075,12 +1093,13 @@ export default function GoalsScreen() {
 }
 
 function DailyActionsSection({ goal, transactions, currency }: { goal: FinancialGoal; transactions: Transaction[]; currency: string }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const today = localDateStr();
-    const todayTx = transactions.filter(t => t.date === today);
-    const todayRevenue = todayTx.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const todayTx = transactions.filter(tx => tx.date === today);
+    const todayRevenue = todayTx.filter(tx => tx.type === 'income').reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
     // Loan principal excluded -- "today's profit"/"spending budget" below are
     // P&L-style messaging, and principal isn't a cost that can be "paused".
-    const todayExpenses = todayTx.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0) - (t.principalPortion || 0), 0);
+    const todayExpenses = todayTx.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (Number(tx.amount) || 0) - (tx.principalPortion || 0), 0);
     const todayProfit = todayRevenue - todayExpenses;
 
     const daysLeft = Math.max(1, Math.ceil((new Date(goal.deadline).getTime() - Date.now()) / 86400000));
@@ -1091,8 +1110,8 @@ function DailyActionsSection({ goal, transactions, currency }: { goal: Financial
     // isOverdueIncomeTransaction, not a raw status check -- nothing ever
     // writes status: 'overdue' onto a real transaction, so these always
     // read 0/₦0 regardless of how much AR was genuinely overdue.
-    const overdueTotal = transactions.filter(t => t.type === 'income' && isOverdueIncomeTransaction(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const overdueCount = transactions.filter(t => t.type === 'income' && isOverdueIncomeTransaction(t)).length;
+    const overdueTotal = transactions.filter(tx => tx.type === 'income' && isOverdueIncomeTransaction(tx)).reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+    const overdueCount = transactions.filter(tx => tx.type === 'income' && isOverdueIncomeTransaction(tx)).length;
 
     const fmt = (n: number) => formatCurrency(isNaN(n) ? 0 : n, currency);
     // `remaining` below is in the GOAL's OWN unit (could be '%',  'days', or
@@ -1118,7 +1137,7 @@ function DailyActionsSection({ goal, transactions, currency }: { goal: Financial
             actions.push({ num: actions.length + 1, text: `✅ Revenue target hit today (${fmt(todayRevenue)} of ${fmt(dailyTarget)}). Keep this pace — ${daysLeft} days left.` });
         } else {
             const gap = dailyTarget - todayRevenue;
-            const topCat = [...transactions.filter(t => t.type === 'income')]
+            const topCat = [...transactions.filter(tx => tx.type === 'income')]
                 .sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0))[0]?.category ?? 'your best product';
             actions.push({ num: actions.length + 1, text: `Make ${fmt(gap)} more today to hit your daily target of ${fmt(dailyTarget)} — focus on ${topCat}` });
         }
@@ -1138,7 +1157,7 @@ function DailyActionsSection({ goal, transactions, currency }: { goal: Financial
 
     return (
         <View style={styles.dailyActionsBox}>
-            <Text style={styles.dailyActionsTitle}>TODAY'S ACTION LIST</Text>
+            <Text style={styles.dailyActionsTitle}>{t(language, 'goalTodaysActionListTitle')}</Text>
             {actions.slice(0, 3).map((a) => (
                 <View key={a.num} style={styles.dailyActionRow}>
                     <View style={styles.dailyActionNum}><Text style={styles.dailyActionNumText}>{a.num}</Text></View>
@@ -1153,11 +1172,12 @@ function DailyActionsSection({ goal, transactions, currency }: { goal: Financial
 // the parent means a card whose own goal/feasibility hasn't changed can
 // skip re-rendering entirely when a sibling goal updates or the screen
 // re-renders for an unrelated reason (typing in the add-goal form, etc.).
-const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, feasibility, onPlan, onEdit, onDelete, onExecute, onCollect, onSeeFullPicture, onTurnIntoBudget, onUpdateProgress }: {
+const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, feasibility, language, onPlan, onEdit, onDelete, onExecute, onCollect, onSeeFullPicture, onTurnIntoBudget, onUpdateProgress }: {
     goal: FinancialGoal;
     currency: string;
     daysRemaining: string;
     feasibility?: { feasibility: string; requiredMonthlyImprovement: number; successProbability: number };
+    language: ReturnType<typeof useApp>['language'];
     onPlan: (id: string) => void;
     onEdit: (goal: FinancialGoal) => void;
     onDelete?: (id: string, title: string) => void;
@@ -1210,7 +1230,7 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
                     <Text style={cardStyles.title} numberOfLines={2}>{goal.title}</Text>
                 </View>
                 <View style={[cardStyles.statusBadge, { backgroundColor: statusColor + '22' }]}>
-                    <Text style={[cardStyles.statusText, { color: statusColor }]}>{STATUS_LABELS[goal.status]}</Text>
+                    <Text style={[cardStyles.statusText, { color: statusColor }]}>{t(language, STATUS_LABEL_KEY[goal.status])}</Text>
                 </View>
             </View>
 
@@ -1220,9 +1240,9 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
                 it actually take, without needing to open Goal Bridge first. */}
             {!isAchieved && feasibility && (
                 <View style={[cardStyles.feasRow, { borderColor: feasColor + '55', backgroundColor: feasColor + '12' }]}>
-                    <Text style={[cardStyles.feasBadge, { color: feasColor }]}>{feasibility.feasibility.toUpperCase()}</Text>
+                    <Text style={[cardStyles.feasBadge, { color: feasColor }]}>{t(language, FEASIBILITY_LABEL_KEY[feasibility.feasibility]).toUpperCase()}</Text>
                     <Text style={cardStyles.feasText}>
-                        Needs {fmtUnit(Math.abs(feasibility.requiredMonthlyImprovement), 1)}{goal.unit.endsWith('/mo') ? '' : '/mo'} · {(feasibility.successProbability * 100).toFixed(0)}% likely
+                        {t(language, 'goalNeedsPrefix')} {fmtUnit(Math.abs(feasibility.requiredMonthlyImprovement), 1)}{goal.unit.endsWith('/mo') ? '' : '/mo'} · {(feasibility.successProbability * 100).toFixed(0)}% {t(language, 'goalLikelySuffix')}
                     </Text>
                 </View>
             )}
@@ -1234,12 +1254,12 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
                         <Text style={cardStyles.solutionTitle}>{suggestSolution(GOAL_TYPE_SOLUTION[goal.type]).title}</Text>
                     </View>
                     <Text style={cardStyles.solutionDetail}>{suggestSolution(GOAL_TYPE_SOLUTION[goal.type]).detail}</Text>
-                    {onExecute && <NextStepLink text="See your action plan" onPress={onExecute} />}
-                    {onSeeFullPicture && <NextStepLink text="See the full profit → cash picture" onPress={onSeeFullPicture} />}
+                    {onExecute && <NextStepLink text={t(language, 'goalSeeActionPlanLink')} onPress={onExecute} />}
+                    {onSeeFullPicture && <NextStepLink text={t(language, 'goalSeeFullProfitCashPictureLink')} onPress={onSeeFullPicture} />}
                 </View>
             )}
             {!isAchieved && goal.type === 'reduce_overdue_ar' && (goal.status === 'off_track' || goal.status === 'at_risk') && onCollect && (
-                <NextStepLink text="Review overdue collections" onPress={onCollect} />
+                <NextStepLink text={t(language, 'goalReviewOverdueCollectionsLink')} onPress={onCollect} />
             )}
             {/* Only cost_reduction maps onto an actual spending plan --
                 revenue/margin/cash-reserve goals aren't about a specific
@@ -1249,15 +1269,15 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
                 this goal's target total, rather than inventing a second,
                 less-informed category-splitting engine here. */}
             {!isAchieved && goal.type === 'cost_reduction' && onTurnIntoBudget && (
-                <NextStepLink text="Turn into a budget" onPress={onTurnIntoBudget} />
+                <NextStepLink text={t(language, 'goalTurnIntoBudgetLink')} onPress={onTurnIntoBudget} />
             )}
 
             {/* Progress bar + key numbers */}
             {(isNaN(goal.progress) || goal.progress <= 0) ? (
-                <Text style={[cardStyles.progressPct, { color: Colors.textMuted, width: 'auto', marginBottom: 12, fontSize: 12 }]}>Not started yet</Text>
+                <Text style={[cardStyles.progressPct, { color: Colors.textMuted, width: 'auto', marginBottom: 12, fontSize: 12 }]}>{t(language, 'goalNotStartedYetLabel')}</Text>
             ) : goal.progress > 100 ? (
                 <Text style={[cardStyles.progressPct, { color: Colors.income, width: 'auto', marginBottom: 12, fontSize: 13, fontWeight: 'bold' }]}>
-                    🎉 Goal achieved! {(goal.progress ?? 0).toFixed(0)}%
+                    {t(language, 'goalAchievedEmojiPrefix')} {(goal.progress ?? 0).toFixed(0)}%
                 </Text>
             ) : (
                 <View style={cardStyles.progressSection}>
@@ -1273,31 +1293,31 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
             <View style={cardStyles.bigNumbers}>
                 <View style={cardStyles.bigNum}>
                     <Text style={cardStyles.bigNumVal}>{fmtUnit(goal.currentValue ?? 0, 1)}</Text>
-                    <Text style={cardStyles.bigNumLabel}>Current</Text>
+                    <Text style={cardStyles.bigNumLabel}>{t(language, 'currentColonLabel')}</Text>
                 </View>
                 <Text style={cardStyles.bigNumArrow}>→</Text>
                 <View style={cardStyles.bigNum}>
                     <Text style={[cardStyles.bigNumVal, { color: statusColor }]}>{fmtUnit(goal.targetValue ?? 0, 1)}</Text>
-                    <Text style={cardStyles.bigNumLabel}>Target</Text>
+                    <Text style={cardStyles.bigNumLabel}>{t(language, 'goalTargetLabel')}</Text>
                 </View>
             </View>
 
             {/* Metrics row */}
             <View style={cardStyles.metricsRow}>
                 <View style={cardStyles.metric}>
-                    <Text style={cardStyles.metricLabel}>Current</Text>
+                    <Text style={cardStyles.metricLabel}>{t(language, 'currentColonLabel')}</Text>
                     <Text style={cardStyles.metricValue}>{fmtUnit(goal.currentValue ?? 0, 1)}</Text>
                 </View>
                 <View style={cardStyles.metric}>
-                    <Text style={cardStyles.metricLabel}>Baseline</Text>
+                    <Text style={cardStyles.metricLabel}>{t(language, 'goalBaselineLabel')}</Text>
                     <Text style={cardStyles.metricValue}>{fmtUnit(goal.baselineValue ?? 0, 1)}</Text>
                 </View>
                 <View style={cardStyles.metric}>
-                    <Text style={cardStyles.metricLabel}>Target</Text>
+                    <Text style={cardStyles.metricLabel}>{t(language, 'goalTargetLabel')}</Text>
                     <Text style={[cardStyles.metricValue, { color: statusColor }]}>{fmtUnit(goal.targetValue ?? 0, 1)}</Text>
                 </View>
                 <View style={cardStyles.metric}>
-                    <Text style={cardStyles.metricLabel}>Deadline</Text>
+                    <Text style={cardStyles.metricLabel}>{t(language, 'goalFieldDeadlineLabel')}</Text>
                     <Text style={cardStyles.metricValue}>{daysRemaining}</Text>
                 </View>
             </View>
@@ -1305,7 +1325,7 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
             {!isAchieved && goal.type === 'custom' && onUpdateProgress && (
                 <TouchableOpacity style={cardStyles.updateProgressBtn} onPress={() => onUpdateProgress(goal)}>
                     <Icon name="edit-3" size={13} color={Colors.primary} />
-                    <Text style={cardStyles.updateProgressBtnText}>Update Progress</Text>
+                    <Text style={cardStyles.updateProgressBtnText}>{t(language, 'goalUpdateProgressModalTitle')}</Text>
                 </TouchableOpacity>
             )}
 
@@ -1313,15 +1333,15 @@ const GoalCard = React.memo(function GoalCard({ goal, currency, daysRemaining, f
                 <TouchableOpacity style={cardStyles.strategyBtn} onPress={() => onPlan(goal.id)}>
                     <View style={cardStyles.strategyBtnInner}>
                         <Icon name="compass" size={13} color="#fff" />
-                        <Text style={cardStyles.strategyBtnText}>View Plan →</Text>
+                        <Text style={cardStyles.strategyBtnText}>{t(language, 'goalViewPlanBtn')}</Text>
                     </View>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => onEdit(goal)} style={{ marginLeft: 12 }}>
-                    <Text style={[cardStyles.deleteText, { color: Colors.primary }]}>Edit</Text>
+                    <Text style={[cardStyles.deleteText, { color: Colors.primary }]}>{t(language, 'edit')}</Text>
                 </TouchableOpacity>
                 {onDelete && (
                     <TouchableOpacity onPress={() => onDelete(goal.id, goal.title)} style={{ marginLeft: 12 }}>
-                        <Text style={cardStyles.deleteText}>Delete</Text>
+                        <Text style={cardStyles.deleteText}>{t(language, 'delete')}</Text>
                     </TouchableOpacity>
                 )}
             </View>

@@ -28,15 +28,16 @@ import { showAlert, confirmAction } from '../utils/webAlert';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { canWriteBusinessData, canDeleteRecords } from '../utils/rolePermissions';
+import { t, TranslationKey } from '../utils/i18n';
 
-const BUDGET_HEALTH_FACTOR_LABEL: Record<BudgetHealthFactorKey, string> = {
-    forecastAccuracy: 'Forecast Accuracy',
-    revenuePredictability: 'Revenue Predictability',
-    expensePredictability: 'Expense Predictability',
-    cashCoverage: 'Cash Coverage',
-    budgetVariance: 'Budget Variance',
-    reserveAdequacy: 'Reserve Adequacy',
-    scenarioResilience: 'Scenario Resilience',
+const BUDGET_HEALTH_FACTOR_LABEL_KEY: Record<BudgetHealthFactorKey, TranslationKey> = {
+    forecastAccuracy: 'budgetHealthFactorForecastAccuracy',
+    revenuePredictability: 'budgetHealthFactorRevenuePredictability',
+    expensePredictability: 'budgetHealthFactorExpensePredictability',
+    cashCoverage: 'budgetHealthFactorCashCoverage',
+    budgetVariance: 'budgetHealthFactorBudgetVariance',
+    reserveAdequacy: 'budgetHealthFactorReserveAdequacy',
+    scenarioResilience: 'budgetHealthFactorScenarioResilience',
 };
 function budgetHealthScoreColor(score: number): string {
     return score >= BUDGET_HEALTH_SCORE_CUTOFFS.healthy ? Colors.income : score >= BUDGET_HEALTH_SCORE_CUTOFFS.warning ? Colors.warning : Colors.expense;
@@ -60,10 +61,10 @@ const EXPENSE_CATEGORIES = [
 // for their own secondary analysis, rather than three overlapping
 // "how's my revenue doing" sections stacked in one scroll.
 type Tab = 'overview' | 'strategy' | 'intelligence';
-const TABS: { key: Tab; icon: IconName; label: string }[] = [
-    { key: 'overview',     icon: 'list',         label: 'Overview' },
-    { key: 'strategy',     icon: 'bar-chart-2',  label: 'Strategy' },
-    { key: 'intelligence', icon: 'zap',          label: 'Intelligence' },
+const TABS: { key: Tab; icon: IconName; labelKey: TranslationKey }[] = [
+    { key: 'overview',     icon: 'list',         labelKey: 'budgetTabOverview' },
+    { key: 'strategy',     icon: 'bar-chart-2',  labelKey: 'budgetTabStrategy' },
+    { key: 'intelligence', icon: 'zap',          labelKey: 'budgetTabIntelligence' },
 ];
 
 // Financial Overview's revenue/COGS/asset targets are stored the exact
@@ -104,7 +105,7 @@ function EditableTargetField({ value, currency, onCommit }: { value: number; cur
 }
 
 export default function BudgetScreen() {
-    const { transactions, budgets: allBudgets, addBudget, updateBudget, deleteBudget, settings, navigate, navParams, finance, loans, invoices, inventory, goals, assets, forecastHistory, userRole } = useApp();
+    const { transactions, budgets: allBudgets, addBudget, updateBudget, deleteBudget, settings, navigate, navParams, finance, loans, invoices, inventory, goals, assets, forecastHistory, userRole, language } = useApp() as ReturnType<typeof useApp>;
     const { currency } = settings;
     const canWrite = canWriteBusinessData(userRole);
     const canDelete = canDeleteRecords(userRole);
@@ -228,19 +229,19 @@ export default function BudgetScreen() {
     // has already manually budgeted a loan-related category themselves.
     const hasManualLoanBudget = budgets.some(b => b.category.toLowerCase().includes('loan'));
     const loanActualThisMonth = transactions
-        .filter(t => t.type === 'expense' && t.category === 'Loan Repayment' && (t.date || '').startsWith(currentMonth))
-        .reduce((s, t) => s + (t.amount ?? 0), 0);
+        .filter(tx => tx.type === 'expense' && tx.category === 'Loan Repayment' && (tx.date || '').startsWith(currentMonth))
+        .reduce((s, tx) => s + (tx.amount ?? 0), 0);
 
     // Financial Overview's real actuals -- revenue and cost-of-goods scoped
     // to this period only (not finance.income/.expense, which are
     // all-time cumulative totals), and asset purchases from the real Asset
     // register rather than a guess.
     const monthTransactions = useMemo(
-        () => transactions.filter(t => (t.date || '').startsWith(currentMonth)),
+        () => transactions.filter(tx => (tx.date || '').startsWith(currentMonth)),
         [transactions, currentMonth]
     );
     const revenueActualThisMonth = useMemo(
-        () => monthTransactions.filter(t => t.type === 'income').reduce((s, t) => s + (t.amount ?? 0), 0),
+        () => monthTransactions.filter(tx => tx.type === 'income').reduce((s, tx) => s + (tx.amount ?? 0), 0),
         [monthTransactions]
     );
     const monthPnL = useMemo(() => computeEnhancedPnL(monthTransactions, assets), [monthTransactions, assets]);
@@ -290,11 +291,11 @@ export default function BudgetScreen() {
     // a realistic budget instead of guessing.
     const pastAvgByCat = useMemo(() => {
         const acc: Record<string, { total: number; months: Set<string> }> = {};
-        transactions.filter(t => t.type === 'expense').forEach(t => {
-            const cat = (t.category || 'Other');
-            const month = (t.date || '').slice(0, 7);
+        transactions.filter(tx => tx.type === 'expense').forEach(tx => {
+            const cat = (tx.category || 'Other');
+            const month = (tx.date || '').slice(0, 7);
             if (!acc[cat]) acc[cat] = { total: 0, months: new Set() };
-            acc[cat].total += (t.amount ?? 0);
+            acc[cat].total += (tx.amount ?? 0);
             if (month) acc[cat].months.add(month);
         });
         const avg: Record<string, number> = {};
@@ -448,14 +449,14 @@ export default function BudgetScreen() {
 
     function handleSave() {
         if (savingBudgetRef.current) return;
-        if (!canWrite) { showAlert('Read-only access', 'Setting a budget is not available for this role.'); return; }
+        if (!canWrite) { showAlert(t(language, 'readOnlyAccessTitle'), 'Setting a budget is not available for this role.'); return; }
         const cat = customCat.trim() || category;
         const amt = parseFloat(amount);
-        if (!cat) { showAlert('Error', 'Please select or enter a category.'); return; }
-        if (!amt || amt <= 0) { showAlert('Error', 'Please enter a valid amount.'); return; }
+        if (!cat) { showAlert(t(language, 'error'), 'Please select or enter a category.'); return; }
+        if (!amt || amt <= 0) { showAlert(t(language, 'error'), 'Please enter a valid amount.'); return; }
 
         if (!editingId && budgets.find(b => b.category.toLowerCase() === cat.toLowerCase())) {
-            showAlert('Duplicate', `A budget for "${cat}" already exists. Edit the existing one.`);
+            showAlert(t(language, 'budgetDuplicateTitle'), `A budget for "${cat}" already exists. Edit the existing one.`);
             return;
         }
         savingBudgetRef.current = true;
@@ -469,8 +470,8 @@ export default function BudgetScreen() {
     }
 
     function handleDelete(id: string, cat: string) {
-        if (!canDelete) { showAlert('Not allowed', 'Deleting a budget is not available for this role.'); return; }
-        confirmAction('Delete Budget', `Remove budget for "${cat}"?`, 'Delete', () => deleteBudget(id));
+        if (!canDelete) { showAlert(t(language, 'notAllowedAlertTitle'), 'Deleting a budget is not available for this role.'); return; }
+        confirmAction(t(language, 'budgetDeleteBtn'), `Remove budget for "${cat}"?`, t(language, 'delete'), () => deleteBudget(id));
     }
 
     function statusColor(status: string) {
@@ -484,9 +485,9 @@ export default function BudgetScreen() {
             <Header />
             <View style={s.headerRow}>
                 <TouchableOpacity onPress={() => navigate('dashboard')}>
-                    <Text style={s.backBtn}>← Dashboard</Text>
+                    <Text style={s.backBtn}>{t(language, 'riskBackToDashboardLabel')}</Text>
                 </TouchableOpacity>
-                <Text style={s.screenTitle}>Budget</Text>
+                <Text style={s.screenTitle}>{t(language, 'navBudget')}</Text>
                 {budgets.length > 0 && (
                     <TouchableOpacity
                         style={[s.autoBtn, adjustMode && { backgroundColor: Colors.primary }]}
@@ -495,7 +496,7 @@ export default function BudgetScreen() {
                         <View style={s.btnIconRow}>
                             <Icon name={adjustMode ? 'x' : 'sliders'} size={13} color={adjustMode ? '#fff' : Colors.primary} />
                             <Text style={[s.autoBtnText, adjustMode && { color: '#fff' }]}>
-                                {adjustMode ? 'Cancel Adjust' : 'Adjust'}
+                                {adjustMode ? t(language, 'budgetCancelAdjustBtn') : t(language, 'budgetAdjustBtn')}
                             </Text>
                         </View>
                     </TouchableOpacity>
@@ -504,12 +505,12 @@ export default function BudgetScreen() {
                     <TouchableOpacity style={s.autoBtn} onPress={openAutoGen}>
                         <View style={s.btnIconRow}>
                             <Icon name="cpu" size={13} color={Colors.primary} />
-                            <Text style={s.autoBtnText}>Auto</Text>
+                            <Text style={s.autoBtnText}>{t(language, 'budgetAutoBtn')}</Text>
                         </View>
                     </TouchableOpacity>
                 )}
                 <TouchableOpacity style={s.addBtn} onPress={openAdd}>
-                    <Text style={s.addBtnText}>+ Add</Text>
+                    <Text style={s.addBtnText}>{t(language, 'addBtnPlus')}</Text>
                 </TouchableOpacity>
             </View>
             {navParams?.focusTask && (
@@ -519,10 +520,10 @@ export default function BudgetScreen() {
             )}
 
             <View style={s.tabBar}>
-                {TABS.map(t => (
-                    <TouchableOpacity key={t.key} style={[s.tab, tab === t.key && s.tabActive]} onPress={() => setTab(t.key)}>
-                        <Icon name={t.icon} size={13} color={tab === t.key ? Colors.primary : Colors.textMuted} />
-                        <Text style={[s.tabText, tab === t.key && s.tabTextActive]}>{t.label}</Text>
+                {TABS.map(tb => (
+                    <TouchableOpacity key={tb.key} style={[s.tab, tab === tb.key && s.tabActive]} onPress={() => setTab(tb.key)}>
+                        <Icon name={tb.icon} size={13} color={tab === tb.key ? Colors.primary : Colors.textMuted} />
+                        <Text style={[s.tabText, tab === tb.key && s.tabTextActive]}>{t(language, tb.labelKey)}</Text>
                     </TouchableOpacity>
                 ))}
             </View>
@@ -534,7 +535,7 @@ export default function BudgetScreen() {
                     <TouchableOpacity style={s.lapsedBanner} onPress={openAutoGen} activeOpacity={0.8}>
                         <Icon name="calendar" size={16} color={Colors.warning} />
                         <View style={{ flex: 1 }}>
-                            <Text style={s.lapsedBannerTitle}>No budget set for {monthLabel}</Text>
+                            <Text style={s.lapsedBannerTitle}>{t(language, 'budgetLapsedBannerTitlePrefix')} {monthLabel}</Text>
                             <Text style={s.lapsedBannerText}>
                                 You've budgeted before, but nothing's active this month — overspending won't be tracked. Tap to auto-generate, or edit a category below to renew it.
                             </Text>
@@ -550,7 +551,7 @@ export default function BudgetScreen() {
                     >
                         <Icon name="git-merge" size={16} color={Colors.expense} />
                         <View style={{ flex: 1 }}>
-                            <Text style={s.goalMisalignBannerTitle}>Budget doesn't yet support "{misalignedGoal.goal.title}"</Text>
+                            <Text style={s.goalMisalignBannerTitle}>{t(language, 'budgetGoalMisalignTitlePrefix')} "{misalignedGoal.goal.title}"</Text>
                             <Text style={s.goalMisalignBannerText}>{misalignedGoal.alignment.message}</Text>
                         </View>
                     </TouchableOpacity>
@@ -561,24 +562,24 @@ export default function BudgetScreen() {
                     <Text style={s.summaryMonth}>{monthLabel}</Text>
                     <View style={s.summaryRow}>
                         <View style={s.summaryBox}>
-                            <Text style={s.summaryLabel}>Budgeted</Text>
+                            <Text style={s.summaryLabel}>{t(language, 'budgetSummaryBudgetedLabel')}</Text>
                             <Text style={[s.summaryVal, { color: Colors.primary }]}>{formatCurrency(displayTotalBudgeted, currency)}</Text>
                         </View>
                         <View style={s.summaryDivider} />
                         <View style={s.summaryBox}>
-                            <Text style={s.summaryLabel}>Actual</Text>
+                            <Text style={s.summaryLabel}>{t(language, 'budgetActualLabel')}</Text>
                             <Text style={[s.summaryVal, { color: Colors.expense }]}>{formatCurrency(displayTotalActual, currency)}</Text>
                         </View>
                         <View style={s.summaryDivider} />
                         <View style={s.summaryBox}>
-                            <Text style={s.summaryLabel}>Over/Under</Text>
+                            <Text style={s.summaryLabel}>{t(language, 'budgetSummaryOverUnderLabel')}</Text>
                             <Text style={[s.summaryVal, { color: displayTotalVariance >= 0 ? Colors.income : Colors.expense }]}>
                                 {displayTotalVariance >= 0 ? '+' : ''}{formatCurrency(displayTotalVariance, currency)}
                             </Text>
                         </View>
                     </View>
                     {!hasManualLoanBudget && loanBurden > 0 && (
-                        <Text style={s.loanIncludedNote}>Includes {formatCurrency(Math.round(loanBurden), currency)}/mo in loan repayments</Text>
+                        <Text style={s.loanIncludedNote}>{t(language, 'budgetLoanIncludedPrefix')} {formatCurrency(Math.round(loanBurden), currency)}{t(language, 'budgetLoanIncludedSuffix')}</Text>
                     )}
                     {displayOverCount > 0 && (
                         <View style={s.overAlertRow}>
@@ -602,15 +603,15 @@ export default function BudgetScreen() {
                     something to budget down -- both shown for the same
                     at-a-glance comparison, just not editable from this row. */}
                 <View style={s.summaryCard}>
-                    <Text style={s.overviewTitle}>Financial Overview — {monthLabel}</Text>
+                    <Text style={s.overviewTitle}>{t(language, 'budgetFinancialOverviewTitlePrefix')} {monthLabel}</Text>
                     <View style={s.overviewHeaderRow}>
-                        <Text style={[s.overviewHeaderCell, { flex: 1.3 }]}>Line</Text>
-                        <Text style={s.overviewHeaderCell}>Actual</Text>
-                        <Text style={s.overviewHeaderCell}>Target</Text>
+                        <Text style={[s.overviewHeaderCell, { flex: 1.3 }]}>{t(language, 'budgetColLine')}</Text>
+                        <Text style={s.overviewHeaderCell}>{t(language, 'budgetActualLabel')}</Text>
+                        <Text style={s.overviewHeaderCell}>{t(language, 'budgetColTarget')}</Text>
                     </View>
 
                     <View style={s.overviewRow}>
-                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>Revenue</Text>
+                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>{t(language, 'revenueLabel')}</Text>
                         <Text style={[s.overviewActual, { color: Colors.income }]}>{formatCurrency(Math.round(revenueActualThisMonth), currency)}</Text>
                         <EditableTargetField value={selectedRevenue} currency={currency} onCommit={(v) => saveReservedTarget(RESERVED_CATEGORY.revenue, v)} />
                     </View>
@@ -627,34 +628,34 @@ export default function BudgetScreen() {
                     )}
 
                     <View style={s.overviewRow}>
-                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>Cost of Goods Sold</Text>
+                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>{t(language, 'costOfGoodsSoldLabel')}</Text>
                         <Text style={[s.overviewActual, { color: Colors.expense }]}>{formatCurrency(Math.round(cogsActualThisMonth), currency)}</Text>
                         <EditableTargetField value={cogsTargetBudget} currency={currency} onCommit={(v) => saveReservedTarget(RESERVED_CATEGORY.cogs, v)} />
                     </View>
 
                     <View style={s.overviewRow}>
-                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>Operating Expenses</Text>
+                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>{t(language, 'operatingExpensesLabel')}</Text>
                         <Text style={[s.overviewActual, { color: Colors.expense }]}>{formatCurrency(Math.round(displayTotalActual - loanActualThisMonth), currency)}</Text>
                         <Text style={s.overviewFixedVal}>{formatCurrency(Math.round(totalBudgeted), currency)}</Text>
                     </View>
-                    <Text style={s.overviewHint}>↳ edit per category in the table below</Text>
+                    <Text style={s.overviewHint}>↳ {t(language, 'budgetEditPerCategoryHint')}</Text>
 
                     <View style={s.overviewRow}>
-                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>Loan Repayments</Text>
+                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>{t(language, 'budgetLoanRepaymentsLabel')}</Text>
                         <Text style={[s.overviewActual, { color: Colors.expense }]}>{formatCurrency(Math.round(loanActualThisMonth), currency)}</Text>
                         <Text style={s.overviewFixedVal}>{formatCurrency(Math.round(loanBurden), currency)}</Text>
                     </View>
-                    {loanBurden > 0 && <Text style={s.overviewHint}>↳ from your Loan Register — a fixed obligation, not something to budget down</Text>}
+                    {loanBurden > 0 && <Text style={s.overviewHint}>↳ {t(language, 'budgetLoanRegisterHint')}</Text>}
 
                     <View style={s.overviewRow}>
-                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>Asset Purchases</Text>
+                        <Text style={[s.overviewLabel, { flex: 1.3 }]}>{t(language, 'budgetAssetPurchasesLabel')}</Text>
                         <Text style={[s.overviewActual, { color: Colors.expense }]}>{formatCurrency(Math.round(assetPurchasesActualThisMonth), currency)}</Text>
                         <EditableTargetField value={assetTargetBudget} currency={currency} onCommit={(v) => saveReservedTarget(RESERVED_CATEGORY.asset, v)} />
                     </View>
                 </View>
 
-                <NextStepLink text="See the full plan — Budget Strategy, Adjust & Simulate" onPress={() => setTab('strategy')} />
-                <NextStepLink text="See the narrative, revenue/cash-flow variance & health score — Budget Intelligence" onPress={() => setTab('intelligence')} />
+                <NextStepLink text={t(language, 'budgetSeeFullPlanLink')} onPress={() => setTab('strategy')} />
+                <NextStepLink text={t(language, 'budgetSeeNarrativeLink')} onPress={() => setTab('intelligence')} />
                 </>
                 )}
 
@@ -682,24 +683,24 @@ export default function BudgetScreen() {
                         <View style={s.strategyHeaderRow}>
                             <View style={s.titleIconRow}>
                                 <Icon name="bar-chart-2" size={14} color={Colors.textPrimary} />
-                                <Text style={s.strategyTitle}>Budget Strategy</Text>
+                                <Text style={s.strategyTitle}>{t(language, 'budgetStrategyTitle')}</Text>
                             </View>
                             {budgets.length > 0 && !adjustMode && (
                                 <TouchableOpacity onPress={openAdjustMode}>
                                     <View style={s.btnIconRow}>
                                         <Icon name="sliders" size={12} color={Colors.primary} />
-                                        <Text style={s.adjustToggle}>Adjust & Simulate</Text>
+                                        <Text style={s.adjustToggle}>{t(language, 'budgetAdjustSimulateLink')}</Text>
                                     </View>
                                 </TouchableOpacity>
                             )}
                         </View>
 
                         <View style={s.strategyRow}>
-                            <Text style={s.strategyLabel}>Monthly revenue</Text>
+                            <Text style={s.strategyLabel}>{t(language, 'budgetMonthlyRevenueLabel')}</Text>
                             <Text style={s.strategyVal}>{formatCurrency(monthlyRevenue, currency)}</Text>
                         </View>
                         <View style={s.strategyRow}>
-                            <Text style={s.strategyLabel}>Cash balance</Text>
+                            <Text style={s.strategyLabel}>{t(language, 'budgetCashBalanceLabel')}</Text>
                             <Text style={[s.strategyVal, { color: cashBalance < 0 ? Colors.expense : Colors.textPrimary }]}>{formatCurrency(cashBalance, currency)}</Text>
                         </View>
 
@@ -722,31 +723,31 @@ export default function BudgetScreen() {
                             </View>
                         ) : (
                             <View style={s.strategyRow}>
-                                <Text style={s.strategyLabel}>Total planned spend</Text>
+                                <Text style={s.strategyLabel}>{t(language, 'budgetTotalPlannedSpendLabel')}</Text>
                                 <Text style={s.strategyVal}>{formatCurrency(dBudgeted, currency)}</Text>
                             </View>
                         )}
 
                         {loanBurden > 0 && (
                             <View style={s.strategyRow}>
-                                <Text style={s.strategyLabel}>+ Loan repayments (monthly)</Text>
+                                <Text style={s.strategyLabel}>{t(language, 'budgetLoanRepaymentsMonthlyLabel')}</Text>
                                 <Text style={[s.strategyVal, { color: Colors.expense }]}>{formatCurrency(loanBurden, currency)}</Text>
                             </View>
                         )}
                         {unbudgetedActualSpend > 0 && (
                             <View style={s.strategyRow}>
-                                <Text style={s.strategyLabel}>+ Other actual expenses (unbudgeted)</Text>
+                                <Text style={s.strategyLabel}>{t(language, 'budgetOtherActualExpensesLabel')}</Text>
                                 <Text style={[s.strategyVal, { color: Colors.expense }]}>{formatCurrency(unbudgetedActualSpend, currency)}</Text>
                             </View>
                         )}
                         {(loanBurden > 0 || unbudgetedActualSpend > 0) && (
                             <View style={s.strategyRow}>
-                                <Text style={[s.strategyLabel, { fontWeight: '700', color: Colors.textPrimary }]}>= Total monthly commitments</Text>
+                                <Text style={[s.strategyLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'budgetTotalMonthlyCommitmentsLabel')}</Text>
                                 <Text style={[s.strategyVal, { fontWeight: '700' }]}>{formatCurrency(dCommitments, currency)}</Text>
                             </View>
                         )}
                         <View style={[s.strategyRow, { borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 8, marginTop: 4 }]}>
-                            <Text style={[s.strategyLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Projected profit after spend{loanBurden > 0 ? ' & loans' : ''}</Text>
+                            <Text style={[s.strategyLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'budgetProjectedProfitLabel')}{loanBurden > 0 ? ` ${t(language, 'budgetAndLoansSuffix')}` : ''}</Text>
                             <Text style={[s.strategyVal, { color: dProfit >= 0 ? Colors.income : Colors.expense, fontWeight: '800' }]}>
                                 {formatCurrency(dProfit, currency)}
                             </Text>
@@ -773,19 +774,19 @@ export default function BudgetScreen() {
                                 />
                                 <View style={s.adjustBtnRow}>
                                     <TouchableOpacity style={s.adjustCancelBtn} onPress={cancelAdjustMode}>
-                                        <Text style={s.adjustCancelText}>Cancel</Text>
+                                        <Text style={s.adjustCancelText}>{t(language, 'cancel')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity style={s.adjustApplyBtn} onPress={applyAdjustments}>
-                                        <Text style={s.adjustApplyText}>Apply Changes</Text>
+                                        <Text style={s.adjustApplyText}>{t(language, 'budgetApplyChangesBtn')}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </>
                         ) : (
                             <>
                                 {budgets.length > 0 && (
-                                    <NextStepLink text="See how this budget affects your 13-week cash forecast" onPress={() => navigate('cashflow')} />
+                                    <NextStepLink text={t(language, 'budgetSeeForecastLink')} onPress={() => navigate('cashflow')} />
                                 )}
-                                <NextStepLink text="Model revenue/cost growth scenarios instead" onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'growth' })} />
+                                <NextStepLink text={t(language, 'budgetModelGrowthLink')} onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'growth' })} />
                                 {budgets.length > 0 && (
                                     <ProfitCashImpactCard
                                         impact={computeProfitCashImpact(actualCurrentProfit, cashBalance, dProfit - actualCurrentProfit)}
@@ -805,7 +806,7 @@ export default function BudgetScreen() {
                     <View style={s.strategyCard}>
                         <View style={s.titleIconRow}>
                             <Icon name="scissors" size={14} color={Colors.textPrimary} />
-                            <Text style={s.strategyTitle}>Cost Reduction Tactics</Text>
+                            <Text style={s.strategyTitle}>{t(language, 'budgetCostReductionTacticsTitle')}</Text>
                         </View>
                         {expenseTactics.map((tac) => (
                             <View key={tac.id} style={s.tacticRow}>
@@ -813,7 +814,7 @@ export default function BudgetScreen() {
                                 <Text style={s.tacticRationale}>{tac.rationale}</Text>
                                 <View style={s.tacticMetaRow}>
                                     <Text style={[s.tacticMeta, { color: Colors.income, fontWeight: '700' }]}>
-                                        Save ~{formatCurrency(Math.round(tac.expectedImpact), currency)}
+                                        {t(language, 'budgetSavePrefix')}{formatCurrency(Math.round(tac.expectedImpact), currency)}
                                     </Text>
                                     <View style={s.tacticMetaIconRow}>
                                         <Icon name="clock" size={10} color={Colors.textMuted} />
@@ -821,7 +822,7 @@ export default function BudgetScreen() {
                                     </View>
                                     <View style={s.tacticMetaIconRow}>
                                         <Icon name="check" size={10} color={Colors.textMuted} />
-                                        <Text style={s.tacticMeta}>{(tac.successProbability * 100).toFixed(0)}% likely</Text>
+                                        <Text style={s.tacticMeta}>{(tac.successProbability * 100).toFixed(0)}{t(language, 'budgetLikelySuffix')}</Text>
                                     </View>
                                 </View>
                             </View>
@@ -844,11 +845,11 @@ export default function BudgetScreen() {
                     <View style={s.summaryCard}>
                         <View style={s.sheetTitleRow}>
                             <Icon name="zap" size={16} color={Colors.textPrimary} />
-                            <Text style={[s.sheetTitle, { marginBottom: 0, flex: 1 }]}>Budget Intelligence</Text>
+                            <Text style={[s.sheetTitle, { marginBottom: 0, flex: 1 }]}>{t(language, 'budgetIntelligenceTitle')}</Text>
                             {budgetHealth.available && (
                                 <View style={[s.budgetHealthPill, { borderColor: budgetHealthScoreColor(budgetHealth.score) }]}>
                                     <Text style={[s.budgetHealthPillText, { color: budgetHealthScoreColor(budgetHealth.score) }]}>
-                                        Health {budgetHealth.score}/100
+                                        {t(language, 'budgetHealthScorePrefix')} {budgetHealth.score}/100
                                     </Text>
                                 </View>
                             )}
@@ -861,7 +862,7 @@ export default function BudgetScreen() {
 
                         {budgetIntel.revenueLine && (
                             <View style={[s.intelRow, { borderLeftColor: FAVORABILITY_COLOR[budgetIntel.revenueLine.favorability] }]}>
-                                <Text style={s.intelRowLabel}>Revenue</Text>
+                                <Text style={s.intelRowLabel}>{t(language, 'revenueLabel')}</Text>
                                 <Text style={s.intelRowVal}>
                                     {formatCurrency(Math.round(budgetIntel.revenueLine.actual), currency)} vs {formatCurrency(Math.round(budgetIntel.revenueLine.budgeted), currency)} target
                                     {' '}({budgetIntel.revenueLine.variancePct >= 0 ? '+' : ''}{budgetIntel.revenueLine.variancePct.toFixed(0)}%)
@@ -870,7 +871,7 @@ export default function BudgetScreen() {
                         )}
                         {budgetIntel.netCashFlowLine && (
                             <View style={[s.intelRow, { borderLeftColor: FAVORABILITY_COLOR[budgetIntel.netCashFlowLine.favorability] }]}>
-                                <Text style={s.intelRowLabel}>Net Cash Flow</Text>
+                                <Text style={s.intelRowLabel}>{t(language, 'budgetNetCashFlowLabel')}</Text>
                                 <Text style={s.intelRowVal}>
                                     {formatCurrency(Math.round(budgetIntel.netCashFlowLine.actual), currency)} vs {formatCurrency(Math.round(budgetIntel.netCashFlowLine.budgeted), currency)} planned
                                 </Text>
@@ -879,7 +880,7 @@ export default function BudgetScreen() {
 
                         {budgetIntel.explanations.length > 0 && (
                             <View style={{ marginTop: Spacing.sm }}>
-                                <Text style={s.intelWhyLabel}>Why?</Text>
+                                <Text style={s.intelWhyLabel}>{t(language, 'budgetWhyLabel')}</Text>
                                 {budgetIntel.explanations.map((ex, i) => (
                                     <Text key={i} style={[s.intelWhyText, { color: ex.verdict === 'review-needed' ? Colors.expense : Colors.textSecondary }]}>
                                         {ex.message}
@@ -897,21 +898,21 @@ export default function BudgetScreen() {
                         {budgetHealth.available && (
                             <>
                                 <TouchableOpacity style={s.healthWhyBtn} onPress={() => setHealthWhyOpen(o => !o)}>
-                                    <Text style={s.healthWhyBtnText}>Why? What is this built on?</Text>
+                                    <Text style={s.healthWhyBtnText}>{t(language, 'budgetHealthWhyBtnLabel')}</Text>
                                     <Text style={s.healthWhyBtnText}>{healthWhyOpen ? '▲' : '▼'}</Text>
                                 </TouchableOpacity>
                                 {healthWhyOpen && (
                                     <View style={s.healthWhyBox}>
-                                        <Text style={s.healthWhyLabel}>Definition</Text>
+                                        <Text style={s.healthWhyLabel}>{t(language, 'definitionLabel')}</Text>
                                         <Text style={s.healthWhyText}>{budgetHealthIntelligence.definition}</Text>
 
-                                        <Text style={s.healthWhyLabel}>Data confidence</Text>
+                                        <Text style={s.healthWhyLabel}>{t(language, 'dataConfidenceLabel')}</Text>
                                         <Text style={s.healthWhyText}>{budgetHealthIntelligence.dataQuality.summary}</Text>
                                         {budgetHealthIntelligence.builtOn.map((line, i) => (
                                             <Text key={i} style={s.healthWhyBullet}>• {line}</Text>
                                         ))}
 
-                                        <Text style={s.healthWhyLabel}>Trigger</Text>
+                                        <Text style={s.healthWhyLabel}>{t(language, 'triggerLabel')}</Text>
                                         <Text style={[s.healthWhyText, { color: Colors.warning, fontWeight: '700' }]}>⚠️ {budgetHealthIntelligence.trigger}</Text>
                                     </View>
                                 )}
@@ -919,13 +920,13 @@ export default function BudgetScreen() {
                         )}
 
                         {budgetHealth.available && (
-                            <Collapsible title={`See what makes up the ${budgetHealth.score}/100 Budget Health score`}>
+                            <Collapsible title={`${t(language, 'budgetSeeWhatMakesUpPrefix')} ${budgetHealth.score}${t(language, 'budgetHealthScoreSuffix')}`}>
                                 {budgetHealth.factors.map(f => (
                                     <View
                                         key={f.key}
                                         style={[s.intelRow, { borderLeftColor: f.available ? budgetHealthScoreColor(f.score) : Colors.border }]}
                                     >
-                                        <Text style={s.intelRowLabel}>{BUDGET_HEALTH_FACTOR_LABEL[f.key]}</Text>
+                                        <Text style={s.intelRowLabel}>{t(language, BUDGET_HEALTH_FACTOR_LABEL_KEY[f.key])}</Text>
                                         <Text style={s.intelRowVal}>
                                             {f.available ? `${f.score}/100 — ${f.explanation}` : f.explanation}
                                         </Text>
@@ -943,32 +944,32 @@ export default function BudgetScreen() {
                 {/* Budget vs actual table */}
                 {budgets.length === 0 && displayBva.length === 0 ? (
                     <View style={s.emptyState}>
-                        <Text style={s.emptyTitle}>No budgets yet</Text>
+                        <Text style={s.emptyTitle}>{t(language, 'budgetEmptyTitle')}</Text>
                         <Text style={s.emptySub}>
                             {transactions.length >= 5
-                                ? 'Auto-generate a budget from your spending history, or add one manually'
-                                : 'Tap "+ Add" to set monthly spending targets per category'}
+                                ? t(language, 'budgetEmptySubAuto')
+                                : t(language, 'budgetEmptySubManual')}
                         </Text>
                         {transactions.length >= 5 && (
                             <TouchableOpacity style={s.emptyBtn} onPress={openAutoGen}>
                                 <View style={s.btnIconRow}>
                                     <Icon name="cpu" size={14} color="#fff" />
-                                    <Text style={s.emptyBtnText}>Auto-Generate Budget</Text>
+                                    <Text style={s.emptyBtnText}>{t(language, 'budgetAutoGenerateBtn')}</Text>
                                 </View>
                             </TouchableOpacity>
                         )}
                         <TouchableOpacity style={[s.emptyBtn, transactions.length >= 5 && s.emptyBtnSecondary]} onPress={openAdd}>
-                            <Text style={[s.emptyBtnText, transactions.length >= 5 && s.emptyBtnTextSecondary]}>Add Manually</Text>
+                            <Text style={[s.emptyBtnText, transactions.length >= 5 && s.emptyBtnTextSecondary]}>{t(language, 'budgetAddManuallyBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 ) : (
                     <>
                         {/* Table header */}
                         <View style={s.tableHeader}>
-                            <Text style={[s.th, { flex: 2 }]}>Category</Text>
-                            <Text style={s.th}>Budget</Text>
-                            <Text style={s.th}>Actual</Text>
-                            <Text style={s.th}>vs Budget</Text>
+                            <Text style={[s.th, { flex: 2 }]}>{t(language, 'categoryLabel')}</Text>
+                            <Text style={s.th}>{t(language, 'navBudget')}</Text>
+                            <Text style={s.th}>{t(language, 'budgetActualLabel')}</Text>
+                            <Text style={s.th}>{t(language, 'budgetVsBudgetColLabel')}</Text>
                         </View>
 
                         {displayBva.map((row, i) => {
@@ -985,7 +986,7 @@ export default function BudgetScreen() {
                                     <Text style={[s.td, { color: Colors.textSecondary }]}>{formatCurrency(row.budgeted, currency)}</Text>
                                     <Text style={[s.td, { color: row.status === 'over' ? Colors.expense : Colors.textSecondary }]}>{formatCurrency(row.actual, currency)}</Text>
                                     <Text style={[s.td, { color: statusColor(row.status), fontWeight: '700' }]}>
-                                        {overUnderPct >= 0 ? '+' : ''}{overUnderPct.toFixed(0)}% {row.status === 'over' ? 'over' : row.status === 'under' ? 'under' : ''}
+                                        {overUnderPct >= 0 ? '+' : ''}{overUnderPct.toFixed(0)}% {row.status === 'over' ? t(language, 'budgetStatusOverWord') : row.status === 'under' ? t(language, 'budgetStatusUnderWord') : ''}
                                     </Text>
                                 </TouchableOpacity>
                             );
@@ -999,7 +1000,7 @@ export default function BudgetScreen() {
                                     <View style={[s.statusDot, { backgroundColor: Colors.textMuted }]} />
                                     <Text style={[s.td, { flex: 2, color: Colors.textPrimary, fontWeight: '600' }]} numberOfLines={1}>{b.category}</Text>
                                     <Text style={[s.td, { color: Colors.textSecondary }]}>{formatCurrency(b.monthlyAmount, currency)}</Text>
-                                    <Text style={[s.td, { color: Colors.textMuted, fontSize: 10 }]}>No spending yet</Text>
+                                    <Text style={[s.td, { color: Colors.textMuted, fontSize: 10 }]}>{t(language, 'budgetNoSpendingYetLabel')}</Text>
                                     <Text style={[s.td, { color: Colors.textMuted, fontWeight: '700' }]}>-</Text>
                                 </TouchableOpacity>
                             ))
@@ -1017,7 +1018,7 @@ export default function BudgetScreen() {
                     const overage = r.actual - r.budgeted;
                     return (
                         <View key={i} style={s.overCard}>
-                            <Text style={s.overCardTitle}>Over Budget: {r.category}</Text>
+                            <Text style={s.overCardTitle}>{t(language, 'budgetOverBudgetTitlePrefix')} {r.category}</Text>
                             <Text style={s.overCardText}>
                                 Spent {formatCurrency(r.actual, currency)} vs {formatCurrency(r.budgeted, currency)} budget
                                 {' '}({Math.abs(r.variancePct).toFixed(0)}% over) — {formatCurrency(Math.round(overage), currency)} extra coming out of profit.
@@ -1034,12 +1035,12 @@ export default function BudgetScreen() {
                 <TouchableOpacity style={s.overlay} activeOpacity={1} onPress={() => setShowForm(false)} />
                 <View style={[s.sheet, constrainSheetWidth && s.sheetWide]}>
                     <View style={s.sheetHandle} />
-                    <Text style={s.sheetTitle}>{editingId ? 'Edit Budget' : 'Add Budget'}</Text>
+                    <Text style={s.sheetTitle}>{editingId ? t(language, 'budgetEditModalTitle') : t(language, 'budgetAddModalTitle')}</Text>
 
                     {/* Category picker */}
                     <TouchableOpacity style={s.catSelector} onPress={() => setShowCatPick(v => !v)}>
                         <Text style={[s.catSelectorText, !category && { color: Colors.textMuted }]}>
-                            {category || 'Select category...'}
+                            {category || t(language, 'budgetSelectCategoryPlaceholder')}
                         </Text>
                         <Icon name={showCatPick ? 'chevron-up' : 'chevron-down'} size={14} color={Colors.textMuted} />
                     </TouchableOpacity>
@@ -1077,14 +1078,14 @@ export default function BudgetScreen() {
                             <View style={[s.btnIconRow, { alignItems: 'flex-start' }]}>
                                 <Icon name="zap" size={12} color={Colors.primary} />
                                 <Text style={[s.suggestChipText, { flex: 1 }]}>
-                                    You spent ~{formatCurrency(Math.round(pastSuggestion), currency)}/mo here on average — tap to use
+                                    {t(language, 'budgetSpentAvgPrefix')}{formatCurrency(Math.round(pastSuggestion), currency)}{t(language, 'budgetSpentAvgSuffix')}
                                 </Text>
                             </View>
                         </TouchableOpacity>
                     )}
 
                     <TouchableOpacity style={s.saveBtn} onPress={handleSave}>
-                        <Text style={s.saveBtnText}>{editingId ? 'Save Changes' : 'Add Budget'}</Text>
+                        <Text style={s.saveBtnText}>{editingId ? t(language, 'saveChanges') : t(language, 'budgetAddModalTitle')}</Text>
                     </TouchableOpacity>
 
                     {editingId && canDelete && (
@@ -1092,7 +1093,7 @@ export default function BudgetScreen() {
                             const b = budgets.find(b => b.id === editingId);
                             if (b) { setShowForm(false); setTimeout(() => handleDelete(b.id, b.category), 300); }
                         }}>
-                            <Text style={s.deleteBtnText}>Delete Budget</Text>
+                            <Text style={s.deleteBtnText}>{t(language, 'budgetDeleteBtn')}</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -1105,7 +1106,7 @@ export default function BudgetScreen() {
                     <View style={s.sheetHandle} />
                     <View style={s.sheetTitleRow}>
                         <Icon name="cpu" size={16} color={Colors.textPrimary} />
-                        <Text style={[s.sheetTitle, { marginBottom: 0 }]}>Auto-Generated Budget</Text>
+                        <Text style={[s.sheetTitle, { marginBottom: 0 }]}>{t(language, 'budgetAutoGeneratedTitle')}</Text>
                     </View>
                     <Text style={s.autoGenSub}>
                         Based on your last 3 months of spending, sized against{' '}
@@ -1147,7 +1148,7 @@ export default function BudgetScreen() {
                                         onPress={() => setSelectedScenario(key)}
                                         activeOpacity={0.7}
                                     >
-                                        <Text style={s.revenueScenarioLabel}>{key === 'conservative' ? 'Conservative' : key === 'base' ? 'Base' : 'Growth'}</Text>
+                                        <Text style={s.revenueScenarioLabel}>{key === 'conservative' ? t(language, 'budgetScenarioConservative') : key === 'base' ? t(language, 'budgetScenarioBase') : t(language, 'budgetScenarioGrowth')}</Text>
                                         <Text style={[s.revenueScenarioVal, selectedScenario === key && { color: Colors.primary }]}>
                                             {formatCurrency(Math.round(smartRevenue.scenarios[key]), currency)}
                                         </Text>
@@ -1192,7 +1193,7 @@ export default function BudgetScreen() {
                                             {formatCurrency(sug.monthlyAmount, currency)}
                                         </Text>
                                         {sug.monthlyAmount !== sug.rawAverage && (
-                                            <Text style={s.autoGenRaw}>was {formatCurrency(sug.rawAverage, currency)}</Text>
+                                            <Text style={s.autoGenRaw}>{t(language, 'budgetWasPrefix')} {formatCurrency(sug.rawAverage, currency)}</Text>
                                         )}
                                     </View>
                                 </TouchableOpacity>
@@ -1201,17 +1202,17 @@ export default function BudgetScreen() {
                     </ScrollView>
 
                     <View style={s.autoGenTotalRow}>
-                        <Text style={s.autoGenTotalLabel}>Total budget</Text>
+                        <Text style={s.autoGenTotalLabel}>{t(language, 'budgetTotalBudgetLabel')}</Text>
                         <Text style={s.autoGenTotalVal}>
                             {formatCurrency(autoBudget.suggestions.filter(s2 => !excludedCats.has(s2.category)).reduce((sum, s2) => sum + s2.monthlyAmount, 0), currency)}
                         </Text>
                     </View>
 
                     <TouchableOpacity style={s.saveBtn} onPress={applyAutoBudget}>
-                        <Text style={s.saveBtnText}>Apply Budget</Text>
+                        <Text style={s.saveBtnText}>{t(language, 'budgetApplyBudgetBtn')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={s.deleteBtn} onPress={() => setShowAutoGen(false)}>
-                        <Text style={[s.deleteBtnText, { color: Colors.textMuted }]}>Cancel</Text>
+                        <Text style={[s.deleteBtnText, { color: Colors.textMuted }]}>{t(language, 'cancel')}</Text>
                     </TouchableOpacity>
                 </View>
             </Modal>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t, TranslationKey } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
@@ -58,7 +59,7 @@ function AdjustmentInput({ label, value, onChange, suffix }: { label: string; va
 }
 
 export default function FutureFinancialStatementsScreen() {
-    const { transactions, loans, finance, settings, staff, goBack, inventory, invoices, navigate, navParams, assets, forecastHistory, userRole } = useApp();
+    const { transactions, loans, finance, settings, staff, goBack, inventory, invoices, navigate, navParams, assets, forecastHistory, userRole, language } = useApp() as ReturnType<typeof useApp>;
     // Managing future events is a real write (updateSettings({ futureEvents })
     // inside the modal) -- external_accountant/viewer are on this screen's
     // allowlist for the read-only forecast itself, but without this gate
@@ -263,10 +264,10 @@ export default function FutureFinancialStatementsScreen() {
         [transactions, loans, finance, forecastPeriod, staff, macroAssumptions, adjustments, inventory, externalStress, futureEvents],
     );
     const scenarioRange = useMemo(() => [
-        summarizeScenario(conservativeSummary, 'conservative', 'Conservative', '🔴'),
-        summarizeScenario(forecastSummary, 'expected', 'Expected', '🟡'),
-        summarizeScenario(optimisticSummary, 'optimistic', 'Optimistic', '🟢'),
-    ], [conservativeSummary, forecastSummary, optimisticSummary]);
+        summarizeScenario(conservativeSummary, 'conservative', t(language, 'futureStatementsScenarioConservativeLabel'), '🔴'),
+        summarizeScenario(forecastSummary, 'expected', t(language, 'futureStatementsScenarioExpectedLabel'), '🟡'),
+        summarizeScenario(optimisticSummary, 'optimistic', t(language, 'futureStatementsScenarioOptimisticLabel'), '🟢'),
+    ], [conservativeSummary, forecastSummary, optimisticSummary, language]);
     // Shared by both waterfalls below -- the true-zero baseline, the
     // label-detection statements, and the fully-adjusted final summary are
     // the exact same computeForecastSummary/buildFutureFinancialStatements
@@ -336,6 +337,17 @@ export default function FutureFinancialStatementsScreen() {
         low: Colors.textMuted,
         positive: Colors.income,
     };
+    const LEVEL_LABEL_KEY: Record<ImpactLevel | ProbabilityLevel, TranslationKey> = {
+        high: 'futureStatementsLevelHigh',
+        medium: 'futureStatementsLevelMedium',
+        low: 'futureStatementsLevelLow',
+        positive: 'futureStatementsLevelPositive',
+    };
+    const STATEMENT_TYPE_LABEL_KEY: Record<Statement, TranslationKey> = {
+        pnl: 'futureStatementsStatementTypeProfitLoss',
+        cashflow: 'futureStatementsTabCashFlow',
+        balance: 'futureStatementsTabBalanceSheet',
+    };
 
     // Same lightweight diagnosis + action-plan pipeline CreditWorthinessScreen
     // uses -- reused as-is rather than writing a third recommendation
@@ -365,10 +377,10 @@ export default function FutureFinancialStatementsScreen() {
         <SafeAreaView style={s.safe}>
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
-                <TouchableOpacity onPress={() => { if (!goBack()) navigate('dashboard'); }}><Text style={s.back}>← Back</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => { if (!goBack()) navigate('dashboard'); }}><Text style={s.back}>{t(language, 'backArrow')}</Text></TouchableOpacity>
                 <View style={s.titleRow}>
                     <Text style={s.titleEmoji}>🔮</Text>
-                    <Text style={s.title}>Financial Forecast</Text>
+                    <Text style={s.title}>{t(language, 'futureStatementsTitle')}</Text>
                 </View>
                 <Text style={s.subtitle}>
                     See where your business is heading before you make your next decision.{' '}
@@ -378,7 +390,7 @@ export default function FutureFinancialStatementsScreen() {
 
                 {notEnoughData ? (
                     <View style={s.card}>
-                        <Text style={s.cardTitle}>Not enough recorded history yet</Text>
+                        <Text style={s.cardTitle}>{t(language, 'futureStatementsNoHistoryTitle')}</Text>
                         <Text style={s.emptyText}>
                             Log at least one month of transactions so Quad360 has a real revenue and expense
                             run-rate to project forward from.
@@ -390,17 +402,17 @@ export default function FutureFinancialStatementsScreen() {
                             for why this screen is split this way. */}
                         <View style={s.outerTabRow}>
                             {([
-                                { key: 'summary', label: 'Summary' },
-                                { key: 'byArea', label: 'By Area' },
-                                { key: 'whatIf', label: 'What If?' },
-                                { key: 'statements', label: 'Statements' },
-                            ] as { key: typeof screenTab; label: string }[]).map(t => (
+                                { key: 'summary', labelKey: 'futureStatementsTabSummary' },
+                                { key: 'byArea', labelKey: 'futureStatementsTabByArea' },
+                                { key: 'whatIf', labelKey: 'futureStatementsTabWhatIf' },
+                                { key: 'statements', labelKey: 'futureStatementsTabStatements' },
+                            ] as { key: typeof screenTab; labelKey: TranslationKey }[]).map(tb => (
                                 <TouchableOpacity
-                                    key={t.key}
-                                    style={[s.outerTab, screenTab === t.key && s.outerTabActive]}
-                                    onPress={() => setScreenTab(t.key)}
+                                    key={tb.key}
+                                    style={[s.outerTab, screenTab === tb.key && s.outerTabActive]}
+                                    onPress={() => setScreenTab(tb.key)}
                                 >
-                                    <Text style={[s.outerTabText, screenTab === t.key && s.outerTabTextActive]}>{t.label}</Text>
+                                    <Text style={[s.outerTabText, screenTab === tb.key && s.outerTabTextActive]}>{t(language, tb.labelKey)}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
@@ -431,29 +443,29 @@ export default function FutureFinancialStatementsScreen() {
                             heuristic confidencePct -- nothing re-derived here. */}
                         <View style={s.headlineGrid}>
                             <View style={s.headlineBox}>
-                                <Text style={s.headlineLabel}>Expected Revenue</Text>
+                                <Text style={s.headlineLabel}>{t(language, 'futureStatementsExpectedRevenueLabel')}</Text>
                                 <Text style={[s.headlineVal, { color: Colors.income }]}>{fmt(forecastSummary.headline.expectedRevenue)}</Text>
                                 <Text style={s.headlineRange}>{fmt(forecastSummary.headline.revenueRange.low)} – {fmt(forecastSummary.headline.revenueRange.high)}</Text>
                             </View>
                             <View style={s.headlineBox}>
-                                <Text style={s.headlineLabel}>Expected Expenses</Text>
+                                <Text style={s.headlineLabel}>{t(language, 'futureStatementsExpectedExpensesLabel')}</Text>
                                 <Text style={[s.headlineVal, { color: Colors.expense }]}>{fmt(forecastSummary.headline.expectedExpenses)}</Text>
                                 <Text style={s.headlineRange}>{fmt(forecastSummary.headline.expensesRange.low)} – {fmt(forecastSummary.headline.expensesRange.high)}</Text>
                             </View>
                             <View style={s.headlineBox}>
-                                <Text style={s.headlineLabel}>Expected Profit</Text>
+                                <Text style={s.headlineLabel}>{t(language, 'futureStatementsExpectedProfitLabel')}</Text>
                                 <Text style={[s.headlineVal, { color: forecastSummary.headline.expectedProfit >= 0 ? Colors.income : Colors.expense }]}>
                                     {fmt(forecastSummary.headline.expectedProfit)}
                                 </Text>
                                 <Text style={s.headlineRange}>{fmt(forecastSummary.headline.profitRange.low)} – {fmt(forecastSummary.headline.profitRange.high)}</Text>
                             </View>
                             <View style={s.headlineBox}>
-                                <Text style={s.headlineLabel}>Expected Cash Position</Text>
+                                <Text style={s.headlineLabel}>{t(language, 'futureStatementsExpectedCashPositionLabel')}</Text>
                                 <Text style={[s.headlineVal, { color: Colors.asset }]}>{fmt(forecastSummary.headline.expectedCashPosition)}</Text>
                                 <Text style={s.headlineRange}>{fmt(forecastSummary.headline.cashPositionRange.low)} – {fmt(forecastSummary.headline.cashPositionRange.high)}</Text>
                             </View>
                             <View style={s.headlineBox}>
-                                <Text style={s.headlineLabel}>Financial Health</Text>
+                                <Text style={s.headlineLabel}>{t(language, 'financialHealthLabel')}</Text>
                                 <View style={s.headlineHealthRow}>
                                     <Text style={[s.headlineVal, { fontSize: 17, color: BAND_COLOR[hf.currentScore.band] }]}>{hf.currentScore.score}</Text>
                                     <Text style={s.headlineHealthArrow}>→</Text>
@@ -474,19 +486,19 @@ export default function FutureFinancialStatementsScreen() {
                             entirely when nothing material is flagged. */}
                         {biggestRisk && (() => {
                             const accent = biggestRisk.icon === '🔴' ? Colors.expense : Colors.warning;
-                            const BIGGEST_RISK_ACTION: Record<typeof biggestRisk.kind, { text: string; onPress: () => void }> = {
-                                cashflow: { text: 'Work through this in Cash Flow', onPress: () => navigate('cashflow') },
-                                external: { text: 'Review this in External Factors', onPress: () => navigate('macro-assumptions') },
-                                margin: { text: 'Fix pricing to protect margin', onPress: () => navigate('inventory', { tab: 'pricing' }) },
-                                health: { text: 'See the full health breakdown', onPress: () => navigate('financial-assessment') },
+                            const BIGGEST_RISK_ACTION: Record<typeof biggestRisk.kind, { textKey: TranslationKey; onPress: () => void }> = {
+                                cashflow: { textKey: 'futureStatementsBiggestRiskActionCashflow', onPress: () => navigate('cashflow') },
+                                external: { textKey: 'futureStatementsBiggestRiskActionExternal', onPress: () => navigate('macro-assumptions') },
+                                margin: { textKey: 'futureStatementsBiggestRiskActionMargin', onPress: () => navigate('inventory', { tab: 'pricing' }) },
+                                health: { textKey: 'futureStatementsBiggestRiskActionHealth', onPress: () => navigate('financial-assessment') },
                             };
                             const action = BIGGEST_RISK_ACTION[biggestRisk.kind];
                             return (
                                 <View style={[s.biggestRiskCard, { backgroundColor: accent + '14', borderColor: accent + '55' }]}>
-                                    <Text style={[s.biggestRiskTitle, { color: accent }]}>{biggestRisk.icon} Biggest Risk</Text>
+                                    <Text style={[s.biggestRiskTitle, { color: accent }]}>{biggestRisk.icon} {t(language, 'futureStatementsBiggestRiskLabel')}</Text>
                                     <Text style={s.biggestRiskSubtitle}>{biggestRisk.title}</Text>
                                     <Text style={s.biggestRiskDetail}>{biggestRisk.detail}</Text>
-                                    <NextStepLink text={action.text} onPress={action.onPress} />
+                                    <NextStepLink text={t(language, action.textKey)} onPress={action.onPress} />
                                 </View>
                             );
                         })()}
@@ -498,35 +510,35 @@ export default function FutureFinancialStatementsScreen() {
                             computed elsewhere on this screen; nothing new is
                             modeled here. */}
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>📋 Forecast Assumptions</Text>
+                            <Text style={s.cardTitle}>📋 {t(language, 'futureStatementsAssumptionsCardTitle')}</Text>
                             <Row
-                                label="Historical sales trend"
+                                label={t(language, 'futureStatementsHistoricalSalesTrendLabel')}
                                 value={forecastSummary.detectedRevenueGrowthPctPerMonth != null
                                     ? `${forecastSummary.detectedRevenueGrowthPctPerMonth >= 0 ? '+' : ''}${forecastSummary.detectedRevenueGrowthPctPerMonth.toFixed(1)}%/mo`
-                                    : 'Not enough history'}
+                                    : t(language, 'futureStatementsNotEnoughHistoryValue')}
                             />
                             <Row
-                                label="Sales growth assumption applied"
+                                label={t(language, 'futureStatementsSalesGrowthAssumptionLabel')}
                                 value={`${adjustments.revenueGrowthPctPerMonth >= 0 ? '+' : ''}${adjustments.revenueGrowthPctPerMonth.toFixed(1)}%/mo`}
                             />
-                            <Row label="Average discount" value={`${forecastSummary.discountTrend.recentRatePct.toFixed(1)}%`} />
+                            <Row label={t(language, 'futureStatementsAverageDiscountLabel')} value={`${forecastSummary.discountTrend.recentRatePct.toFixed(1)}%`} />
                             <Row
-                                label="Cost growth assumption applied"
+                                label={t(language, 'futureStatementsCostGrowthAssumptionLabel')}
                                 value={`${adjustments.expenseGrowthPctPerMonth >= 0 ? '+' : ''}${adjustments.expenseGrowthPctPerMonth.toFixed(1)}%/mo`}
                             />
                             {forecast.riskAdjustedCategory && (
                                 <Row
-                                    label={`Rising cost trend (${forecast.riskAdjustedCategory})`}
+                                    label={`${t(language, 'futureStatementsRisingCostTrendPrefix')} (${forecast.riskAdjustedCategory})`}
                                     value={`+${forecast.riskAdjustedCategoryGrowthPct.toFixed(0)}% / ${forecast.riskAdjustedCategoryWindowMonths}mo`}
                                     valueColor={Colors.warning}
                                 />
                             )}
                             <Row
-                                label="External factors considered"
-                                value={forecastSummary.externalFactors.items.length === 0 ? 'None added' : `${forecastSummary.externalFactors.items.length}`}
+                                label={t(language, 'futureStatementsExternalFactorsConsideredLabel')}
+                                value={forecastSummary.externalFactors.items.length === 0 ? t(language, 'futureStatementsNoneAddedValue') : `${forecastSummary.externalFactors.items.length}`}
                             />
-                            <Row label="Expected collection period" value={`${Math.round(forecastSummary.expectedCollectionDays)} days`} />
-                            <Row label="Forecast confidence (estimate)" value={`${forecastSummary.confidencePct}%`} bold />
+                            <Row label={t(language, 'futureStatementsExpectedCollectionPeriodLabel')} value={`${Math.round(forecastSummary.expectedCollectionDays)} days`} />
+                            <Row label={t(language, 'futureStatementsForecastConfidenceEstimateLabel')} value={`${forecastSummary.confidencePct}%`} bold />
 
                             {/* Rolling Forecast -- both this and the rows above
                                 are context ABOUT the forecast, shown before the
@@ -538,7 +550,7 @@ export default function FutureFinancialStatementsScreen() {
                                 second monthly snapshot exists to form a trend. */}
                             {forecastHistory.length >= 2 && (
                                 <>
-                                    <Text style={[s.plSubheading, s.plSubheadingDivider, { marginTop: Spacing.md }]}>🔁 Rolling Forecast</Text>
+                                    <Text style={[s.plSubheading, s.plSubheadingDivider, { marginTop: Spacing.md }]}>🔁 {t(language, 'futureStatementsRollingForecastTitle')}</Text>
                                     <Text style={s.riskText}>
                                         Every month Quad360 re-forecasts your annual revenue from the latest data, instead of comparing to a number set once and never revisited.
                                     </Text>
@@ -569,7 +581,7 @@ export default function FutureFinancialStatementsScreen() {
                             <View style={s.riskCard}>
                                 <View style={s.riskTitleRow}>
                                     <Icon name="alert-triangle" size={14} color={Colors.expense} />
-                                    <Text style={[s.riskTitle, s.riskTitleInRow]}>🔴 Cash Pressure Expected</Text>
+                                    <Text style={[s.riskTitle, s.riskTitleInRow]}>🔴 {t(language, 'futureStatementsCashPressureExpectedTitle')}</Text>
                                 </View>
                                 <Text style={s.riskText}>{reserveBreach.message}</Text>
                                 <Text style={s.riskText}>
@@ -584,7 +596,7 @@ export default function FutureFinancialStatementsScreen() {
                         {screenTab === 'byArea' && (<>
                         {/* Cash Flow Forecast — the centerpiece */}
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>💵 Cash Flow Forecast</Text>
+                            <Text style={s.cardTitle}>💵 {t(language, 'futureStatementsCashFlowForecastCardTitle')}</Text>
                             <Text style={s.baselineNote}>
                                 The most important number to watch — when cash actually comes in and goes out, month by month.
                             </Text>
@@ -593,10 +605,10 @@ export default function FutureFinancialStatementsScreen() {
                                 return (
                                     <View key={i} style={[s.cashFlowMonthCard, cf.pressured && s.cashFlowMonthCardPressured]}>
                                         <Text style={s.cashFlowMonthTitle}>📅 {cf.monthLabel}</Text>
-                                        <Row label="Expected inflow" value={fmt(cf.inflow)} valueColor={Colors.income} />
-                                        <Row label="Expected outflow" value={fmt(cf.outflow)} valueColor={Colors.expense} />
+                                        <Row label={t(language, 'futureStatementsExpectedInflowLabel')} value={fmt(cf.inflow)} valueColor={Colors.income} />
+                                        <Row label={t(language, 'futureStatementsExpectedOutflowLabel')} value={fmt(cf.outflow)} valueColor={Colors.expense} />
                                         <Row
-                                            label="Net cash movement"
+                                            label={t(language, 'futureStatementsNetCashMovementLabel')}
                                             value={`${cf.net >= 0 ? '+' : ''}${fmt(cf.net)}${cf.pressured ? ' ⚠️' : ''}`}
                                             valueColor={cf.net >= 0 ? Colors.income : Colors.expense}
                                             bold
@@ -616,13 +628,13 @@ export default function FutureFinancialStatementsScreen() {
                             bottom instead of being scattered across three
                             scrolls. */}
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>📊 P&amp;L Forecast</Text>
+                            <Text style={s.cardTitle}>📊 {t(language, 'futureStatementsPnlForecastCardTitle')}</Text>
 
-                            <Text style={s.plSubheading}>Revenue — Next {PERIOD_LABELS[forecastPeriod]}</Text>
+                            <Text style={s.plSubheading}>{t(language, 'futureStatementsRevenueNextPeriodPrefix')} {PERIOD_LABELS[forecastPeriod]}</Text>
                             <View style={s.tableHeaderRow}>
-                                <Text style={[s.tableCell, s.tableHeaderText, { flex: 1.3 }]}>Period</Text>
-                                <Text style={[s.tableCell, s.tableHeaderText]}>Actual</Text>
-                                <Text style={[s.tableCell, s.tableHeaderText]}>Forecast</Text>
+                                <Text style={[s.tableCell, s.tableHeaderText, { flex: 1.3 }]}>{t(language, 'futureStatementsColPeriod')}</Text>
+                                <Text style={[s.tableCell, s.tableHeaderText]}>{t(language, 'futureStatementsColActual')}</Text>
+                                <Text style={[s.tableCell, s.tableHeaderText]}>{t(language, 'futureStatementsColForecast')}</Text>
                             </View>
                             {forecastSummary.revenueTable.map((row, i) => (
                                 <View key={i} style={s.tableRow}>
@@ -633,12 +645,12 @@ export default function FutureFinancialStatementsScreen() {
                             ))}
                             {avgActualRevenue > 0 && (
                                 <View style={s.insightBox}>
-                                    <Text style={s.insightBoxTitle}>🤖 Quad360 Insight</Text>
+                                    <Text style={s.insightBoxTitle}>🤖 {t(language, 'futureStatementsQuad360InsightTitle')}</Text>
                                     <Text style={s.insightBoxText}>
                                         Revenue is projected to {revenueChangePct >= 0 ? 'increase' : 'decrease'} approximately {Math.abs(revenueChangePct).toFixed(0)}%
                                         over the next {PERIOD_LABELS[forecastPeriod].toLowerCase()}, based on your recent sales trend.
                                     </Text>
-                                    <Text style={s.confidenceText}>Forecast confidence (rough estimate, not a statistical measure): {forecastSummary.confidencePct}%</Text>
+                                    <Text style={s.confidenceText}>{t(language, 'futureStatementsForecastConfidenceRoughEstimatePrefix')} {forecastSummary.confidencePct}%</Text>
                                 </View>
                             )}
                             {forecastSummary.detectedRevenueGrowthPctPerMonth != null && Math.abs(forecastSummary.detectedRevenueGrowthPctPerMonth - (parseFloat(revenueGrowth) || 0)) >= 1 && (
@@ -648,34 +660,34 @@ export default function FutureFinancialStatementsScreen() {
                                         Not applied automatically — you decide.
                                     </Text>
                                     <TouchableOpacity onPress={() => setRevenueGrowth(forecastSummary.detectedRevenueGrowthPctPerMonth!.toFixed(1))}>
-                                        <Text style={s.detectedTrendLink}>Apply to Sales change →</Text>
+                                        <Text style={s.detectedTrendLink}>{t(language, 'futureStatementsApplyToSalesChangeLink')}</Text>
                                     </TouchableOpacity>
                                 </View>
                             )}
 
-                            <Text style={[s.plSubheading, s.plSubheadingDivider, { marginTop: Spacing.md }]}>Expenses — Next {PERIOD_LABELS[forecastPeriod].toLowerCase()}</Text>
+                            <Text style={[s.plSubheading, s.plSubheadingDivider, { marginTop: Spacing.md }]}>{t(language, 'futureStatementsExpensesNextPeriodPrefix')} {PERIOD_LABELS[forecastPeriod].toLowerCase()}</Text>
                             {forecastSummary.expenseByCategory.map(c => (
                                 <Row key={c.category} label={c.category} value={fmt(c.amount)} />
                             ))}
-                            <Row label="Total projected expenses" value={fmt(forecastSummary.headline.expectedExpenses)} bold />
+                            <Row label={t(language, 'futureStatementsTotalProjectedExpensesLabel')} value={fmt(forecastSummary.headline.expectedExpenses)} bold />
                             {largestExpenseCategory && (
                                 <Text style={s.insightLine}>
                                     ⚠️ {largestExpenseCategory.category} purchases are expected to be your largest cash outflow over the next {PERIOD_LABELS[forecastPeriod].toLowerCase()}.
                                 </Text>
                             )}
 
-                            <Text style={[s.plSubheading, s.plSubheadingDivider, { marginTop: Spacing.md }]}>Profit</Text>
-                            <Row label="Projected Revenue" value={fmt(pb.revenue)} />
-                            <Row label="Projected COGS" value={`−${fmt(pb.cogs)}`} valueColor={Colors.expense} />
-                            <Row label="Gross Profit" value={fmt(pb.grossProfit)} bold />
-                            <Row label="Operating Expenses" value={`−${fmt(pb.operatingExpenses)}`} valueColor={Colors.expense} />
-                            <Row label="Projected Net Profit" value={fmt(pb.netProfit)} valueColor={pb.netProfit >= 0 ? Colors.income : Colors.expense} bold />
-                            <Row label="Projected Margin" value={`${pb.forecastMarginPct.toFixed(1)}%`} />
+                            <Text style={[s.plSubheading, s.plSubheadingDivider, { marginTop: Spacing.md }]}>{t(language, 'statProfit')}</Text>
+                            <Row label={t(language, 'futureStatementsProjectedRevenueLabel')} value={fmt(pb.revenue)} />
+                            <Row label={t(language, 'futureStatementsProjectedCogsLabel')} value={`−${fmt(pb.cogs)}`} valueColor={Colors.expense} />
+                            <Row label={t(language, 'grossProfitLabel')} value={fmt(pb.grossProfit)} bold />
+                            <Row label={t(language, 'operatingExpensesLabel')} value={`−${fmt(pb.operatingExpenses)}`} valueColor={Colors.expense} />
+                            <Row label={t(language, 'futureStatementsProjectedNetProfitLabel')} value={fmt(pb.netProfit)} valueColor={pb.netProfit >= 0 ? Colors.income : Colors.expense} bold />
+                            <Row label={t(language, 'futureStatementsProjectedMarginLabel')} value={`${pb.forecastMarginPct.toFixed(1)}%`} />
                             <View style={s.marginCompareBox}>
-                                <Text style={s.marginCompareLine}>Current margin: {pb.currentMarginPct.toFixed(1)}%</Text>
-                                <Text style={s.marginCompareLine}>Forecast margin: {pb.forecastMarginPct.toFixed(1)}%</Text>
+                                <Text style={s.marginCompareLine}>{t(language, 'futureStatementsCurrentMarginPrefix')} {pb.currentMarginPct.toFixed(1)}%</Text>
+                                <Text style={s.marginCompareLine}>{t(language, 'futureStatementsForecastMarginPrefix')} {pb.forecastMarginPct.toFixed(1)}%</Text>
                                 <Text style={[s.marginCompareDelta, { color: pb.marginDeltaPct >= 0 ? Colors.income : Colors.expense }]}>
-                                    {pb.marginDeltaPct >= 0 ? '🟢 +' : '🔴 '}{pb.marginDeltaPct.toFixed(1)} percentage points
+                                    {pb.marginDeltaPct >= 0 ? '🟢 +' : '🔴 '}{pb.marginDeltaPct.toFixed(1)} {t(language, 'futureStatementsPercentagePointsSuffix')}
                                 </Text>
                             </View>
                         </View>
@@ -685,7 +697,7 @@ export default function FutureFinancialStatementsScreen() {
                             <View style={s.riskCard}>
                                 <View style={s.riskTitleRow}>
                                     <Icon name="alert-triangle" size={14} color={Colors.warning} />
-                                    <Text style={[s.riskTitle, s.riskTitleInRow]}>Margin Risk</Text>
+                                    <Text style={[s.riskTitle, s.riskTitleInRow]}>{t(language, 'futureStatementsMarginRiskTitle')}</Text>
                                 </View>
                                 <Text style={s.riskText}>
                                     Your average discount has climbed from{' '}
@@ -694,7 +706,7 @@ export default function FutureFinancialStatementsScreen() {
                                     If this pattern continues, it could reduce gross profit by approximately{' '}
                                     <Text style={s.riskBold}>{fmt(forecastSummary.marginRisk.estimatedProfitImpact)}</Text> over the next {PERIOD_LABELS[forecastPeriod].toLowerCase()}.
                                 </Text>
-                                <NextStepLink text="Fix pricing to protect margin" onPress={() => navigate('inventory', { tab: 'pricing' })} />
+                                <NextStepLink text={t(language, 'futureStatementsBiggestRiskActionMargin')} onPress={() => navigate('inventory', { tab: 'pricing' })} />
                             </View>
                         )}
 
@@ -705,17 +717,17 @@ export default function FutureFinancialStatementsScreen() {
                             card rather than one that's just empty today. */}
                         {!(settings?.businessType === 'service' && inventory.length === 0) && (
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>📦 Inventory Forecast</Text>
-                            <Row label="Current inventory value" value={fmt(forecastSummary.inventoryForecast.currentInventoryValue)} />
-                            <Row label="Expected sales (at cost)" value={`−${fmt(forecastSummary.inventoryForecast.expectedSalesAtCost)}`} valueColor={Colors.expense} />
-                            <Row label="Expected inventory purchases" value={`+${fmt(forecastSummary.inventoryForecast.expectedPurchases)}`} valueColor={Colors.income} />
-                            <Row label="Projected inventory value" value={fmt(forecastSummary.inventoryForecast.projectedInventoryValue)} bold />
+                            <Text style={s.cardTitle}>📦 {t(language, 'futureStatementsInventoryForecastCardTitle')}</Text>
+                            <Row label={t(language, 'futureStatementsCurrentInventoryValueLabel')} value={fmt(forecastSummary.inventoryForecast.currentInventoryValue)} />
+                            <Row label={t(language, 'futureStatementsExpectedSalesAtCostLabel')} value={`−${fmt(forecastSummary.inventoryForecast.expectedSalesAtCost)}`} valueColor={Colors.expense} />
+                            <Row label={t(language, 'futureStatementsExpectedInventoryPurchasesLabel')} value={`+${fmt(forecastSummary.inventoryForecast.expectedPurchases)}`} valueColor={Colors.income} />
+                            <Row label={t(language, 'futureStatementsProjectedInventoryValueLabel')} value={fmt(forecastSummary.inventoryForecast.projectedInventoryValue)} bold />
                             {forecastSummary.inventoryForecast.atRiskItemCount > 0 ? (
                                 <>
                                     <Text style={s.insightLine}>
                                         🔴 {forecastSummary.inventoryForecast.atRiskItemCount} product{forecastSummary.inventoryForecast.atRiskItemCount === 1 ? '' : 's'} may reach low-stock levels within 14 days.
                                     </Text>
-                                    <NextStepLink text="See which products" onPress={() => navigate('inventory')} />
+                                    <NextStepLink text={t(language, 'futureStatementsSeeWhichProductsLink')} onPress={() => navigate('inventory')} />
                                 </>
                             ) : forecastSummary.inventoryForecast.daysOfCoverage != null && (
                                 <Text style={s.coverageInsightOk}>
@@ -727,10 +739,10 @@ export default function FutureFinancialStatementsScreen() {
 
                         {/* Financial Health Forecast */}
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>❤️ Financial Health Forecast</Text>
+                            <Text style={s.cardTitle}>❤️ {t(language, 'futureStatementsHealthForecastCardTitle')}</Text>
                             <View style={s.healthScoreRow}>
                                 <View style={s.healthScoreBox}>
-                                    <Text style={s.healthScoreLabel}>Current Score</Text>
+                                    <Text style={s.healthScoreLabel}>{t(language, 'futureStatementsCurrentScoreLabel')}</Text>
                                     <Text style={[s.healthScoreVal, { color: BAND_COLOR[hf.currentScore.band] }]}>{hf.currentScore.score}/100</Text>
                                     <Text style={[s.healthScoreBand, { color: BAND_COLOR[hf.currentScore.band] }]}>
                                         {RISK_BAND_STYLE[hf.currentScore.band].emoji} {RISK_BAND_STYLE[hf.currentScore.band].label}
@@ -738,7 +750,7 @@ export default function FutureFinancialStatementsScreen() {
                                 </View>
                                 <Text style={s.healthScoreArrow}>→</Text>
                                 <View style={s.healthScoreBox}>
-                                    <Text style={s.healthScoreLabel}>{PERIOD_LABELS[forecastPeriod]} Projected</Text>
+                                    <Text style={s.healthScoreLabel}>{PERIOD_LABELS[forecastPeriod]} {t(language, 'futureStatementsProjectedSuffixLabel')}</Text>
                                     <Text style={[s.healthScoreVal, { color: BAND_COLOR[hf.projectedScore.band] }]}>{hf.projectedScore.score}/100</Text>
                                     <Text style={[s.healthScoreBand, { color: BAND_COLOR[hf.projectedScore.band] }]}>
                                         {RISK_BAND_STYLE[hf.projectedScore.band].emoji} {RISK_BAND_STYLE[hf.projectedScore.band].label}
@@ -748,7 +760,7 @@ export default function FutureFinancialStatementsScreen() {
 
                             {hf.movedFactors.length > 0 ? (
                                 <>
-                                    <Text style={s.baselineNote}>What's driving the change:</Text>
+                                    <Text style={s.baselineNote}>{t(language, 'futureStatementsWhatsDrivingChangeLabel')}</Text>
                                     {hf.movedFactors.map(f => (
                                         <View key={f.name} style={s.healthDriverRow}>
                                             <Text style={s.healthDriverName}>
@@ -759,33 +771,33 @@ export default function FutureFinancialStatementsScreen() {
                                     ))}
                                 </>
                             ) : (
-                                <Text style={s.baselineNote}>No change projected in the factors this forecast can speak to.</Text>
+                                <Text style={s.baselineNote}>{t(language, 'futureStatementsNoHealthChangeText')}</Text>
                             )}
                             <Text style={s.healthUnchangedNote}>
-                                Unchanged from today — not something a revenue/cash projection can predict: {hf.unchangedFactorNames.join(', ')}.
+                                {t(language, 'futureStatementsUnchangedFromTodayPrefix')} {hf.unchangedFactorNames.join(', ')}.
                             </Text>
                         </View>
 
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>Already factored in from your data</Text>
+                            <Text style={s.cardTitle}>{t(language, 'futureStatementsAlreadyFactoredTitle')}</Text>
                             <Text style={s.baselineNote}>
                                 This forecast doesn't just extrapolate a trend — it pulls in what's actually
                                 recorded elsewhere in the app.
                             </Text>
-                            <Row label="Active staff payroll" value={fmt(forecast.activePayrollMonthlyCost)} />
+                            <Row label={t(language, 'futureStatementsActiveStaffPayrollLabel')} value={fmt(forecast.activePayrollMonthlyCost)} />
                             {forecast.payrollGapIncluded > 0 && (
                                 <Row
-                                    label="↳ not yet in your expense average — added automatically"
+                                    label={t(language, 'futureStatementsPayrollGapLabel')}
                                     value={fmt(forecast.payrollGapIncluded)}
                                     valueColor={Colors.warning}
                                 />
                             )}
-                            <Row label="Existing loan payments" value={`${fmt(forecast.existingLoanMonthlyPayment)}/mo`} />
+                            <Row label={t(language, 'futureStatementsExistingLoanPaymentsLabel')} value={`${fmt(forecast.existingLoanMonthlyPayment)}/mo`} />
                             {forecast.unpaidInventoryPurchases > 0 && (
-                                <Row label="Unpaid inventory/supplier bills" value={fmt(forecast.unpaidInventoryPurchases)} valueColor={Colors.warning} />
+                                <Row label={t(language, 'futureStatementsUnpaidInventoryBillsLabel')} value={fmt(forecast.unpaidInventoryPurchases)} valueColor={Colors.warning} />
                             )}
                             {forecast.knownReceivables > 0 && (
-                                <Row label="Unpaid customer invoices" value={fmt(forecast.knownReceivables)} />
+                                <Row label={t(language, 'futureStatementsUnpaidCustomerInvoicesLabel')} value={fmt(forecast.knownReceivables)} />
                             )}
                         </View>
 
@@ -793,7 +805,7 @@ export default function FutureFinancialStatementsScreen() {
                             <View style={s.riskCard}>
                                 <View style={s.riskTitleRow}>
                                     <Icon name="alert-triangle" size={14} color={Colors.warning} />
-                                    <Text style={[s.riskTitle, s.riskTitleInRow]}>Rising Cost Trend Factored In</Text>
+                                    <Text style={[s.riskTitle, s.riskTitleInRow]}>{t(language, 'futureStatementsRisingCostTrendFactoredInTitle')}</Text>
                                 </View>
                                 <Text style={s.riskText}>
                                     <Text style={s.riskBold}>{forecast.riskAdjustedCategory}</Text> is currently{' '}
@@ -803,11 +815,11 @@ export default function FutureFinancialStatementsScreen() {
                                     {' '}Rather than blend it into a flat cost-growth %, this forecast projects it forward at its own pace, so the numbers below already reflect it continuing to outrun the rest of your expenses.
                                 </Text>
                                 <Text style={s.riskProjected}>
-                                    Projected by {month.monthLabel}:{' '}
+                                    {t(language, 'futureStatementsProjectedByPrefix')} {month.monthLabel}:{' '}
                                     {fmt(forecast.riskAdjustedCategoryMonthlySpend * Math.pow(1 + forecast.riskAdjustedCategoryGrowthPct / 100, (selectedMonthIdx + 1) / forecast.riskAdjustedCategoryWindowMonths))}/mo
                                 </Text>
                                 {forecast.riskAdjustedCategoryInsight && (
-                                    <NextStepLink text="Review this assumption" onPress={() => navigate('macro-assumptions')} />
+                                    <NextStepLink text={t(language, 'futureStatementsReviewThisAssumptionLink')} onPress={() => navigate('macro-assumptions')} />
                                 )}
                             </View>
                         )}
@@ -815,9 +827,9 @@ export default function FutureFinancialStatementsScreen() {
                         <View style={s.refCard}>
                             <View style={s.refTitleRow}>
                                 <Icon name="map-pin" size={13} color={Colors.textPrimary} />
-                                <Text style={[s.refTitle, s.refTitleInRow]}>Reference for {econRef.marketLabel}</Text>
+                                <Text style={[s.refTitle, s.refTitleInRow]}>{t(language, 'futureStatementsReferenceForPrefix')} {econRef.marketLabel}</Text>
                             </View>
-                            <Text style={s.refLine}>Typical inflation: {econRef.inflationBandPct}  ·  Typical SME lending rate: {econRef.lendingRateBandPct}</Text>
+                            <Text style={s.refLine}>{t(language, 'futureStatementsTypicalInflationLabel')}: {econRef.inflationBandPct}  ·  {t(language, 'futureStatementsTypicalLendingRateLabel')}: {econRef.lendingRateBandPct}</Text>
                             <Text style={s.refCaveat}>
                                 Illustrative, approximate bands — not live data. Use these to sanity-check the
                                 adjustments below (e.g. is your price rise keeping up with inflation, is a loan
@@ -837,9 +849,9 @@ export default function FutureFinancialStatementsScreen() {
                             before it. Each sub-section keeps its own controls
                             (add a macro assumption, add a future event, etc.)
                             unchanged. */}
-                        <Collapsible title="🔗 What's Affecting This Forecast">
+                        <Collapsible title={`🔗 ${t(language, 'futureStatementsWhatsAffectingForecastTitle')}`}>
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>🌍 External Factors</Text>
+                            <Text style={s.cardTitle}>🌍 {t(language, 'futureStatementsExternalFactorsCardTitle')}</Text>
                             {forecastSummary.externalFactors.items.length === 0 ? (
                                 <>
                                     <Text style={s.baselineNote}>
@@ -848,7 +860,7 @@ export default function FutureFinancialStatementsScreen() {
                                         on this forecast — it's never applied automatically, only when you add it.
                                     </Text>
                                     <TouchableOpacity onPress={() => navigate('macro-assumptions')}>
-                                        <Text style={s.aiCardLink}>Add a Macro Assumption →</Text>
+                                        <Text style={s.aiCardLink}>{t(language, 'futureStatementsAddMacroAssumptionLink')}</Text>
                                     </TouchableOpacity>
                                 </>
                             ) : (
@@ -859,7 +871,7 @@ export default function FutureFinancialStatementsScreen() {
                                                 <Text style={s.factorLabel}>{item.label}</Text>
                                                 <View style={[s.factorBadge, { borderColor: LEVEL_COLOR[item.impactLevel] }]}>
                                                     <Text style={[s.factorBadgeText, { color: LEVEL_COLOR[item.impactLevel] }]}>
-                                                        {item.impactLevel === 'positive' ? '🟢 Positive' : `${item.impactLevel === 'high' ? '🔴' : item.impactLevel === 'medium' ? '🟠' : '⚪'} ${item.impactLevel[0].toUpperCase()}${item.impactLevel.slice(1)} impact`}
+                                                        {item.impactLevel === 'positive' ? `🟢 ${t(language, 'futureStatementsLevelPositive')}` : `${item.impactLevel === 'high' ? '🔴' : item.impactLevel === 'medium' ? '🟠' : '⚪'} ${t(language, LEVEL_LABEL_KEY[item.impactLevel])} ${t(language, 'futureStatementsImpactSuffix')}`}
                                                     </Text>
                                                 </View>
                                             </View>
@@ -878,7 +890,7 @@ export default function FutureFinancialStatementsScreen() {
 
                         {/* Known Future Events */}
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>📅 Known Future Events</Text>
+                            <Text style={s.cardTitle}>📅 {t(language, 'futureStatementsKnownFutureEventsCardTitle')}</Text>
                             {futureEvents.length === 0 ? (
                                 <>
                                     <Text style={s.baselineNote}>
@@ -888,7 +900,7 @@ export default function FutureFinancialStatementsScreen() {
                                     </Text>
                                     {canWrite && (
                                         <TouchableOpacity onPress={() => setShowEventsManager(true)}>
-                                            <Text style={s.aiCardLink}>Add a Known Future Event →</Text>
+                                            <Text style={s.aiCardLink}>{t(language, 'futureStatementsAddFutureEventLink')}</Text>
                                         </TouchableOpacity>
                                     )}
                                 </>
@@ -899,7 +911,7 @@ export default function FutureFinancialStatementsScreen() {
                             ) : (
                                 <>
                                     <Text style={s.baselineNote}>
-                                        Already factored into the numbers below, landing in the month you specified.
+                                        {t(language, 'futureStatementsAlreadyFactoredIntoNumbersNote')}
                                     </Text>
                                     {forecastSummary.includedFutureEvents.map(ev => (
                                         <View key={ev.id} style={s.factorRow}>
@@ -910,13 +922,13 @@ export default function FutureFinancialStatementsScreen() {
                                                 </Text>
                                             </View>
                                             <Text style={s.factorSentence}>
-                                                {ev.recurring ? 'Recurring from' : 'One-time in'} month {ev.startMonth} ({new Date(`${ev.date}T00:00:00`).toLocaleDateString()})
+                                                {ev.recurring ? t(language, 'futureStatementsRecurringFromMonthLabel') : t(language, 'futureStatementsOneTimeInMonthLabel')} {ev.startMonth} ({new Date(`${ev.date}T00:00:00`).toLocaleDateString()})
                                             </Text>
                                         </View>
                                     ))}
                                     {canWrite && (
                                         <TouchableOpacity onPress={() => setShowEventsManager(true)}>
-                                            <Text style={s.aiCardLink}>Manage Future Events →</Text>
+                                            <Text style={s.aiCardLink}>{t(language, 'futureStatementsManageFutureEventsLink')}</Text>
                                         </TouchableOpacity>
                                     )}
                                 </>
@@ -925,7 +937,7 @@ export default function FutureFinancialStatementsScreen() {
 
                         {/* Seasonality */}
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>📅 Seasonality</Text>
+                            <Text style={s.cardTitle}>📅 {t(language, 'futureStatementsSeasonalityCardTitle')}</Text>
                             {!forecastSummary.seasonality.available ? (
                                 <Text style={s.baselineNote}>
                                     Not enough history yet to detect a month-of-year pattern — you have {forecastSummary.seasonality.monthsOfHistory} recorded month{forecastSummary.seasonality.monthsOfHistory === 1 ? '' : 's'},
@@ -944,7 +956,7 @@ export default function FutureFinancialStatementsScreen() {
                                         <View key={`peak-${pm.month}`} style={s.factorRow}>
                                             <View style={s.factorHeaderRow}>
                                                 <Text style={s.factorLabel}>{pm.monthName}</Text>
-                                                <Text style={[s.factorBadgeText, { color: Colors.income }]}>+{Math.round((pm.index - 1) * 100)}% typical</Text>
+                                                <Text style={[s.factorBadgeText, { color: Colors.income }]}>+{Math.round((pm.index - 1) * 100)}% {t(language, 'futureStatementsTypicalSuffixLabel')}</Text>
                                             </View>
                                             <Text style={s.factorSentence}>Based on {pm.sampleCount} year{pm.sampleCount === 1 ? '' : 's'} of {pm.monthName} in your records.</Text>
                                         </View>
@@ -953,13 +965,13 @@ export default function FutureFinancialStatementsScreen() {
                                         <View key={`trough-${tm.month}`} style={s.factorRow}>
                                             <View style={s.factorHeaderRow}>
                                                 <Text style={s.factorLabel}>{tm.monthName}</Text>
-                                                <Text style={[s.factorBadgeText, { color: Colors.expense }]}>{Math.round((tm.index - 1) * 100)}% typical</Text>
+                                                <Text style={[s.factorBadgeText, { color: Colors.expense }]}>{Math.round((tm.index - 1) * 100)}% {t(language, 'futureStatementsTypicalSuffixLabel')}</Text>
                                             </View>
                                             <Text style={s.factorSentence}>Based on {tm.sampleCount} year{tm.sampleCount === 1 ? '' : 's'} of {tm.monthName} in your records.</Text>
                                         </View>
                                     ))}
                                     <Text style={[s.baselineNote, { marginTop: Spacing.sm, marginBottom: 0 }]}>
-                                        Not applied to the numbers above unless you turn on "Adjust for seasonality" in What If? below.
+                                        {t(language, 'futureStatementsSeasonalityNotAppliedNote')}
                                     </Text>
                                 </>
                             )}
@@ -968,20 +980,20 @@ export default function FutureFinancialStatementsScreen() {
                         {/* Risk Radar */}
                         {forecastSummary.riskRadar.length > 0 && (
                             <View style={s.card}>
-                                <Text style={s.cardTitle}>📡 Risk Radar</Text>
+                                <Text style={s.cardTitle}>📡 {t(language, 'futureStatementsRiskRadarCardTitle')}</Text>
                                 <Text style={s.baselineNote}>Impact: how much this could affect the business. Probability: how much your own numbers back it up. Exposure: how much of your business runs through it.</Text>
                                 <View style={s.radarHeaderRow}>
-                                    <Text style={[s.radarCell, s.radarHeaderText, { flex: 1.4 }]}>Factor</Text>
-                                    <Text style={[s.radarCell, s.radarHeaderText]}>Impact</Text>
-                                    <Text style={[s.radarCell, s.radarHeaderText]}>Probability</Text>
-                                    <Text style={[s.radarCell, s.radarHeaderText]}>Exposure</Text>
+                                    <Text style={[s.radarCell, s.radarHeaderText, { flex: 1.4 }]}>{t(language, 'futureStatementsColFactor')}</Text>
+                                    <Text style={[s.radarCell, s.radarHeaderText]}>{t(language, 'futureStatementsColImpact')}</Text>
+                                    <Text style={[s.radarCell, s.radarHeaderText]}>{t(language, 'futureStatementsColProbability')}</Text>
+                                    <Text style={[s.radarCell, s.radarHeaderText]}>{t(language, 'futureStatementsColExposure')}</Text>
                                 </View>
                                 {forecastSummary.riskRadar.map((row, i) => (
                                     <View key={i} style={s.radarRow}>
                                         <Text style={[s.radarCell, { flex: 1.4, color: Colors.textPrimary }]}>{row.label}</Text>
-                                        <Text style={[s.radarCell, { color: LEVEL_COLOR[row.impact] }]}>{row.impact === 'positive' ? '—' : row.impact[0].toUpperCase() + row.impact.slice(1)}</Text>
-                                        <Text style={[s.radarCell, { color: LEVEL_COLOR[row.probability] }]}>{row.probability[0].toUpperCase() + row.probability.slice(1)}</Text>
-                                        <Text style={[s.radarCell, { color: LEVEL_COLOR[row.exposure] }]}>{row.exposure[0].toUpperCase() + row.exposure.slice(1)}</Text>
+                                        <Text style={[s.radarCell, { color: LEVEL_COLOR[row.impact] }]}>{row.impact === 'positive' ? '—' : t(language, LEVEL_LABEL_KEY[row.impact])}</Text>
+                                        <Text style={[s.radarCell, { color: LEVEL_COLOR[row.probability] }]}>{t(language, LEVEL_LABEL_KEY[row.probability])}</Text>
+                                        <Text style={[s.radarCell, { color: LEVEL_COLOR[row.exposure] }]}>{t(language, LEVEL_LABEL_KEY[row.exposure])}</Text>
                                     </View>
                                 ))}
                             </View>
@@ -990,7 +1002,7 @@ export default function FutureFinancialStatementsScreen() {
                         {/* Internal + External combined insights */}
                         {forecastSummary.combinedInsights.length > 0 && (
                             <View style={s.card}>
-                                <Text style={s.cardTitle}>🔗 Combined Insights</Text>
+                                <Text style={s.cardTitle}>🔗 {t(language, 'futureStatementsCombinedInsightsCardTitle')}</Text>
                                 {forecastSummary.combinedInsights.map((insight, i) => (
                                     <View key={i} style={[s.combinedInsightRow, insight.tone === 'opportunity' && s.combinedInsightRowOpportunity]}>
                                         <Text style={s.combinedInsightTitle}>{insight.icon} {insight.title}</Text>
@@ -1004,7 +1016,7 @@ export default function FutureFinancialStatementsScreen() {
 
                         {screenTab === 'whatIf' && (<>
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>🧪 What If? Scenario Planner</Text>
+                            <Text style={s.cardTitle}>🧪 {t(language, 'futureStatementsWhatIfPlannerCardTitle')}</Text>
                             <Text style={s.baselineNote}>
                                 Try a change and see how it plays out — nothing here is saved or applied to your
                                 real records. Baseline: {fmt(forecast.baselineMonthlyRevenue)}/mo revenue, {fmt(forecast.baselineMonthlyExpense)}/mo
@@ -1021,11 +1033,11 @@ export default function FutureFinancialStatementsScreen() {
                                 different things depending which screen you
                                 happened to open. */}
                             <NextStepLink
-                                text="Want an instant result for one specific decision instead? Try Analysis & Decisions' What If?"
+                                text={t(language, 'futureStatementsTryAnalysisWhatIfLink')}
                                 onPress={() => navigate('analysis', { tab: 'scenarios' })}
                             />
-                            <AdjustmentInput label="Sales change" value={revenueGrowth} onChange={setRevenueGrowth} suffix="%/mo" />
-                            <AdjustmentInput label="Expense change" value={expenseGrowth} onChange={setExpenseGrowth} suffix="%/mo" />
+                            <AdjustmentInput label={t(language, 'futureStatementsSalesChangeLabel')} value={revenueGrowth} onChange={setRevenueGrowth} suffix="%/mo" />
+                            <AdjustmentInput label={t(language, 'futureStatementsExpenseChangeLabel')} value={expenseGrowth} onChange={setExpenseGrowth} suffix="%/mo" />
                             <TouchableOpacity style={s.seasonalityToggleRow} onPress={() => setSplitFixedCosts(v => !v)}>
                                 <View style={[s.checkbox, splitFixedCosts && s.checkboxActive]}>
                                     {splitFixedCosts && <Icon name="check" size={12} color="#fff" />}
@@ -1035,17 +1047,17 @@ export default function FutureFinancialStatementsScreen() {
                                 </Text>
                             </TouchableOpacity>
                             {splitFixedCosts && (
-                                <AdjustmentInput label="Fixed cost change" value={fixedCostGrowth} onChange={setFixedCostGrowth} suffix="%/mo" />
+                                <AdjustmentInput label={t(language, 'futureStatementsFixedCostChangeLabel')} value={fixedCostGrowth} onChange={setFixedCostGrowth} suffix="%/mo" />
                             )}
-                            <AdjustmentInput label="Discount change" value={discountChange} onChange={setDiscountChange} suffix="pp" />
-                            <AdjustmentInput label="Extra new hire(s), beyond current staff" value={extraMonthlyCost} onChange={setExtraMonthlyCost} suffix={currency} />
-                            <AdjustmentInput label="Buy more inventory now" value={inventoryPurchase} onChange={setInventoryPurchase} suffix={currency} />
-                            <AdjustmentInput label="Customer payments delayed by" value={receivableDelay} onChange={setReceivableDelay} suffix="days" />
-                            <AdjustmentInput label="Take a new loan" value={newLoanAmount} onChange={setNewLoanAmount} suffix={currency} />
+                            <AdjustmentInput label={t(language, 'futureStatementsDiscountChangeLabel')} value={discountChange} onChange={setDiscountChange} suffix="pp" />
+                            <AdjustmentInput label={t(language, 'futureStatementsExtraHireLabel')} value={extraMonthlyCost} onChange={setExtraMonthlyCost} suffix={currency} />
+                            <AdjustmentInput label={t(language, 'futureStatementsBuyInventoryNowLabel')} value={inventoryPurchase} onChange={setInventoryPurchase} suffix={currency} />
+                            <AdjustmentInput label={t(language, 'futureStatementsPaymentsDelayedByLabel')} value={receivableDelay} onChange={setReceivableDelay} suffix="days" />
+                            <AdjustmentInput label={t(language, 'futureStatementsTakeNewLoanLabel')} value={newLoanAmount} onChange={setNewLoanAmount} suffix={currency} />
                             {parseFloat(newLoanAmount) > 0 && (
                                 <>
-                                    <AdjustmentInput label="Loan interest rate" value={newLoanRate} onChange={setNewLoanRate} suffix="%/yr" />
-                                    <AdjustmentInput label="Loan term" value={newLoanTerm} onChange={setNewLoanTerm} suffix="months" />
+                                    <AdjustmentInput label={t(language, 'futureStatementsLoanInterestRateLabel')} value={newLoanRate} onChange={setNewLoanRate} suffix="%/yr" />
+                                    <AdjustmentInput label={t(language, 'futureStatementsLoanTermLabel')} value={newLoanTerm} onChange={setNewLoanTerm} suffix={t(language, 'futureStatementsMonthsSuffixLabel')} />
                                 </>
                             )}
                             {forecastSummary.seasonality.available && (
@@ -1053,25 +1065,25 @@ export default function FutureFinancialStatementsScreen() {
                                     <View style={[s.checkbox, applySeasonality && s.checkboxActive]}>
                                         {applySeasonality && <Icon name="check" size={12} color="#fff" />}
                                     </View>
-                                    <Text style={s.checkboxLabel}>Adjust for seasonality (based on your own month-of-year history — see "What's Affecting This Forecast" above)</Text>
+                                    <Text style={s.checkboxLabel}>{t(language, 'futureStatementsAdjustForSeasonalityLabel')}</Text>
                                 </TouchableOpacity>
                             )}
                         </View>
 
                         {hasAdjustments && (
                             <View style={s.impactCard}>
-                                <Text style={s.impactTitle}>🤖 If this happens, over the next {PERIOD_LABELS[forecastPeriod].toLowerCase()}</Text>
+                                <Text style={s.impactTitle}>🤖 {t(language, 'futureStatementsIfThisHappensPrefix')} {PERIOD_LABELS[forecastPeriod].toLowerCase()}</Text>
                                 <Text style={s.impactLine}>
-                                    Revenue: {fmt(noAdjustmentsSummary.headline.expectedRevenue)} → {fmt(forecastSummary.headline.expectedRevenue)}
+                                    {t(language, 'revenueLabel')}: {fmt(noAdjustmentsSummary.headline.expectedRevenue)} → {fmt(forecastSummary.headline.expectedRevenue)}
                                 </Text>
                                 <Text style={s.impactLine}>
-                                    Expenses: {fmt(noAdjustmentsSummary.headline.expectedExpenses)} → {fmt(forecastSummary.headline.expectedExpenses)}
+                                    {t(language, 'totalExpenses')}: {fmt(noAdjustmentsSummary.headline.expectedExpenses)} → {fmt(forecastSummary.headline.expectedExpenses)}
                                 </Text>
                                 <Text style={s.impactLine}>
-                                    Profit: {fmt(noAdjustmentsSummary.headline.expectedProfit)} → {fmt(forecastSummary.headline.expectedProfit)}
+                                    {t(language, 'statProfit')}: {fmt(noAdjustmentsSummary.headline.expectedProfit)} → {fmt(forecastSummary.headline.expectedProfit)}
                                 </Text>
                                 <Text style={s.impactLine}>
-                                    Cash position: {fmt(noAdjustmentsSummary.headline.expectedCashPosition)} → {fmt(forecastSummary.headline.expectedCashPosition)}
+                                    {t(language, 'futureStatementsCashPositionLabel')}: {fmt(noAdjustmentsSummary.headline.expectedCashPosition)} → {fmt(forecastSummary.headline.expectedCashPosition)}
                                     {'  '}
                                     <Text style={{ color: forecastSummary.headline.expectedCashPosition >= noAdjustmentsSummary.headline.expectedCashPosition ? Colors.income : Colors.expense }}>
                                         ({forecastSummary.headline.expectedCashPosition >= noAdjustmentsSummary.headline.expectedCashPosition ? '+' : ''}
@@ -1079,27 +1091,27 @@ export default function FutureFinancialStatementsScreen() {
                                     </Text>
                                 </Text>
                                 <Text style={s.impactLine}>
-                                    Margin: {noAdjustmentsSummary.profitBridge.forecastMarginPct.toFixed(1)}% → {forecastSummary.profitBridge.forecastMarginPct.toFixed(1)}%
+                                    {t(language, 'marginLabel')}: {noAdjustmentsSummary.profitBridge.forecastMarginPct.toFixed(1)}% → {forecastSummary.profitBridge.forecastMarginPct.toFixed(1)}%
                                 </Text>
                                 <Text style={s.impactLine}>
-                                    Runway: {Number.isFinite(whatIfRunway.base) ? `${whatIfRunway.base.toFixed(1)} months` : 'Not burning down'} → {Number.isFinite(whatIfRunway.adjusted) ? `${whatIfRunway.adjusted.toFixed(1)} months` : 'Not burning down'}
+                                    {t(language, 'runwayLabel')}: {Number.isFinite(whatIfRunway.base) ? `${whatIfRunway.base.toFixed(1)} months` : 'Not burning down'} → {Number.isFinite(whatIfRunway.adjusted) ? `${whatIfRunway.adjusted.toFixed(1)} months` : 'Not burning down'}
                                 </Text>
                                 {(whatIfDscr.base !== null || whatIfDscr.adjusted !== null) && (
                                     <Text style={s.impactLine}>
-                                        Debt capacity (Debt Service Coverage Ratio -- income ÷ debt payments, 1.0x+ means income covers them): {whatIfDscr.base !== null ? `${whatIfDscr.base.toFixed(2)}x` : 'No debt'} → {whatIfDscr.adjusted !== null ? `${whatIfDscr.adjusted.toFixed(2)}x` : 'No debt'}
+                                        {t(language, 'futureStatementsDebtCapacityLabel')}: {whatIfDscr.base !== null ? `${whatIfDscr.base.toFixed(2)}x` : 'No debt'} → {whatIfDscr.adjusted !== null ? `${whatIfDscr.adjusted.toFixed(2)}x` : 'No debt'}
                                     </Text>
                                 )}
                                 {loanAffordabilityVerdict && (
                                     <View style={[s.riskCard, { marginTop: 6, marginBottom: 0 }]}>
                                         <View style={s.riskTitleRow}>
                                             <Icon name="alert-triangle" size={14} color={Colors.expense} />
-                                            <Text style={[s.riskTitle, s.riskTitleInRow]}>Would a lender approve this?</Text>
+                                            <Text style={[s.riskTitle, s.riskTitleInRow]}>{t(language, 'futureStatementsWouldLenderApproveTitle')}</Text>
                                         </View>
                                         <Text style={s.riskText}>{loanAffordabilityVerdict}</Text>
                                     </View>
                                 )}
                                 <Text style={s.impactLine}>
-                                    Financial health: {RISK_BAND_STYLE[noAdjustmentsSummary.healthForecast.projectedScore.band].emoji} {noAdjustmentsSummary.healthForecast.projectedScore.score} → {RISK_BAND_STYLE[forecastSummary.healthForecast.projectedScore.band].emoji} {forecastSummary.healthForecast.projectedScore.score}
+                                    {t(language, 'financialHealthLabel')}: {RISK_BAND_STYLE[noAdjustmentsSummary.healthForecast.projectedScore.band].emoji} {noAdjustmentsSummary.healthForecast.projectedScore.score} → {RISK_BAND_STYLE[forecastSummary.healthForecast.projectedScore.band].emoji} {forecastSummary.healthForecast.projectedScore.score}
                                 </Text>
                             </View>
                         )}
@@ -1116,10 +1128,10 @@ export default function FutureFinancialStatementsScreen() {
                             dialed in: a rising cost trend the engine
                             detected on its own is exactly the kind of thing
                             this section exists to surface. */}
-                        <Collapsible title="📊 Impact Analysis — Why, and How Resilient">
+                        <Collapsible title={`📊 ${t(language, 'futureStatementsImpactAnalysisTitle')}`}>
                         {profitExplanation.drivers.length > 0 && (
                             <View style={s.card}>
-                                <Text style={s.cardTitle}>Why is profit projected to change?</Text>
+                                <Text style={s.cardTitle}>{t(language, 'futureStatementsWhyProfitChangeTitle')}</Text>
                                 <Text style={s.baselineNote}>
                                     Projected profit {profitExplanation.totalImpact >= 0 ? 'increases' : 'decreases'} by {fmt(Math.abs(profitExplanation.totalImpact))} versus a flat, unchanged trend, because:
                                 </Text>
@@ -1127,20 +1139,20 @@ export default function FutureFinancialStatementsScreen() {
                                     <View key={i} style={s.row}>
                                         <View style={{ flex: 1 }}>
                                             <Text style={s.rowLabel}>{d.label}</Text>
-                                            {d.source === 'external' && <Text style={s.profitDriverExternalTag}>Tied to a Macro Assumption</Text>}
+                                            {d.source === 'external' && <Text style={s.profitDriverExternalTag}>{t(language, 'futureStatementsTiedToMacroAssumptionTag')}</Text>}
                                         </View>
                                         <Text style={[s.rowValue, { color: d.profitImpact >= 0 ? Colors.income : Colors.expense }]}>
                                             {d.profitImpact >= 0 ? '+' : ''}{fmt(d.profitImpact)}
                                         </Text>
                                     </View>
                                 ))}
-                                <Row label="Net projected change" value={`${profitExplanation.totalImpact >= 0 ? '+' : ''}${fmt(profitExplanation.totalImpact)}`} bold valueColor={profitExplanation.totalImpact >= 0 ? Colors.income : Colors.expense} />
+                                <Row label={t(language, 'futureStatementsNetProjectedChangeLabel')} value={`${profitExplanation.totalImpact >= 0 ? '+' : ''}${fmt(profitExplanation.totalImpact)}`} bold valueColor={profitExplanation.totalImpact >= 0 ? Colors.income : Colors.expense} />
                             </View>
                         )}
 
                         {changeExplanation.drivers.length > 0 && (
                             <View style={s.card}>
-                                <Text style={s.cardTitle}>Why did the cash position change?</Text>
+                                <Text style={s.cardTitle}>{t(language, 'futureStatementsWhyCashPositionChangeTitle')}</Text>
                                 <Text style={s.baselineNote}>
                                     Projected cash position {changeExplanation.totalImpact >= 0 ? 'increased' : 'decreased'} by {fmt(Math.abs(changeExplanation.totalImpact))} versus a flat, unchanged trend, because:
                                 </Text>
@@ -1152,24 +1164,24 @@ export default function FutureFinancialStatementsScreen() {
                                         valueColor={d.cashImpact >= 0 ? Colors.income : Colors.expense}
                                     />
                                 ))}
-                                <Row label="Total impact" value={`${changeExplanation.totalImpact >= 0 ? '+' : ''}${fmt(changeExplanation.totalImpact)}`} bold valueColor={changeExplanation.totalImpact >= 0 ? Colors.income : Colors.expense} />
+                                <Row label={t(language, 'futureStatementsTotalImpactLabel')} value={`${changeExplanation.totalImpact >= 0 ? '+' : ''}${fmt(changeExplanation.totalImpact)}`} bold valueColor={changeExplanation.totalImpact >= 0 ? Colors.income : Colors.expense} />
                             </View>
                         )}
 
                         {/* Scenario Range */}
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>🎯 Scenario Range</Text>
+                            <Text style={s.cardTitle}>🎯 {t(language, 'futureStatementsScenarioRangeCardTitle')}</Text>
                             <Text style={s.baselineNote}>
                                 How resilient is the plan above? Conservative assumes sales growth {Math.abs(SCENARIO_SWING.conservative.revenueGrowthDeltaPp)} points slower and costs growing {Math.abs(SCENARIO_SWING.conservative.expenseGrowthDeltaPp)} points faster than what you've entered; Optimistic assumes sales {Math.abs(SCENARIO_SWING.optimistic.revenueGrowthDeltaPp)} points faster, costs unchanged.
                             </Text>
                             {scenarioRange.map(sc => (
                                 <View key={sc.name} style={[s.scenarioCard, { borderLeftColor: SCENARIO_ACCENT[sc.name] }]}>
                                     <Text style={s.scenarioTitle}>{sc.emoji} {sc.label}</Text>
-                                    <Row label="Revenue" value={fmt(sc.revenue)} />
-                                    <Row label="Expenses" value={fmt(sc.expenses)} />
-                                    <Row label="Profit" value={fmt(sc.profit)} valueColor={sc.profit >= 0 ? Colors.income : Colors.expense} bold />
-                                    <Row label="Ending cash" value={fmt(sc.endingCash)} bold />
-                                    <Row label="Financial health" value={`${RISK_BAND_STYLE[sc.healthBand].emoji} ${RISK_BAND_STYLE[sc.healthBand].label}`} valueColor={BAND_COLOR[sc.healthBand]} />
+                                    <Row label={t(language, 'revenueLabel')} value={fmt(sc.revenue)} />
+                                    <Row label={t(language, 'totalExpenses')} value={fmt(sc.expenses)} />
+                                    <Row label={t(language, 'statProfit')} value={fmt(sc.profit)} valueColor={sc.profit >= 0 ? Colors.income : Colors.expense} bold />
+                                    <Row label={t(language, 'futureStatementsEndingCashLabel')} value={fmt(sc.endingCash)} bold />
+                                    <Row label={t(language, 'financialHealthLabel')} value={`${RISK_BAND_STYLE[sc.healthBand].emoji} ${RISK_BAND_STYLE[sc.healthBand].label}`} valueColor={BAND_COLOR[sc.healthBand]} />
                                     {sc.pressuredMonths > 0 && (
                                         <Text style={s.scenarioPressureNote}>
                                             ⚠️ Cash comes under pressure in {sc.pressuredMonths} of the {forecastSummary.cashFlowMonths.length} projected month{forecastSummary.cashFlowMonths.length === 1 ? '' : 's'}.
@@ -1187,23 +1199,23 @@ export default function FutureFinancialStatementsScreen() {
                             still something useful here rather than an empty card. */}
                         {(forecastRiskActions.length > 0 || topActions.length > 0) && (
                             <View style={s.aiCard}>
-                                <Text style={s.aiCardTitle}>🤖 Quad360 Recommendation</Text>
+                                <Text style={s.aiCardTitle}>🤖 {t(language, 'futureStatementsRecommendationCardTitle')}</Text>
                                 <Text style={s.baselineNote}>
                                     {forecastRiskActions.length > 0
-                                        ? 'Based on what your forecast is projecting, here\'s what to focus on:'
-                                        : 'Your forecast shows no material risk right now. Based on your recent numbers, here\'s what to focus on:'}
+                                        ? t(language, 'futureStatementsRecommendationBasedOnForecastText')
+                                        : t(language, 'futureStatementsRecommendationNoRiskText')}
                                 </Text>
                                 {(forecastRiskActions.length > 0 ? forecastRiskActions : topActions).map(action => (
                                     <View key={action.id} style={s.aiActionRow}>
                                         <Text style={s.aiActionTitle}>{action.title}</Text>
                                         <Text style={s.aiActionDesc}>{action.description}</Text>
                                         <Text style={[s.aiActionImpact, { color: action.impactType === 'revenue' ? Colors.income : action.impactType === 'expense_reduction' ? Colors.income : Colors.asset }]}>
-                                            Potential impact: {fmt(action.expectedImpact)}{action.impactType === 'revenue' ? ' extra revenue' : action.impactType === 'expense_reduction' ? ' saved' : ' cash freed up'}
+                                            {t(language, 'futureStatementsPotentialImpactPrefix')} {fmt(action.expectedImpact)} {action.impactType === 'revenue' ? t(language, 'futureStatementsExtraRevenueSuffix') : action.impactType === 'expense_reduction' ? t(language, 'futureStatementsSavedSuffix') : t(language, 'futureStatementsCashFreedUpSuffix')}
                                         </Text>
                                     </View>
                                 ))}
                                 <TouchableOpacity onPress={() => navigate('action-tracker')}>
-                                    <Text style={s.aiCardLink}>See full action plan →</Text>
+                                    <Text style={s.aiCardLink}>{t(language, 'futureStatementsSeeFullActionPlanLink')}</Text>
                                 </TouchableOpacity>
                             </View>
                         )}
@@ -1211,8 +1223,8 @@ export default function FutureFinancialStatementsScreen() {
 
                         {screenTab === 'statements' && (<>
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>Detailed month-by-month statements</Text>
-                            <Text style={s.baselineNote}>The same scenario above, broken out by full statement (P&L, Cash Flow, Balance Sheet) over a longer 6/12-month horizon.</Text>
+                            <Text style={s.cardTitle}>{t(language, 'futureStatementsDetailedStatementsCardTitle')}</Text>
+                            <Text style={s.baselineNote}>{t(language, 'futureStatementsDetailedStatementsNote')}</Text>
                             <View style={s.horizonRow}>
                                 {([6, 12] as const).map(h => (
                                     <TouchableOpacity
@@ -1220,7 +1232,7 @@ export default function FutureFinancialStatementsScreen() {
                                         style={[s.horizonBtn, horizon === h && s.horizonBtnActive]}
                                         onPress={() => { setHorizon(h); setSelectedMonthIdx(0); }}
                                     >
-                                        <Text style={[s.horizonBtnText, horizon === h && s.horizonBtnTextActive]}>{h} months</Text>
+                                        <Text style={[s.horizonBtnText, horizon === h && s.horizonBtnTextActive]}>{h} {t(language, 'futureStatementsMonthsSuffixLabel')}</Text>
                                     </TouchableOpacity>
                                 ))}
                             </View>
@@ -1228,9 +1240,9 @@ export default function FutureFinancialStatementsScreen() {
 
                         {hasAdjustments && (
                             <View style={s.impactCard}>
-                                <Text style={s.impactTitle}>Effect by Month {horizon}</Text>
+                                <Text style={s.impactTitle}>{t(language, 'futureStatementsEffectByMonthPrefix')} {horizon}</Text>
                                 <Text style={s.impactLine}>
-                                    Cash: {fmt(baseline.months[horizon - 1].endingCash)} → {fmt(forecast.months[horizon - 1].endingCash)}
+                                    {t(language, 'futureStatementsCashLabel')}: {fmt(baseline.months[horizon - 1].endingCash)} → {fmt(forecast.months[horizon - 1].endingCash)}
                                     {'  '}
                                     <Text style={{ color: forecast.months[horizon - 1].endingCash >= baseline.months[horizon - 1].endingCash ? Colors.income : Colors.expense }}>
                                         ({forecast.months[horizon - 1].endingCash >= baseline.months[horizon - 1].endingCash ? '+' : ''}
@@ -1238,7 +1250,7 @@ export default function FutureFinancialStatementsScreen() {
                                     </Text>
                                 </Text>
                                 <Text style={s.impactLine}>
-                                    Monthly profit: {fmt(baseline.months[horizon - 1].profit)} → {fmt(forecast.months[horizon - 1].profit)}
+                                    {t(language, 'futureStatementsMonthlyProfitLabel')}: {fmt(baseline.months[horizon - 1].profit)} → {fmt(forecast.months[horizon - 1].profit)}
                                 </Text>
                             </View>
                         )}
@@ -1259,52 +1271,52 @@ export default function FutureFinancialStatementsScreen() {
                         {/* Statement tabs */}
                         <View style={s.tabRow}>
                             {([
-                                { key: 'pnl', label: 'P&L' },
-                                { key: 'cashflow', label: 'Cash Flow' },
-                                { key: 'balance', label: 'Balance Sheet' },
-                            ] as { key: Statement; label: string }[]).map(t => (
+                                { key: 'pnl', labelKey: 'futureStatementsTabPnl' },
+                                { key: 'cashflow', labelKey: 'futureStatementsTabCashFlow' },
+                                { key: 'balance', labelKey: 'futureStatementsTabBalanceSheet' },
+                            ] as { key: Statement; labelKey: TranslationKey }[]).map(tb => (
                                 <TouchableOpacity
-                                    key={t.key}
-                                    style={[s.tab, activeStatement === t.key && s.tabActive]}
-                                    onPress={() => setActiveStatement(t.key)}
+                                    key={tb.key}
+                                    style={[s.tab, activeStatement === tb.key && s.tabActive]}
+                                    onPress={() => setActiveStatement(tb.key)}
                                 >
-                                    <Text style={[s.tabText, activeStatement === t.key && s.tabTextActive]}>{t.label}</Text>
+                                    <Text style={[s.tabText, activeStatement === tb.key && s.tabTextActive]}>{t(language, tb.labelKey)}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
 
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>{month.monthLabel} — Projected {activeStatement === 'pnl' ? 'Profit & Loss' : activeStatement === 'cashflow' ? 'Cash Flow' : 'Balance Sheet'}</Text>
+                            <Text style={s.cardTitle}>{month.monthLabel} — {t(language, 'futureStatementsProjectedSuffixLabel')} {t(language, STATEMENT_TYPE_LABEL_KEY[activeStatement])}</Text>
 
                             {activeStatement === 'pnl' && (
                                 <>
-                                    <Row label="Revenue" value={fmt(month.revenue)} />
-                                    <Row label="Operating expenses" value={fmt(month.operatingExpenses)} />
-                                    <Row label="Profit" value={fmt(month.profit)} valueColor={month.profit >= 0 ? Colors.income : Colors.expense} bold />
-                                    <Row label="Profit margin" value={`${month.profitMargin.toFixed(1)}%`} />
+                                    <Row label={t(language, 'revenueLabel')} value={fmt(month.revenue)} />
+                                    <Row label={t(language, 'operatingExpensesLabel')} value={fmt(month.operatingExpenses)} />
+                                    <Row label={t(language, 'statProfit')} value={fmt(month.profit)} valueColor={month.profit >= 0 ? Colors.income : Colors.expense} bold />
+                                    <Row label={t(language, 'profitMarginLabel')} value={`${month.profitMargin.toFixed(1)}%`} />
                                 </>
                             )}
 
                             {activeStatement === 'cashflow' && (
                                 <>
-                                    <Row label="Operating cash flow" value={fmt(month.operatingCashFlow)} valueColor={month.operatingCashFlow >= 0 ? Colors.income : Colors.expense} />
-                                    <Row label="Financing cash flow" value={fmt(month.financingCashFlow)} valueColor={month.financingCashFlow >= 0 ? Colors.income : Colors.expense} />
-                                    <Row label="Net change in cash" value={fmt(month.netCashChange)} valueColor={month.netCashChange >= 0 ? Colors.income : Colors.expense} bold />
-                                    <Row label="Ending cash" value={fmt(month.endingCash)} bold />
+                                    <Row label={t(language, 'operatingCashFlowLabel')} value={fmt(month.operatingCashFlow)} valueColor={month.operatingCashFlow >= 0 ? Colors.income : Colors.expense} />
+                                    <Row label={t(language, 'futureStatementsFinancingCashFlowLabel')} value={fmt(month.financingCashFlow)} valueColor={month.financingCashFlow >= 0 ? Colors.income : Colors.expense} />
+                                    <Row label={t(language, 'futureStatementsNetChangeInCashLabel')} value={fmt(month.netCashChange)} valueColor={month.netCashChange >= 0 ? Colors.income : Colors.expense} bold />
+                                    <Row label={t(language, 'futureStatementsEndingCashLabel')} value={fmt(month.endingCash)} bold />
                                 </>
                             )}
 
                             {activeStatement === 'balance' && (
                                 <>
-                                    <Row label="Cash" value={fmt(month.endingCash)} />
-                                    <Row label="Receivables (estimated)" value={fmt(month.receivables)} />
-                                    <Row label="Other assets" value={fmt(month.otherAssets)} />
-                                    <Row label="Total assets" value={fmt(month.totalAssets)} bold />
-                                    <Row label="Loan balance" value={fmt(month.loanBalance)} />
-                                    <Row label="Payables (estimated)" value={fmt(month.payables)} />
-                                    <Row label="Other liabilities" value={fmt(month.otherLiabilities)} />
-                                    <Row label="Total liabilities" value={fmt(month.totalLiabilities)} bold />
-                                    <Row label="Equity" value={fmt(month.equity)} valueColor={month.equity >= 0 ? Colors.income : Colors.expense} bold />
+                                    <Row label={t(language, 'futureStatementsCashLabel')} value={fmt(month.endingCash)} />
+                                    <Row label={t(language, 'futureStatementsReceivablesEstimatedLabel')} value={fmt(month.receivables)} />
+                                    <Row label={t(language, 'futureStatementsOtherAssetsLabel')} value={fmt(month.otherAssets)} />
+                                    <Row label={t(language, 'futureStatementsTotalAssetsLabel')} value={fmt(month.totalAssets)} bold />
+                                    <Row label={t(language, 'futureStatementsLoanBalanceLabel')} value={fmt(month.loanBalance)} />
+                                    <Row label={t(language, 'futureStatementsPayablesEstimatedLabel')} value={fmt(month.payables)} />
+                                    <Row label={t(language, 'futureStatementsOtherLiabilitiesLabel')} value={fmt(month.otherLiabilities)} />
+                                    <Row label={t(language, 'futureStatementsTotalLiabilitiesLabel')} value={fmt(month.totalLiabilities)} bold />
+                                    <Row label={t(language, 'equityLabel')} value={fmt(month.equity)} valueColor={month.equity >= 0 ? Colors.income : Colors.expense} bold />
                                 </>
                             )}
                         </View>

@@ -44,6 +44,7 @@ import { localDateStr } from '../utils/localDate';
 import { computeExpiringStock } from '../utils/foodExpiry';
 import BarcodeScannerModal from '../components/BarcodeScannerModal';
 import { matchInventoryBySku } from '../utils/barcodeMatch';
+import { t } from '../utils/i18n';
 
 type InventoryTab = 'stock' | 'analytics' | 'pricing';
 
@@ -176,7 +177,7 @@ function StockBar({ quantity, threshold, color }: { quantity: number; threshold:
 }
 
 export default function InventoryScreen() {
-    const { inventory: allInventoryItems, addInventoryItem, updateInventoryItem, deleteInventoryItem, stockInInventory, linkInventoryCostTransaction, settings, navigate, addTransaction, transactions, finance, navParams, canViewFinancials, inventoryWriteDowns, addInventoryWriteDown, reverseInventoryWriteDown, stockAdjustments, addStockAdjustment, invoices, user, locations, selectedLocationId, userRole, isDemoMode, loans, bills, cashPockets } = useApp();
+    const { inventory: allInventoryItems, addInventoryItem, updateInventoryItem, deleteInventoryItem, stockInInventory, linkInventoryCostTransaction, settings, navigate, addTransaction, transactions, finance, navParams, canViewFinancials, inventoryWriteDowns, addInventoryWriteDown, reverseInventoryWriteDown, stockAdjustments, addStockAdjustment, invoices, user, locations, selectedLocationId, userRole, isDemoMode, loans, bills, cashPockets, language } = useApp() as ReturnType<typeof useApp>;
     // Same tier as deleting a transaction or an invoice (see
     // canDeleteRecords's own doc comment) -- an invited 'staff' account is
     // meant to log sales and manage stock day-to-day, not erase the record
@@ -319,10 +320,10 @@ export default function InventoryScreen() {
     const confirmLink = () => {
         if (!linkModal || !linkItemId) return;
         const qty = parseFloat(linkQty);
-        if (!qty || qty <= 0) { showAlert('Enter a valid quantity', 'How many units did this purchase add to stock?'); return; }
+        if (!qty || qty <= 0) { showAlert(t(language, 'inventoryEnterValidQuantityTitle'), 'How many units did this purchase add to stock?'); return; }
         const item = inventory.find(i => i.id === linkItemId);
         linkInventoryCostTransaction(linkModal.transactionId, linkItemId, qty);
-        showAlert('Linked', `"${linkModal.description}" was applied to ${item?.name ?? 'that item'}'s stock and won't be flagged again.`);
+        showAlert(t(language, 'inventoryLinkedTitle'), `"${linkModal.description}" was applied to ${item?.name ?? 'that item'}'s stock and won't be flagged again.`);
         setLinkModal(null); setLinkItemId(null); setLinkQty('');
     };
 
@@ -412,28 +413,28 @@ export default function InventoryScreen() {
         const riskyCount = inventory.filter(i => i.quantity <= i.lowStockThreshold).length;
         if (riskyCount > 0) {
             list.push({
-                tier: 'critical', title: 'Low-stock risk',
+                tier: 'critical', title: t(language, 'inventoryLowStockRiskTitle'),
                 detail: `${riskyCount} product${riskyCount !== 1 ? 's are' : ' is'} approaching or at stock-out.`,
             });
         }
         if (slowMovingValue > 0) {
             list.push({
-                tier: 'warning', title: 'Cash tied up in slow-moving stock',
+                tier: 'warning', title: t(language, 'inventoryCashTiedUpSlowMovingTitle'),
                 detail: `${formatCurrency(slowMovingValue, currency)} of inventory has had limited movement over the last 30 days.`,
             });
         }
         const { purchaseGrowthPct, salesGrowthPct } = inventoryPace;
         if (purchaseGrowthPct !== null && salesGrowthPct !== null && purchaseGrowthPct > salesGrowthPct) {
             list.push({
-                tier: 'warning', title: 'Inventory growing faster than sales',
+                tier: 'warning', title: t(language, 'inventoryGrowingFasterThanSalesTitle'),
                 detail: `Stock purchases ${purchaseGrowthPct >= 0 ? 'rose' : 'fell'} ${Math.abs(purchaseGrowthPct).toFixed(0)}% this month, while sales ${salesGrowthPct >= 0 ? 'grew' : 'fell'} ${Math.abs(salesGrowthPct).toFixed(0)}%.`,
             });
         }
         if (list.length === 0) {
-            list.push({ tier: 'good', title: 'Healthy Stock', detail: 'Your inventory level is within a healthy range, and nothing is moving unusually slowly.' });
+            list.push({ tier: 'good', title: t(language, 'inventoryHealthyStockTitle'), detail: 'Your inventory level is within a healthy range, and nothing is moving unusually slowly.' });
         }
         return list;
-    }, [inventory, slowMovingValue, inventoryPace, currency]);
+    }, [inventory, slowMovingValue, inventoryPace, currency, language]);
     const insightColor = (tier: InventoryInsightTier) => tier === 'good' ? Colors.income : tier === 'critical' ? Colors.expense : Colors.warning;
     const inventoryHealthColor = (status: typeof inventoryHealth.status) =>
         status === 'good' ? Colors.income : status === 'warning' ? Colors.warning : Colors.expense;
@@ -526,12 +527,12 @@ export default function InventoryScreen() {
         try {
             const ownerUserId = await getWorkspaceOwnerId();
             if (!ownerUserId) {
-                showAlert('Could not save photo', 'Could not verify your account. Please try again.');
+                showAlert(t(language, 'inventoryCouldNotSavePhotoTitle'), 'Could not verify your account. Please try again.');
                 return;
             }
             const result = await uploadInventoryItemPhoto(ownerUserId, targetId, base64, contentType);
             if (!result.ok || !result.path) {
-                showAlert('Could not save photo', result.error || 'Please try again.');
+                showAlert(t(language, 'inventoryCouldNotSavePhotoTitle'), result.error || 'Please try again.');
                 return;
             }
             // Only an EXISTING item can be patched directly -- a draft
@@ -552,7 +553,7 @@ export default function InventoryScreen() {
                 ? await ImagePicker.requestCameraPermissionsAsync()
                 : await ImagePicker.requestMediaLibraryPermissionsAsync();
             if (!perm.granted) {
-                showAlert('Permission needed', source === 'camera' ? 'Camera permission is needed to photograph this item.' : 'Photo library permission is needed to pick a photo.');
+                showAlert(t(language, 'inventoryPermissionNeededTitle'), source === 'camera' ? 'Camera permission is needed to photograph this item.' : 'Photo library permission is needed to pick a photo.');
                 return;
             }
             const pick = source === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
@@ -560,7 +561,7 @@ export default function InventoryScreen() {
             if (result.canceled || !result.assets?.[0]?.base64) return;
             await uploadItemPhotoFromBase64(result.assets[0].base64, 'image/jpeg');
         } catch (e: any) {
-            showAlert('Could not open camera/gallery', e?.message || 'Please try again.');
+            showAlert(t(language, 'inventoryCouldNotOpenCameraGalleryTitle'), e?.message || 'Please try again.');
         }
     };
 
@@ -582,7 +583,7 @@ export default function InventoryScreen() {
                 const base64 = idx >= 0 ? result.slice(idx + 1) : result;
                 await uploadItemPhotoFromBase64(base64, file.type || 'image/jpeg');
             };
-            reader.onerror = () => showAlert('Could not read that photo', 'Please try again.');
+            reader.onerror = () => showAlert(t(language, 'inventoryCouldNotReadPhotoTitle'), 'Please try again.');
             reader.readAsDataURL(file);
         };
         input.click();
@@ -603,9 +604,9 @@ export default function InventoryScreen() {
             openStockIn(match);
         } else {
             confirmAction(
-                'No item found',
+                t(language, 'inventoryNoItemFoundConfirmTitle'),
                 `No inventory item has the barcode "${code.trim()}". Add it as a new item?`,
-                'Add New Item',
+                t(language, 'inventoryAddNewItemBtn'),
                 () => { openAdd(); setForm(f => ({ ...f, sku: code.trim() })); },
                 false,
             );
@@ -624,8 +625,8 @@ export default function InventoryScreen() {
         const parsedThreshold = parseFloat(form.lowStockThreshold);
         const threshold = form.lowStockThreshold.trim() !== '' && !isNaN(parsedThreshold) ? parsedThreshold : 5;
 
-        if (!form.name.trim()) { showAlert('Validation', 'Item name is required.'); return; }
-        if (isNaN(qty) || qty < 0) { showAlert('Validation', 'Enter a valid quantity.'); return; }
+        if (!form.name.trim()) { showAlert(t(language, 'inventoryValidationTitle'), 'Item name is required.'); return; }
+        if (isNaN(qty) || qty < 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a valid quantity.'); return; }
         // A role without canSeeMargins never sees the cost-price field above
         // (it's hidden, not just blanked), so it can't be validated the same
         // way: editing an existing item still carries its real cost through
@@ -635,9 +636,9 @@ export default function InventoryScreen() {
         // fill in would lock staff out of adding stock entirely. Falls back
         // to 0 in that case -- the owner/accountant can set the real cost
         // later from their own view of this same screen.
-        if (canSeeMargins && (isNaN(costRaw) || costRaw < 0)) { showAlert('Validation', 'Enter a valid cost price.'); return; }
+        if (canSeeMargins && (isNaN(costRaw) || costRaw < 0)) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a valid cost price.'); return; }
         const cost = !isNaN(costRaw) && costRaw >= 0 ? costRaw : 0;
-        if (isNaN(sell) || sell < 0) { showAlert('Validation', 'Enter a valid selling price.'); return; }
+        if (isNaN(sell) || sell < 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a valid selling price.'); return; }
         savingItemRef.current = true;
 
         const payload = {
@@ -698,7 +699,7 @@ export default function InventoryScreen() {
     };
 
     const confirmDelete = (item: InventoryItem) => {
-        confirmAction('Delete Item', `Remove "${item.name}" from inventory?`, 'Delete', () => {
+        confirmAction(t(language, 'inventoryDeleteItemConfirmTitle'), `Remove "${item.name}" from inventory?`, t(language, 'delete'), () => {
             deleteInventoryItem(item.id);
             if (!isDemoMode) auditEvents.inventoryDelete(item.id, item.name);
         });
@@ -723,8 +724,8 @@ export default function InventoryScreen() {
         if (!sellModal) return;
         const { item } = sellModal;
         const qty = parseFloat(sellQty);
-        if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter a valid quantity.'); return; }
-        if (qty > item.quantity) { showAlert('Validation', `Only ${item.quantity} ${item.unit} in stock.`); return; }
+        if (isNaN(qty) || qty <= 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a valid quantity.'); return; }
+        if (qty > item.quantity) { showAlert(t(language, 'inventoryValidationTitle'), `Only ${item.quantity} ${item.unit} in stock.`); return; }
         stockMutationRef.current = true;
         const subtotal = qty * (item.sellingPrice ?? 0);
         const discAmount = computeDiscountAmount(subtotal, discountType, parseFloat(discountValue) || 0);
@@ -753,7 +754,7 @@ export default function InventoryScreen() {
             locationId: item.locationId,
         });
         closeSellModal();
-        showAlert('Recorded', `${qty} ${item.unit} of ${item.name} sold.`);
+        showAlert(t(language, 'recorded'), `${qty} ${item.unit} of ${item.name} sold.`);
     };
 
     const openStockIn = (item: InventoryItem) => {
@@ -768,8 +769,8 @@ export default function InventoryScreen() {
         const { item } = stockInModal;
         const qtyAdded = parseFloat(stockInForm.quantityAdded);
         const cost = parseFloat(stockInForm.costPerUnit);
-        if (isNaN(qtyAdded) || qtyAdded <= 0) { showAlert('Validation', 'Enter a valid quantity received.'); return; }
-        if (isNaN(cost) || cost < 0) { showAlert('Validation', 'Enter a valid cost per unit.'); return; }
+        if (isNaN(qtyAdded) || qtyAdded <= 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a valid quantity received.'); return; }
+        if (isNaN(cost) || cost < 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a valid cost per unit.'); return; }
         stockMutationRef.current = true;
         stockInInventory(item.id, {
             quantityAdded: qtyAdded,
@@ -781,7 +782,7 @@ export default function InventoryScreen() {
         });
         setStockInModal(null);
         setStockInForm(null);
-        showAlert('Stock In Recorded', `${qtyAdded} ${item.unit} added to ${item.name}.`);
+        showAlert(t(language, 'inventoryStockInRecordedTitle'), `${qtyAdded} ${item.unit} added to ${item.name}.`);
     };
 
     const openOrder = (item: InventoryItem) => {
@@ -793,8 +794,8 @@ export default function InventoryScreen() {
         if (!orderModal || !orderForm) return;
         const { item } = orderModal;
         const qty = parseFloat(orderForm.quantity);
-        if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter a valid quantity ordered.'); return; }
-        if (!orderForm.expectedDeliveryDate.trim()) { showAlert('Validation', 'Enter the expected delivery date.'); return; }
+        if (isNaN(qty) || qty <= 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a valid quantity ordered.'); return; }
+        if (!orderForm.expectedDeliveryDate.trim()) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter the expected delivery date.'); return; }
         const entry: PendingDelivery = {
             id: `delivery-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             quantity: qty,
@@ -806,7 +807,7 @@ export default function InventoryScreen() {
         updateInventoryItem(item.id, { pendingDeliveries: [...(item.pendingDeliveries ?? []), entry] });
         setOrderModal(null);
         setOrderForm(null);
-        showAlert('Order Recorded', `Expecting ${qty} ${item.unit} of ${item.name} by ${entry.expectedDeliveryDate}.`);
+        showAlert(t(language, 'inventoryOrderRecordedTitle'), `Expecting ${qty} ${item.unit} of ${item.name} by ${entry.expectedDeliveryDate}.`);
     };
 
     // Deliberately decoupled from Stock In -- confirming an order arrived
@@ -836,15 +837,15 @@ export default function InventoryScreen() {
     // record for the specific product(s) in question.
     const confirmBuyerSnapshot = async () => {
         const picked = inventory.filter(i => buyerSnapshotItemIds.has(i.id));
-        if (picked.length === 0) { showAlert('Validation', 'Select at least one item to share.'); return; }
+        if (picked.length === 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Select at least one item to share.'); return; }
         try {
             const items: BuyerFulfillmentItem[] = picked.map(item => {
                 const velocity = computeStockVelocity(item, transactions, 30, velocityReferenceDate);
                 const saleDescription = `Sale: ${item.name}`;
                 const totalUnitsSoldAllTime = transactions
-                    .filter(t => t.type === 'income' && t.transactionCategory === 'sale'
-                        && (t.inventoryItemId ? t.inventoryItemId === item.id : t.description === saleDescription))
-                    .reduce((s, t) => s + (t.unitsSold ?? 0), 0);
+                    .filter(tx => tx.type === 'income' && tx.transactionCategory === 'sale'
+                        && (tx.inventoryItemId ? tx.inventoryItemId === item.id : tx.description === saleDescription))
+                    .reduce((s, tx) => s + (tx.unitsSold ?? 0), 0);
                 return {
                     name: item.name,
                     unit: item.unit,
@@ -861,7 +862,7 @@ export default function InventoryScreen() {
             setBuyerSnapshotOpen(false);
             setBuyerSnapshotItemIds(new Set());
         } catch (e) {
-            showAlert('Error', 'Failed to generate the fulfillment snapshot. Please try again.');
+            showAlert(t(language, 'error'), 'Failed to generate the fulfillment snapshot. Please try again.');
         }
     };
 
@@ -876,14 +877,14 @@ export default function InventoryScreen() {
         if (!priceModal || !priceForm) return;
         const { item } = priceModal;
         const newPrice = parseFloat(priceForm.newPrice);
-        if (isNaN(newPrice) || newPrice < 0) { showAlert('Validation', 'Enter a valid selling price.'); return; }
-        if (newPrice === item.sellingPrice) { showAlert('Validation', 'Enter a price different from the current one.'); return; }
+        if (isNaN(newPrice) || newPrice < 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a valid selling price.'); return; }
+        if (newPrice === item.sellingPrice) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a price different from the current one.'); return; }
         stockMutationRef.current = true;
         const priceHistory = appendPriceChange(item, newPrice, priceForm.effectiveDate || localDateStr(), priceForm.reason || undefined);
         updateInventoryItem(item.id, { sellingPrice: newPrice, priceHistory });
         setPriceModal(null);
         setPriceForm(null);
-        showAlert('Price Updated', `${item.name} is now ${currency}${newPrice.toLocaleString()}/unit.`);
+        showAlert(t(language, 'inventoryPriceUpdatedTitle'), `${item.name} is now ${currency}${newPrice.toLocaleString()}/unit.`);
     };
 
     const openWriteDown = (item: InventoryItem) => {
@@ -898,18 +899,18 @@ export default function InventoryScreen() {
         if (!writeDownModal) return;
         const { item } = writeDownModal;
         const nrv = parseFloat(writeDownNrv);
-        if (isNaN(nrv) || nrv < 0) { showAlert('Validation', 'Enter a valid net realisable value.'); return; }
-        if (nrv >= item.costPrice) { showAlert('Validation', 'Net realisable value must be below cost for a write-down -- this stock isn\'t impaired at this estimate.'); return; }
+        if (isNaN(nrv) || nrv < 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter a valid net realisable value.'); return; }
+        if (nrv >= item.costPrice) { showAlert(t(language, 'inventoryValidationTitle'), 'Net realisable value must be below cost for a write-down -- this stock isn\'t impaired at this estimate.'); return; }
         stockMutationRef.current = true;
         addInventoryWriteDown(item.id, nrv, localDateStr(), item.name, writeDownNote.trim() || undefined);
         setWriteDownModal(null);
         setWriteDownNrv('');
         setWriteDownNote('');
-        showAlert('Write-Down Recorded', `${item.name}'s stock is now carried at its estimated net realisable value.`);
+        showAlert(t(language, 'inventoryWriteDownRecordedTitle'), `${item.name}'s stock is now carried at its estimated net realisable value.`);
     };
 
     const confirmReverseWriteDown = (item: InventoryItem, writeDownId: string) => {
-        confirmAction('Reverse Write-Down', `Reverse the write-down on "${item.name}"? It will go back to being carried at cost.`, 'Reverse', () => reverseInventoryWriteDown(writeDownId));
+        confirmAction(t(language, 'inventoryReverseWriteDownConfirmTitle'), `Reverse the write-down on "${item.name}"? It will go back to being carried at cost.`, t(language, 'inventoryReverseBtn'), () => reverseInventoryWriteDown(writeDownId));
     };
 
     const openCount = (item: InventoryItem) => {
@@ -924,7 +925,7 @@ export default function InventoryScreen() {
         if (!countModal) return;
         const { item } = countModal;
         const actual = parseFloat(countQty);
-        if (isNaN(actual) || actual < 0) { showAlert('Validation', 'Enter what you actually counted.'); return; }
+        if (isNaN(actual) || actual < 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter what you actually counted.'); return; }
         stockMutationRef.current = true;
         const entry = appendStockCount(item, actual, localDateStr(), countNote.trim() || undefined);
         // A count below records reconciles as shrinkage -- consumed FIFO
@@ -947,7 +948,7 @@ export default function InventoryScreen() {
         setCountModal(null);
         setCountQty('');
         setCountNote('');
-        showAlert(entry.differenceUnits === 0 ? 'Count Matches' : 'Count Recorded', describeStockCount(entry, item.unit));
+        showAlert(entry.differenceUnits === 0 ? t(language, 'inventoryCountMatchesTitle') : t(language, 'inventoryCountRecordedTitle'), describeStockCount(entry, item.unit));
     };
 
     const openAdjust = (item: InventoryItem, kind: 'return' | 'damaged') => {
@@ -964,8 +965,8 @@ export default function InventoryScreen() {
         if (!adjustModal) return;
         const { item } = adjustModal;
         const qty = parseFloat(adjustQty);
-        if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter how many units.'); return; }
-        if (adjustKind === 'damaged' && qty > item.quantity) { showAlert('Validation', `Only ${item.quantity} ${item.unit} on hand -- can't record more than that as damaged or lost.`); return; }
+        if (isNaN(qty) || qty <= 0) { showAlert(t(language, 'inventoryValidationTitle'), 'Enter how many units.'); return; }
+        if (adjustKind === 'damaged' && qty > item.quantity) { showAlert(t(language, 'inventoryValidationTitle'), `Only ${item.quantity} ${item.unit} on hand -- can't record more than that as damaged or lost.`); return; }
         stockMutationRef.current = true;
         addStockAdjustment(item.id, adjustKind, qty, localDateStr(), {
             refundIssued: adjustKind === 'return' ? adjustRefund : undefined,
@@ -976,7 +977,7 @@ export default function InventoryScreen() {
         setAdjustRefund(false);
         setAdjustNote('');
         showAlert(
-            adjustKind === 'return' ? 'Return Recorded' : 'Damaged/Lost Stock Recorded',
+            adjustKind === 'return' ? t(language, 'inventoryReturnRecordedTitle') : t(language, 'inventoryDamagedLostStockRecordedTitle'),
             adjustKind === 'return'
                 ? `${qty} ${item.unit} of ${item.name} added back to stock.${adjustRefund ? ' Refund logged as an expense.' : ''}`
                 : `${qty} ${item.unit} of ${item.name} removed from stock.`
@@ -1021,14 +1022,14 @@ export default function InventoryScreen() {
                     style={[styles.tabBtn, activeTab === 'stock' && styles.tabBtnActive]}
                     onPress={() => setActiveTab('stock')}
                 >
-                    <Text style={[styles.tabText, activeTab === 'stock' && styles.tabTextActive]}>Stock</Text>
+                    <Text style={[styles.tabText, activeTab === 'stock' && styles.tabTextActive]}>{t(language, 'inventoryStockLabel')}</Text>
                 </TouchableOpacity>
                 {canSeeMargins && (
                     <TouchableOpacity
                         style={[styles.tabBtn, activeTab === 'analytics' && styles.tabBtnActive]}
                         onPress={() => setActiveTab('analytics')}
                     >
-                        <Text style={[styles.tabText, activeTab === 'analytics' && styles.tabTextActive]}>Analytics</Text>
+                        <Text style={[styles.tabText, activeTab === 'analytics' && styles.tabTextActive]}>{t(language, 'inventoryAnalyticsLabel')}</Text>
                     </TouchableOpacity>
                 )}
                 {canSeeMargins && (
@@ -1036,7 +1037,7 @@ export default function InventoryScreen() {
                         style={[styles.tabBtn, activeTab === 'pricing' && styles.tabBtnActive]}
                         onPress={() => setActiveTab('pricing')}
                     >
-                        <Text style={[styles.tabText, activeTab === 'pricing' && styles.tabTextActive]}>Pricing</Text>
+                        <Text style={[styles.tabText, activeTab === 'pricing' && styles.tabTextActive]}>{t(language, 'inventoryPricingLabel')}</Text>
                     </TouchableOpacity>
                 )}
             </View>
@@ -1045,7 +1046,7 @@ export default function InventoryScreen() {
 
                 {/* ── Title row ──────────────────────────────────────────── */}
                 <View style={styles.titleRow}>
-                    <Text style={styles.title}>Inventory & Stock</Text>
+                    <Text style={styles.title}>{t(language, 'inventoryScreenTitle')}</Text>
                     <View style={styles.titleActions}>
                         <TouchableOpacity style={styles.scanBtn} onPress={() => setRestockScannerOpen(true)}>
                             <Icon name="camera" size={15} color={Colors.primary} />
@@ -1054,7 +1055,7 @@ export default function InventoryScreen() {
                             <Icon name="share-2" size={15} color={Colors.primary} />
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.addBtn} onPress={openAdd}>
-                            <Text style={styles.addBtnText}>+ Add Item</Text>
+                            <Text style={styles.addBtnText}>+ {t(language, 'inventoryAddItemSubmitBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -1063,7 +1064,7 @@ export default function InventoryScreen() {
                     <View style={styles.locationBanner}>
                         <Icon name="map-pin" size={12} color={Colors.primary} />
                         <Text style={styles.locationBannerText}>
-                            Showing {viewingLocation.name} stock only -- items at other locations aren't included here.
+                            {t(language, 'inventoryShowingLocationPrefix')} {viewingLocation.name} {t(language, 'inventoryShowingLocationSuffix')}
                         </Text>
                     </View>
                 )}
@@ -1075,18 +1076,18 @@ export default function InventoryScreen() {
                         <View style={styles.summaryRow}>
                             {canSeeMargins && (
                                 <View style={[styles.summaryCard, styles.flex]}>
-                                    <Text style={styles.summaryLabel}>Stock Value</Text>
+                                    <Text style={styles.summaryLabel}>{t(language, 'inventoryStockValueLabel')}</Text>
                                     <Text style={[styles.summaryVal, { color: Colors.asset }]}>
                                         {currency}{totalStockValue.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                                     </Text>
                                 </View>
                             )}
                             <View style={[styles.summaryCard, styles.flex]}>
-                                <Text style={styles.summaryLabel}>Total Items</Text>
+                                <Text style={styles.summaryLabel}>{t(language, 'inventoryTotalItemsLabel')}</Text>
                                 <Text style={[styles.summaryVal, { color: Colors.textPrimary }]}>{totalItems}</Text>
                             </View>
                             <View style={[styles.summaryCard, styles.flex]}>
-                                <Text style={styles.summaryLabel}>Low Stock</Text>
+                                <Text style={styles.summaryLabel}>{t(language, 'inventoryLowStockLabel')}</Text>
                                 <Text style={[styles.summaryVal, { color: lowStockItems.length > 0 ? Colors.expense : Colors.income }]}>
                                     {lowStockItems.length}
                                 </Text>
@@ -1126,7 +1127,7 @@ export default function InventoryScreen() {
                         )}
                         {(deliveryTracking.overdue.length > 0 || deliveryTracking.upcoming.length > 0) && (
                             <View style={styles.analyticsCard}>
-                                <Text style={styles.analyticsCardTitle}>Incoming Deliveries</Text>
+                                <Text style={styles.analyticsCardTitle}>{t(language, 'inventoryIncomingDeliveriesTitle')}</Text>
                                 <Text style={styles.cardSubtitle}>Orders you've recorded as on the way -- tap Mark Received once the goods actually arrive, then use Stock In to log what you got.</Text>
                                 {deliveryTracking.overdue.map(f => (
                                     <View key={f.delivery.id} style={[styles.insightBanner, { borderColor: Colors.expense }]}>
@@ -1140,7 +1141,7 @@ export default function InventoryScreen() {
                                             style={styles.markReceivedBtn}
                                             onPress={() => { const item = inventory.find(i => i.id === f.itemId); if (item) markDeliveryReceived(item, f.delivery.id); }}
                                         >
-                                            <Text style={styles.markReceivedBtnText}>Mark Received</Text>
+                                            <Text style={styles.markReceivedBtnText}>{t(language, 'inventoryMarkReceivedBtn')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 ))}
@@ -1156,7 +1157,7 @@ export default function InventoryScreen() {
                                             style={styles.markReceivedBtn}
                                             onPress={() => { const item = inventory.find(i => i.id === f.itemId); if (item) markDeliveryReceived(item, f.delivery.id); }}
                                         >
-                                            <Text style={styles.markReceivedBtnText}>Mark Received</Text>
+                                            <Text style={styles.markReceivedBtnText}>{t(language, 'inventoryMarkReceivedBtn')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 ))}
@@ -1183,7 +1184,7 @@ export default function InventoryScreen() {
                                             <Text style={styles.unregisteredMeta}>{p.date} · {currency}{p.amount.toLocaleString()}</Text>
                                         </View>
                                         <TouchableOpacity onPress={() => openLinkModal(p)}>
-                                            <Text style={styles.unregisteredAdd}>Link to an item →</Text>
+                                            <Text style={styles.unregisteredAdd}>{t(language, 'inventoryLinkToItemBtn')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 ))}
@@ -1196,8 +1197,8 @@ export default function InventoryScreen() {
                                 <View style={styles.emptyIconWrap}>
                                     <Icon name="package" size={40} color={Colors.textMuted} />
                                 </View>
-                                <Text style={styles.emptyText}>No inventory items yet.</Text>
-                                <Text style={styles.emptySubText}>Tap '+ Add Item' to start tracking your stock.</Text>
+                                <Text style={styles.emptyText}>{t(language, 'inventoryNoItemsYetText')}</Text>
+                                <Text style={styles.emptySubText}>{t(language, 'inventoryEmptyAddHint')}</Text>
                             </View>
                         )}
 
@@ -1225,7 +1226,7 @@ export default function InventoryScreen() {
                                             {canSeeMargins && activeWriteDownByItemId.has(item.id) && (
                                                 <View style={styles.writeDownBadge}>
                                                     <Icon name="trending-down" size={10} color={Colors.expense} />
-                                                    <Text style={styles.writeDownBadgeText}>Written down to NRV</Text>
+                                                    <Text style={styles.writeDownBadgeText}>{t(language, 'inventoryWrittenDownBadge')}</Text>
                                                 </View>
                                             )}
                                         </View>
@@ -1237,7 +1238,7 @@ export default function InventoryScreen() {
                                                 <Icon name="truck" size={14} color={Colors.textPrimary} />
                                             </TouchableOpacity>
                                             <TouchableOpacity style={[styles.actionBtn, { backgroundColor: Colors.income }]} onPress={() => openSell(item)}>
-                                                <Text style={[styles.actionBtnText, { color: '#fff' }]}>Sell</Text>
+                                                <Text style={[styles.actionBtnText, { color: '#fff' }]}>{t(language, 'inventorySellBtn')}</Text>
                                             </TouchableOpacity>
                                             <TouchableOpacity style={styles.actionBtn} onPress={() => openPriceChange(item)}>
                                                 <Icon name="tag" size={14} color={Colors.textPrimary} />
@@ -1272,24 +1273,24 @@ export default function InventoryScreen() {
 
                                     <View style={styles.metricsGrid}>
                                         <View style={styles.metricCell}>
-                                            <Text style={styles.metricLabel}>Stock</Text>
+                                            <Text style={styles.metricLabel}>{t(language, 'inventoryStockLabel')}</Text>
                                             <Text style={[styles.metricVal, { color: stockColor(item) }]}>
                                                 {item.quantity} {item.unit}
                                             </Text>
                                         </View>
                                         {canSeeMargins && (
                                             <View style={styles.metricCell}>
-                                                <Text style={styles.metricLabel}>Cost/unit</Text>
+                                                <Text style={styles.metricLabel}>{t(language, 'inventoryCostPerUnitLabel')}</Text>
                                                 <Text style={styles.metricVal}>{currency}{(item.costPrice ?? 0).toLocaleString()}</Text>
                                             </View>
                                         )}
                                         <View style={styles.metricCell}>
-                                            <Text style={styles.metricLabel}>Sell/unit</Text>
+                                            <Text style={styles.metricLabel}>{t(language, 'inventorySellPerUnitLabel')}</Text>
                                             <Text style={styles.metricVal}>{currency}{(item.sellingPrice ?? 0).toLocaleString()}</Text>
                                         </View>
                                         {canSeeMargins && (
                                             <View style={styles.metricCell}>
-                                                <Text style={styles.metricLabel}>Margin</Text>
+                                                <Text style={styles.metricLabel}>{t(language, 'marginLabel')}</Text>
                                                 <Text style={[styles.metricVal, { color: marginColor(margin) }]}>
                                                     {margin.toFixed(1)}%
                                                 </Text>
@@ -1301,7 +1302,7 @@ export default function InventoryScreen() {
 
                                     {canSeeMargins && (
                                         <View style={styles.itemFooter}>
-                                            <Text style={styles.stockValLabel}>Stock value: </Text>
+                                            <Text style={styles.stockValLabel}>{t(language, 'inventoryStockValuePrefixLabel')} </Text>
                                             <Text style={styles.stockValNum}>{currency}{stockVal.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</Text>
                                         </View>
                                     )}
@@ -1351,7 +1352,7 @@ export default function InventoryScreen() {
                             <View style={[styles.analyticsCard, { borderColor: Colors.expense, borderWidth: 1 }]}>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
                                   <Icon name="clock" size={14} color={Colors.expense} />
-                                  <Text style={[styles.analyticsCardTitle, { marginBottom: 0 }]}>Expiring Stock</Text>
+                                  <Text style={[styles.analyticsCardTitle, { marginBottom: 0 }]}>{t(language, 'inventoryExpiringStockTitle')}</Text>
                                 </View>
                                 <Text style={styles.cardSubtitle}>
                                     {currency}{Math.round(expiringStock.totalValueAtRisk).toLocaleString()} at risk of becoming a total write-off, not just a slow sale.
@@ -1378,7 +1379,7 @@ export default function InventoryScreen() {
                         {/* Inventory Health */}
                         <View style={styles.analyticsCard}>
                             <View style={styles.inventoryHealthHeader}>
-                                <Text style={styles.analyticsCardTitle}>Inventory Health</Text>
+                                <Text style={styles.analyticsCardTitle}>{t(language, 'inventoryInventoryHealthTitle')}</Text>
                                 <View style={[styles.inventoryHealthBadge, { backgroundColor: inventoryHealthColor(inventoryHealth.status) }]}>
                                     <Text style={styles.inventoryHealthBadgeText}>{inventoryHealth.score}/100</Text>
                                 </View>
@@ -1390,12 +1391,12 @@ export default function InventoryScreen() {
 
                             {inventoryHealth.topDecisions.length > 0 && (
                                 <>
-                                    <Text style={[styles.discountLabel, { marginTop: Spacing.md, marginBottom: 4 }]}>What to do about it</Text>
+                                    <Text style={[styles.discountLabel, { marginTop: Spacing.md, marginBottom: 4 }]}>{t(language, 'inventoryWhatToDoLabel')}</Text>
                                     <Text style={styles.cardSubtitle}>Top items only -- see Inventory Decisions on the Pricing tab for the full list.</Text>
                                     {inventoryHealth.topDecisions.map(decision => (
                                         <View key={decision.itemId} style={[styles.insightBanner, { borderColor: decision.action === 'reorder' ? Colors.income : decision.action === 'reduce' ? Colors.warning : Colors.expense }]}>
                                             <Text style={[styles.insightTitle, { color: decision.action === 'reorder' ? Colors.income : decision.action === 'reduce' ? Colors.warning : Colors.expense }]}>
-                                                {decision.action === 'reorder' ? 'Reorder' : decision.action === 'reduce' ? 'Hold off reordering' : 'Discontinue'} — {decision.itemName}
+                                                {decision.action === 'reorder' ? t(language, 'inventoryReorderActionLabel') : decision.action === 'reduce' ? t(language, 'inventoryHoldOffReorderingActionLabel') : t(language, 'inventoryDiscontinueActionLabel')} — {decision.itemName}
                                             </Text>
                                             <Text style={styles.insightDetail}>{decision.detail}</Text>
                                         </View>
@@ -1406,27 +1407,27 @@ export default function InventoryScreen() {
 
                         {/* Inventory Intelligence */}
                         <View style={styles.analyticsCard}>
-                            <Text style={styles.analyticsCardTitle}>Inventory Intelligence</Text>
+                            <Text style={styles.analyticsCardTitle}>{t(language, 'inventoryIntelligenceTitle')}</Text>
                             <Text style={styles.intelligenceHeadline}>
                                 {currency}{totalStockValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                             </Text>
                             <Text style={styles.intelligenceSub}>of your business's money is currently tied up in inventory.</Text>
 
-                            <Text style={[styles.discountLabel, { marginTop: Spacing.lg, marginBottom: 4 }]}>Where your money is tied up</Text>
+                            <Text style={[styles.discountLabel, { marginTop: Spacing.lg, marginBottom: 4 }]}>{t(language, 'inventoryWhereMoneyTiedUpLabel')}</Text>
                             <View style={styles.analyticsRow}>
-                                <Text style={styles.analyticsLabel}>Cash</Text>
+                                <Text style={styles.analyticsLabel}>{t(language, 'inventoryCashLabel')}</Text>
                                 <Text style={styles.analyticsVal}>{currency}{(finance?.cashBalance ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
                             </View>
                             <View style={styles.analyticsRow}>
-                                <Text style={styles.analyticsLabel}>Inventory</Text>
+                                <Text style={styles.analyticsLabel}>{t(language, 'inventoryRowLabel')}</Text>
                                 <Text style={[styles.analyticsVal, { color: Colors.asset }]}>{currency}{totalStockValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
                             </View>
                             <View style={styles.analyticsRow}>
-                                <Text style={styles.analyticsLabel}>Receivables</Text>
+                                <Text style={styles.analyticsLabel}>{t(language, 'inventoryReceivablesLabel')}</Text>
                                 <Text style={styles.analyticsVal}>{currency}{workingCapital.accountsReceivable.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
                             </View>
                             <View style={[styles.analyticsRow, styles.analyticsBorderTop]}>
-                                <Text style={[styles.analyticsLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Total Tied Up (Working Capital)</Text>
+                                <Text style={[styles.analyticsLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'inventoryTotalTiedUpLabel')}</Text>
                                 <Text style={[styles.analyticsVal, { fontWeight: 'bold' }]}>{currency}{totalWorkingCapitalTiedUp.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
                             </View>
 
@@ -1444,27 +1445,27 @@ export default function InventoryScreen() {
 
                         {/* Cost of Goods Summary */}
                         <View style={styles.analyticsCard}>
-                            <Text style={styles.analyticsCardTitle}>Cost of Goods Summary</Text>
+                            <Text style={styles.analyticsCardTitle}>{t(language, 'inventoryCostOfGoodsSummaryTitle')}</Text>
                             <View style={styles.analyticsRow}>
-                                <Text style={styles.analyticsLabel}>Total Inventory Value</Text>
+                                <Text style={styles.analyticsLabel}>{t(language, 'inventoryTotalInventoryValueLabel')}</Text>
                                 <Text style={[styles.analyticsVal, { color: Colors.asset }]}>
                                     {currency}{totalStockValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                 </Text>
                             </View>
                             <View style={styles.analyticsRow}>
-                                <Text style={styles.analyticsLabel}>Total Potential Revenue</Text>
+                                <Text style={styles.analyticsLabel}>{t(language, 'inventoryTotalPotentialRevenueLabel')}</Text>
                                 <Text style={[styles.analyticsVal, { color: Colors.income }]}>
                                     {currency}{totalPotentialRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                 </Text>
                             </View>
                             <View style={[styles.analyticsRow, styles.analyticsBorderTop]}>
-                                <Text style={[styles.analyticsLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Gross Profit if All Sold</Text>
+                                <Text style={[styles.analyticsLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'inventoryGrossProfitIfAllSoldLabel')}</Text>
                                 <Text style={[styles.analyticsVal, { color: grossProfitIfAllSold >= 0 ? Colors.income : Colors.expense, fontWeight: 'bold' }]}>
                                     {currency}{grossProfitIfAllSold.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                 </Text>
                             </View>
                             <View style={styles.analyticsRow}>
-                                <Text style={styles.analyticsLabel}>Overall Margin %</Text>
+                                <Text style={styles.analyticsLabel}>{t(language, 'inventoryOverallMarginPctLabel')}</Text>
                                 <Text style={[styles.analyticsVal, { color: marginColor(overallMargin) }]}>
                                     {overallMargin.toFixed(1)}%
                                 </Text>
@@ -1474,21 +1475,21 @@ export default function InventoryScreen() {
                         {/* Discount Impact */}
                         {discountSummary.totalSaleCount > 0 && (
                             <View style={styles.analyticsCard}>
-                                <Text style={styles.analyticsCardTitle}>Discount Impact</Text>
+                                <Text style={styles.analyticsCardTitle}>{t(language, 'inventoryDiscountImpactTitle')}</Text>
                                 <View style={styles.analyticsRow}>
-                                    <Text style={styles.analyticsLabel}>Gross Sales</Text>
+                                    <Text style={styles.analyticsLabel}>{t(language, 'inventoryGrossSalesLabel')}</Text>
                                     <Text style={styles.analyticsVal}>
                                         {currency}{discountSummary.grossSales.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                     </Text>
                                 </View>
                                 <View style={styles.analyticsRow}>
-                                    <Text style={styles.analyticsLabel}>Less: Discounts</Text>
+                                    <Text style={styles.analyticsLabel}>{t(language, 'inventoryLessDiscountsLabel')}</Text>
                                     <Text style={[styles.analyticsVal, { color: Colors.warning }]}>
                                         −{currency}{discountSummary.discounts.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                     </Text>
                                 </View>
                                 <View style={[styles.analyticsRow, styles.analyticsBorderTop]}>
-                                    <Text style={[styles.analyticsLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Net Sales</Text>
+                                    <Text style={[styles.analyticsLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'inventoryNetSalesLabel')}</Text>
                                     <Text style={[styles.analyticsVal, { fontWeight: 'bold', color: Colors.income }]}>
                                         {currency}{discountSummary.netSales.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                     </Text>
@@ -1496,7 +1497,7 @@ export default function InventoryScreen() {
                                 {discountSummary.discountedSaleCount > 0 ? (
                                     <>
                                         <View style={styles.analyticsRow}>
-                                            <Text style={styles.analyticsLabel}>Margin: standard vs. realised</Text>
+                                            <Text style={styles.analyticsLabel}>{t(language, 'inventoryMarginStdVsRealisedLabel')}</Text>
                                             <Text style={styles.analyticsVal}>
                                                 <Text style={{ color: marginColor(discountSummary.normalMarginPct) }}>{discountSummary.normalMarginPct.toFixed(1)}%</Text>
                                                 {'  →  '}
@@ -1508,19 +1509,19 @@ export default function InventoryScreen() {
                                         </Text>
                                     </>
                                 ) : (
-                                    <Text style={styles.discountInsight}>No discounts given yet — every sale was at standard price.</Text>
+                                    <Text style={styles.discountInsight}>{t(language, 'inventoryNoDiscountsGivenText')}</Text>
                                 )}
                             </View>
                         )}
 
                         {/* Category Breakdown */}
                         <View style={styles.analyticsCard}>
-                            <Text style={styles.analyticsCardTitle}>Category Breakdown</Text>
+                            <Text style={styles.analyticsCardTitle}>{t(language, 'inventoryCategoryBreakdownTitle')}</Text>
                             <Text style={styles.cardSubtitle}>
                                 Margin here is the plain average across a category's items -- it can look very different from "Overall Margin %" above, which weights by each item's actual stock value.
                             </Text>
                             {categories.length === 0 && (
-                                <Text style={styles.analyticsEmpty}>No items to analyse yet.</Text>
+                                <Text style={styles.analyticsEmpty}>{t(language, 'inventoryNoItemsToAnalyseText')}</Text>
                             )}
                             {categories.map(({ cat, count, stockVal, avgMargin }) => (
                                 <View key={cat} style={styles.categoryRow}>
@@ -1543,7 +1544,7 @@ export default function InventoryScreen() {
                         {/* Best Margin Items */}
                         {bestMarginItems.length > 0 && (
                             <View style={styles.analyticsCard}>
-                                <Text style={styles.analyticsCardTitle}>Best Margin Items</Text>
+                                <Text style={styles.analyticsCardTitle}>{t(language, 'inventoryBestMarginItemsTitle')}</Text>
                                 {bestMarginItems.map(item => (
                                     <View key={item.id} style={styles.bestItemRow}>
                                         <View style={styles.flex}>
@@ -1563,7 +1564,7 @@ export default function InventoryScreen() {
                         {/* Low Margin Warning */}
                         {lowMarginItems.length > 0 && (
                             <View style={[styles.analyticsCard, { borderWidth: 1, borderColor: Colors.expense }]}>
-                                <Text style={[styles.analyticsCardTitle, { color: Colors.expense }]}>Low Margin Warning (&lt;10%)</Text>
+                                <Text style={[styles.analyticsCardTitle, { color: Colors.expense }]}>{t(language, 'inventoryLowMarginWarningTitle')}</Text>
                                 {lowMarginItems.map(item => (
                                     <View key={item.id} style={styles.bestItemRow}>
                                         <View style={styles.flex}>
@@ -1578,7 +1579,7 @@ export default function InventoryScreen() {
                                     </View>
                                 ))}
                                 <NextStepLink
-                                    text="See pricing strategies to fix this"
+                                    text={t(language, 'inventorySeePricingStrategiesLink')}
                                     onPress={() => setActiveTab('pricing')}
                                 />
                             </View>
@@ -1586,7 +1587,7 @@ export default function InventoryScreen() {
 
                         {/* Stock Health Score */}
                         <View style={styles.analyticsCard}>
-                            <Text style={styles.analyticsCardTitle}>Stock Health</Text>
+                            <Text style={styles.analyticsCardTitle}>{t(language, 'inventoryStockHealthTitle')}</Text>
                             <Text style={styles.cardSubtitle}>
                                 How close you are to running OUT of things — counts items low or out of stock. A different question from Inventory Health above, which is about cash tied up in stock that isn't selling.
                             </Text>
@@ -1607,7 +1608,7 @@ export default function InventoryScreen() {
                                 <Text style={styles.healthNote}>• {lowStockCount} item{lowStockCount !== 1 ? 's' : ''} at/below threshold (-{lowStockCount * 10})</Text>
                             )}
                             {stockHealth === 100 && (
-                                <Text style={[styles.healthNote, { color: Colors.income }]}>All stock levels healthy</Text>
+                                <Text style={[styles.healthNote, { color: Colors.income }]}>{t(language, 'inventoryAllStockHealthyText')}</Text>
                             )}
                         </View>
 
@@ -1635,7 +1636,7 @@ export default function InventoryScreen() {
                             style={styles.reportsBtn}
                             onPress={() => navigate('reports', { reportSection: 'statements', reportTab: 'inventory' })}
                         >
-                            <Text style={styles.reportsBtnText}>Use in Reports →</Text>
+                            <Text style={styles.reportsBtnText}>{t(language, 'inventoryUseInReportsBtn')}</Text>
                         </TouchableOpacity>
                     </>
                 )}
@@ -1654,7 +1655,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={closeModal} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>{editingId ? 'Edit Item' : 'Add Inventory Item'}</Text>
+                    <Text style={styles.modalTitle}>{editingId ? t(language, 'inventoryEditItemModalTitle') : t(language, 'inventoryAddItemModalTitle')}</Text>
 
                     <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                         {isDemoMode ? (
@@ -1671,14 +1672,14 @@ export default function InventoryScreen() {
                                 <View style={styles.photoActions}>
                                     <Text style={styles.photoHint}>A photo helps staff spot this item by sight at Checkout.</Text>
                                     {uploadingItemPhoto ? (
-                                        <Text style={styles.photoUploading}>Uploading…</Text>
+                                        <Text style={styles.photoUploading}>{t(language, 'inventoryUploadingStatus')}</Text>
                                     ) : (
                                         <View style={styles.photoBtnRow}>
                                             <TouchableOpacity style={styles.photoBtn} onPress={() => captureItemPhoto('camera')}>
-                                                <Text style={styles.photoBtnText}>Camera</Text>
+                                                <Text style={styles.photoBtnText}>{t(language, 'inventoryCameraBtn')}</Text>
                                             </TouchableOpacity>
                                             <TouchableOpacity style={styles.photoBtn} onPress={() => captureItemPhoto('library')}>
-                                                <Text style={styles.photoBtnText}>Gallery</Text>
+                                                <Text style={styles.photoBtnText}>{t(language, 'inventoryGalleryBtn')}</Text>
                                             </TouchableOpacity>
                                         </View>
                                     )}
@@ -1789,7 +1790,7 @@ export default function InventoryScreen() {
                             components and billable time don't spoil. */}
                         {(settings.industry === 'food-service' || settings.industry === 'retail') && (
                             <View style={{ marginBottom: 12 }}>
-                                <Text style={styles.discountLabel}>Expiry Date (optional)</Text>
+                                <Text style={styles.discountLabel}>{t(language, 'inventoryExpiryDateOptionalLabel')}</Text>
                                 <DateInput value={form.expiryDate} onChange={v => setForm(f => ({ ...f, expiryDate: v }))} />
                             </View>
                         )}
@@ -1800,7 +1801,7 @@ export default function InventoryScreen() {
                             business has nothing to choose between. */}
                         {locations.filter(l => l.isActive).length > 1 && (
                             <View style={{ marginBottom: 12 }}>
-                                <Text style={styles.discountLabel}>Location (optional)</Text>
+                                <Text style={styles.discountLabel}>{t(language, 'inventoryLocationOptionalLabel')}</Text>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                                     <View style={{ flexDirection: 'row', gap: 8 }}>
                                         {locations.filter(l => l.isActive).map(loc => (
@@ -1826,11 +1827,11 @@ export default function InventoryScreen() {
                             explicitly marked Finished Good. */}
                         {settings.industry === 'manufacturing' && (
                             <View style={{ marginBottom: 12 }}>
-                                <Text style={styles.discountLabel}>Item Type (optional)</Text>
+                                <Text style={styles.discountLabel}>{t(language, 'inventoryItemTypeOptionalLabel')}</Text>
                                 <View style={{ flexDirection: 'row', gap: 8 }}>
                                     {([
-                                        { value: 'raw_material' as const, label: 'Raw Material' },
-                                        { value: 'finished_good' as const, label: 'Finished Good' },
+                                        { value: 'raw_material' as const, label: t(language, 'inventoryRawMaterialLabel') },
+                                        { value: 'finished_good' as const, label: t(language, 'inventoryFinishedGoodLabel') },
                                     ]).map(opt => (
                                         <TouchableOpacity
                                             key={opt.value}
@@ -1860,7 +1861,7 @@ export default function InventoryScreen() {
                             const color = severity === 'harmful' ? Colors.expense : severity === 'caution' ? Colors.warning : Colors.income;
                             return (
                                 <View style={[styles.marginPreview, { borderColor: color }]}>
-                                    <Text style={styles.marginPreviewLabel}>Margin on this item</Text>
+                                    <Text style={styles.marginPreviewLabel}>{t(language, 'inventoryMarginOnItemLabel')}</Text>
                                     <Text style={[styles.marginPreviewVal, { color }]}>{margin.toFixed(1)}%</Text>
                                     {severity !== 'none' && (
                                         <>
@@ -1868,8 +1869,8 @@ export default function InventoryScreen() {
                                                 <Icon name="alert-triangle" size={12} color={color} />
                                                 <Text style={[styles.marginPreviewNote, { color }]}>
                                                     {severity === 'harmful'
-                                                        ? 'Selling below cost — every sale loses money.'
-                                                        : 'Thin margin — barely covers overhead.'}
+                                                        ? t(language, 'inventorySellingBelowCostWarning')
+                                                        : t(language, 'inventoryThinMarginWarning')}
                                                 </Text>
                                             </View>
                                             <Text style={styles.marginPreviewSolution}>
@@ -1882,10 +1883,10 @@ export default function InventoryScreen() {
                         })()}
 
                         <TouchableOpacity style={styles.submitBtn} onPress={submitForm}>
-                            <Text style={styles.submitBtnText}>{editingId ? 'Save Changes' : 'Add Item'}</Text>
+                            <Text style={styles.submitBtnText}>{editingId ? t(language, 'saveChanges') : t(language, 'inventoryAddItemSubmitBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.cancelBtn} onPress={closeModal}>
-                            <Text style={styles.cancelBtnText}>Cancel</Text>
+                            <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                         </TouchableOpacity>
                     </ScrollView>
                 </KeyboardAvoidingView>
@@ -1896,7 +1897,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={closeSellModal} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>Record Sale</Text>
+                    <Text style={styles.modalTitle}>{t(language, 'inventoryRecordSaleLabel')}</Text>
                     {sellModal && (() => {
                         const { item } = sellModal;
                         const qty = parseFloat(sellQty);
@@ -1925,19 +1926,19 @@ export default function InventoryScreen() {
                                     onChangeText={setSellQty}
                                 />
 
-                                <Text style={styles.discountLabel}>Discount (optional)</Text>
+                                <Text style={styles.discountLabel}>{t(language, 'inventoryDiscountOptionalLabel')}</Text>
                                 <View style={styles.discountTypeRow}>
                                     <TouchableOpacity
                                         style={[styles.discountTypePill, discountType === 'percentage' && styles.discountTypePillActive]}
                                         onPress={() => setDiscountType('percentage')}
                                     >
-                                        <Text style={[styles.discountTypePillText, discountType === 'percentage' && styles.discountTypePillTextActive]}>％ Percentage</Text>
+                                        <Text style={[styles.discountTypePillText, discountType === 'percentage' && styles.discountTypePillTextActive]}>％ {t(language, 'inventoryPercentageOptionLabel')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity
                                         style={[styles.discountTypePill, discountType === 'fixed' && styles.discountTypePillActive]}
                                         onPress={() => setDiscountType('fixed')}
                                     >
-                                        <Text style={[styles.discountTypePillText, discountType === 'fixed' && styles.discountTypePillTextActive]}>{currency} Fixed amount</Text>
+                                        <Text style={[styles.discountTypePillText, discountType === 'fixed' && styles.discountTypePillTextActive]}>{currency} {t(language, 'inventoryFixedAmountLabel')}</Text>
                                     </TouchableOpacity>
                                 </View>
                                 <TextInput
@@ -1952,18 +1953,18 @@ export default function InventoryScreen() {
                                 {hasQty && (
                                     <View style={styles.previewCard}>
                                         <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>Subtotal</Text>
+                                            <Text style={styles.previewLabel}>{t(language, 'inventorySubtotalLabel')}</Text>
                                             <Text style={styles.previewVal}>{currency}{subtotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
                                         </View>
                                         {discAmount > 0 && (
                                             <View style={styles.previewRow}>
-                                                <Text style={styles.previewLabel}>Discount</Text>
+                                                <Text style={styles.previewLabel}>{t(language, 'inventoryDiscountLabel')}</Text>
                                                 <Text style={[styles.previewVal, { color: Colors.warning }]}>−{currency}{discAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
                                             </View>
                                         )}
                                         <View style={[styles.previewRow, styles.previewBorderTop]}>
                                             <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>
-                                                {discAmount > 0 ? 'Customer pays' : 'Revenue'}
+                                                {discAmount > 0 ? t(language, 'inventoryCustomerPaysLabel') : t(language, 'inventoryRevenueLabel')}
                                             </Text>
                                             <Text style={[styles.previewVal, { fontWeight: '700', color: Colors.income }]}>{currency}{revenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
                                         </View>
@@ -1976,17 +1977,17 @@ export default function InventoryScreen() {
                                         {canSeeMargins && (
                                             <>
                                                 <View style={styles.previewRow}>
-                                                    <Text style={styles.previewLabel}>Cost of goods sold</Text>
+                                                    <Text style={styles.previewLabel}>{t(language, 'inventoryCostOfGoodsSoldLabel')}</Text>
                                                     <Text style={[styles.previewVal, { color: Colors.expense }]}>−{currency}{cogs.toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
                                                 </View>
                                                 <View style={styles.previewRow}>
-                                                    <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Gross profit</Text>
+                                                    <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'inventoryGrossProfitLabel')}</Text>
                                                     <Text style={[styles.previewVal, { fontWeight: '700', color: grossProfit >= 0 ? Colors.income : Colors.expense }]}>
                                                         {currency}{grossProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                                     </Text>
                                                 </View>
                                                 <View style={styles.previewRow}>
-                                                    <Text style={styles.previewLabel}>Margin</Text>
+                                                    <Text style={styles.previewLabel}>{t(language, 'marginLabel')}</Text>
                                                     <Text style={[styles.previewVal, { color: marginColor(marginPct) }]}>{marginPct.toFixed(1)}%</Text>
                                                 </View>
                                             </>
@@ -2024,10 +2025,10 @@ export default function InventoryScreen() {
                                 )}
 
                                 <TouchableOpacity style={[styles.submitBtn, { backgroundColor: Colors.income }]} onPress={confirmSell}>
-                                    <Text style={styles.submitBtnText}>Record Sale</Text>
+                                    <Text style={styles.submitBtnText}>{t(language, 'inventoryRecordSaleLabel')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.cancelBtn} onPress={closeSellModal}>
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                             </>
                         );
@@ -2040,7 +2041,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setStockInModal(null); setStockInForm(null); }} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>Stock In</Text>
+                    <Text style={styles.modalTitle}>{t(language, 'inventoryStockInModalTitle')}</Text>
                     {stockInModal && stockInForm && (() => {
                         const { item } = stockInModal;
                         const qtyAdded = parseFloat(stockInForm.quantityAdded);
@@ -2089,7 +2090,7 @@ export default function InventoryScreen() {
                                 {(settings.industry === 'food-service' || settings.industry === 'retail') && (
                                     <>
                                         <Text style={{ color: Colors.textSecondary, marginTop: 4, marginBottom: 4 }}>
-                                            Expiry date for this batch (optional)
+                                            {t(language, 'inventoryExpiryDateForBatchLabel')}
                                         </Text>
                                         <DateInput value={stockInForm.expiryDate} onChange={v => setStockInForm(f => f && ({ ...f, expiryDate: v }))} />
                                     </>
@@ -2104,7 +2105,7 @@ export default function InventoryScreen() {
                                         {stockInForm.recordCashPurchase && <Icon name="check" size={13} color="#fff" />}
                                     </View>
                                     <View style={styles.flex}>
-                                        <Text style={styles.cashPurchaseToggleLabel}>Record as cash purchase</Text>
+                                        <Text style={styles.cashPurchaseToggleLabel}>{t(language, 'inventoryRecordAsCashPurchaseLabel')}</Text>
                                         <Text style={styles.cashPurchaseToggleHint}>
                                             Logs an expense for this purchase now. Turn off if you already recorded it, or if it's on supplier credit.
                                         </Text>
@@ -2114,25 +2115,25 @@ export default function InventoryScreen() {
                                 {preview && (
                                     <View style={styles.previewCard}>
                                         <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>Previous stock</Text>
+                                            <Text style={styles.previewLabel}>{t(language, 'inventoryPreviousStockLabel')}</Text>
                                             <Text style={styles.previewVal}>{item.quantity} {item.unit}</Text>
                                         </View>
                                         <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>+ Received</Text>
+                                            <Text style={styles.previewLabel}>+ {t(language, 'inventoryReceivedLabel')}</Text>
                                             <Text style={styles.previewVal}>{qtyAdded} {item.unit}</Text>
                                         </View>
                                         <View style={[styles.previewRow, styles.previewBorderTop]}>
-                                            <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>New stock</Text>
+                                            <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'inventoryNewStockLabel')}</Text>
                                             <Text style={[styles.previewVal, { fontWeight: '700' }]}>{preview.quantity} {item.unit}</Text>
                                         </View>
                                         {canSeeMargins && (
                                             <>
                                                 <View style={styles.previewRow}>
-                                                    <Text style={styles.previewLabel}>New avg. cost/unit</Text>
+                                                    <Text style={styles.previewLabel}>{t(language, 'inventoryNewAvgCostPerUnitLabel')}</Text>
                                                     <Text style={styles.previewVal}>{currency}{preview.costPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}</Text>
                                                 </View>
                                                 <View style={styles.previewRow}>
-                                                    <Text style={styles.previewLabel}>New stock value</Text>
+                                                    <Text style={styles.previewLabel}>{t(language, 'inventoryNewStockValueLabel')}</Text>
                                                     <Text style={[styles.previewVal, { color: Colors.asset }]}>
                                                         {currency}{(preview.quantity * preview.costPrice).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                                     </Text>
@@ -2143,10 +2144,10 @@ export default function InventoryScreen() {
                                 )}
 
                                 <TouchableOpacity style={styles.submitBtn} onPress={confirmStockIn}>
-                                    <Text style={styles.submitBtnText}>Confirm Stock In</Text>
+                                    <Text style={styles.submitBtnText}>{t(language, 'inventoryConfirmStockInBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.cancelBtn} onPress={() => { setStockInModal(null); setStockInForm(null); }}>
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                             </ScrollView>
                         );
@@ -2163,7 +2164,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setOrderModal(null); setOrderForm(null); }} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>Record Order</Text>
+                    <Text style={styles.modalTitle}>{t(language, 'inventoryRecordOrderModalTitle')}</Text>
                     {orderModal && orderForm && (
                         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                             <Text style={{ color: Colors.textSecondary, marginBottom: 8 }}>
@@ -2185,7 +2186,7 @@ export default function InventoryScreen() {
                                 onChangeText={v => setOrderForm(f => f && ({ ...f, supplier: v }))}
                             />
                             <Text style={{ color: Colors.textSecondary, marginTop: 4, marginBottom: 4 }}>
-                                Expected delivery date
+                                {t(language, 'inventoryExpectedDeliveryDateLabel')}
                             </Text>
                             <DateInput value={orderForm.expectedDeliveryDate} onChange={v => setOrderForm(f => f && ({ ...f, expectedDeliveryDate: v }))} />
                             <TextInput
@@ -2196,10 +2197,10 @@ export default function InventoryScreen() {
                                 onChangeText={v => setOrderForm(f => f && ({ ...f, note: v }))}
                             />
                             <TouchableOpacity style={styles.submitBtn} onPress={confirmOrder}>
-                                <Text style={styles.submitBtnText}>Save Order</Text>
+                                <Text style={styles.submitBtnText}>{t(language, 'inventorySaveOrderBtn')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.cancelBtn} onPress={() => { setOrderModal(null); setOrderForm(null); }}>
-                                <Text style={styles.cancelBtnText}>Cancel</Text>
+                                <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                             </TouchableOpacity>
                         </ScrollView>
                     )}
@@ -2214,7 +2215,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setBuyerSnapshotOpen(false); setBuyerSnapshotItemIds(new Set()); }} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>Share Fulfillment Snapshot</Text>
+                    <Text style={styles.modalTitle}>{t(language, 'inventoryShareFulfillmentSnapshotModalTitle')}</Text>
                     <Text style={{ color: Colors.textSecondary, marginBottom: 8 }}>
                         Pick the item(s) a buyer is asking about. Shares only current stock and sales history for these -- no pricing or cost data.
                     </Text>
@@ -2237,10 +2238,10 @@ export default function InventoryScreen() {
                         ))}
                     </ScrollView>
                     <TouchableOpacity style={styles.submitBtn} onPress={confirmBuyerSnapshot}>
-                        <Text style={styles.submitBtnText}>Share Snapshot</Text>
+                        <Text style={styles.submitBtnText}>{t(language, 'inventoryShareSnapshotBtn')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.cancelBtn} onPress={() => { setBuyerSnapshotOpen(false); setBuyerSnapshotItemIds(new Set()); }}>
-                        <Text style={styles.cancelBtnText}>Cancel</Text>
+                        <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                     </TouchableOpacity>
                 </KeyboardAvoidingView>
             </Modal>
@@ -2256,7 +2257,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setLinkModal(null); setLinkItemId(null); setLinkQty(''); }} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>Link Purchase to Item</Text>
+                    <Text style={styles.modalTitle}>{t(language, 'inventoryLinkPurchaseToItemModalTitle')}</Text>
                     {linkModal && (() => {
                         const selectedItem = inventory.find(i => i.id === linkItemId);
                         const qty = parseFloat(linkQty);
@@ -2267,7 +2268,7 @@ export default function InventoryScreen() {
                                 <Text style={{ color: Colors.textSecondary, marginBottom: 8 }}>
                                     "{linkModal.description}" — {linkModal.date} · {currency}{linkModal.amount.toLocaleString()}
                                 </Text>
-                                <Text style={styles.fieldLabel}>Which item did this restock?</Text>
+                                <Text style={styles.fieldLabel}>{t(language, 'inventoryWhichItemRestockLabel')}</Text>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
                                     {inventory.map(item => (
                                         <TouchableOpacity
@@ -2290,24 +2291,24 @@ export default function InventoryScreen() {
                                 {preview && costPerUnit !== null && (
                                     <View style={styles.previewCard}>
                                         <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>Cost per unit (from this purchase)</Text>
+                                            <Text style={styles.previewLabel}>{t(language, 'inventoryCostPerUnitFromPurchaseLabel')}</Text>
                                             <Text style={styles.previewVal}>{currency}{costPerUnit.toLocaleString(undefined, { maximumFractionDigits: 2 })}</Text>
                                         </View>
                                         <View style={[styles.previewRow, styles.previewBorderTop]}>
-                                            <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>New stock</Text>
+                                            <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'inventoryNewStockLabel')}</Text>
                                             <Text style={[styles.previewVal, { fontWeight: '700' }]}>{preview.quantity} {selectedItem!.unit}</Text>
                                         </View>
                                         <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>New avg. cost/unit</Text>
+                                            <Text style={styles.previewLabel}>{t(language, 'inventoryNewAvgCostPerUnitLabel')}</Text>
                                             <Text style={styles.previewVal}>{currency}{preview.costPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}</Text>
                                         </View>
                                     </View>
                                 )}
                                 <TouchableOpacity style={styles.submitBtn} onPress={confirmLink}>
-                                    <Text style={styles.submitBtnText}>Confirm Link</Text>
+                                    <Text style={styles.submitBtnText}>{t(language, 'inventoryConfirmLinkBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.cancelBtn} onPress={() => { setLinkModal(null); setLinkItemId(null); setLinkQty(''); }}>
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                             </ScrollView>
                         );
@@ -2320,7 +2321,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setPriceModal(null); setPriceForm(null); }} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>Change Price</Text>
+                    <Text style={styles.modalTitle}>{t(language, 'inventoryChangePriceModalTitle')}</Text>
                     {priceModal && priceForm && (() => {
                         const { item } = priceModal;
                         const newPrice = parseFloat(priceForm.newPrice);
@@ -2345,7 +2346,7 @@ export default function InventoryScreen() {
                                 />
                                 <DateInput value={priceForm.effectiveDate} onChange={v => setPriceForm(f => f && ({ ...f, effectiveDate: v }))} />
 
-                                <Text style={[styles.discountLabel, { marginTop: Spacing.md }]}>Reason (optional)</Text>
+                                <Text style={[styles.discountLabel, { marginTop: Spacing.md }]}>{t(language, 'inventoryReasonOptionalLabel')}</Text>
                                 <View style={styles.reasonWrap}>
                                     {PRICE_CHANGE_REASONS.map(r => (
                                         <TouchableOpacity
@@ -2368,11 +2369,11 @@ export default function InventoryScreen() {
                                 {hasNewPrice && canSeeMargins && (
                                     <View style={styles.previewCard}>
                                         <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>Current margin</Text>
+                                            <Text style={styles.previewLabel}>{t(language, 'inventoryCurrentMarginLabel')}</Text>
                                             <Text style={[styles.previewVal, { color: marginColor(currentMargin) }]}>{currentMargin.toFixed(1)}%</Text>
                                         </View>
                                         <View style={[styles.previewRow, styles.previewBorderTop]}>
-                                            <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>New margin</Text>
+                                            <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'inventoryNewMarginLabel')}</Text>
                                             <Text style={[styles.previewVal, { fontWeight: '700', color: marginColor(newMargin) }]}>{newMargin.toFixed(1)}%</Text>
                                         </View>
                                     </View>
@@ -2391,12 +2392,12 @@ export default function InventoryScreen() {
 
                                 {history.length > 0 && (
                                     <View style={styles.previewCard}>
-                                        <Text style={[styles.discountLabel, { marginBottom: 8 }]}>Price History</Text>
+                                        <Text style={[styles.discountLabel, { marginBottom: 8 }]}>{t(language, 'inventoryPriceHistoryLabel')}</Text>
                                         <View style={styles.historyHeaderRow}>
-                                            <Text style={[styles.historyCell, styles.historyHeaderText, { flex: 1.2 }]}>Date</Text>
-                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>Price</Text>
-                                            {canSeeMargins && <Text style={[styles.historyCell, styles.historyHeaderText]}>Cost</Text>}
-                                            {canSeeMargins && <Text style={[styles.historyCell, styles.historyHeaderText]}>Margin</Text>}
+                                            <Text style={[styles.historyCell, styles.historyHeaderText, { flex: 1.2 }]}>{t(language, 'dateLabel')}</Text>
+                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>{t(language, 'priceLabel')}</Text>
+                                            {canSeeMargins && <Text style={[styles.historyCell, styles.historyHeaderText]}>{t(language, 'inventoryCostLabel')}</Text>}
+                                            {canSeeMargins && <Text style={[styles.historyCell, styles.historyHeaderText]}>{t(language, 'marginLabel')}</Text>}
                                         </View>
                                         {history.map((h, i) => (
                                             <View key={`${h.date}-${i}`} style={styles.historyRow}>
@@ -2414,10 +2415,10 @@ export default function InventoryScreen() {
                                 )}
 
                                 <TouchableOpacity style={styles.submitBtn} onPress={confirmPriceChange}>
-                                    <Text style={styles.submitBtnText}>Confirm Price Change</Text>
+                                    <Text style={styles.submitBtnText}>{t(language, 'inventoryConfirmPriceChangeBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.cancelBtn} onPress={() => { setPriceModal(null); setPriceForm(null); }}>
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                             </ScrollView>
                         );
@@ -2431,7 +2432,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => { setWriteDownModal(null); setWriteDownNrv(''); setWriteDownNote(''); }} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>Write Down to Net Realisable Value</Text>
+                    <Text style={styles.modalTitle}>{t(language, 'inventoryWriteDownModalTitle')}</Text>
                     {writeDownModal && (() => {
                         const { item } = writeDownModal;
                         const nrv = parseFloat(writeDownNrv);
@@ -2466,11 +2467,11 @@ export default function InventoryScreen() {
                                 {hasNrv && nrv < item.costPrice && writeDownAmount > 0 && (
                                     <View style={styles.previewCard}>
                                         <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>Shortfall per unit</Text>
+                                            <Text style={styles.previewLabel}>{t(language, 'inventoryShortfallPerUnitLabel')}</Text>
                                             <Text style={styles.previewVal}>{currency}{shortfallPerUnit.toLocaleString()}</Text>
                                         </View>
                                         <View style={[styles.previewRow, styles.previewBorderTop]}>
-                                            <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Total write-down</Text>
+                                            <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'inventoryTotalWriteDownLabel')}</Text>
                                             <Text style={[styles.previewVal, { fontWeight: '700', color: Colors.expense }]}>{currency}{writeDownAmount.toLocaleString()}</Text>
                                         </View>
                                     </View>
@@ -2488,10 +2489,10 @@ export default function InventoryScreen() {
                                 )}
 
                                 <TouchableOpacity style={styles.submitBtn} onPress={confirmWriteDown}>
-                                    <Text style={styles.submitBtnText}>Confirm Write-Down</Text>
+                                    <Text style={styles.submitBtnText}>{t(language, 'inventoryConfirmWriteDownBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.cancelBtn} onPress={() => { setWriteDownModal(null); setWriteDownNrv(''); setWriteDownNote(''); }}>
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                             </ScrollView>
                         );
@@ -2503,7 +2504,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setCountModal(null)} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>Physical Stock Count</Text>
+                    <Text style={styles.modalTitle}>{t(language, 'inventoryPhysicalStockCountModalTitle')}</Text>
                     {countModal && (() => {
                         const { item } = countModal;
                         const actual = parseFloat(countQty);
@@ -2543,12 +2544,12 @@ export default function InventoryScreen() {
 
                                 {(item.stockCountHistory && item.stockCountHistory.length > 0) && (
                                     <View style={styles.previewCard}>
-                                        <Text style={[styles.discountLabel, { marginBottom: 8 }]}>Count History</Text>
+                                        <Text style={[styles.discountLabel, { marginBottom: 8 }]}>{t(language, 'inventoryCountHistoryLabel')}</Text>
                                         <View style={styles.historyHeaderRow}>
-                                            <Text style={[styles.historyCell, styles.historyHeaderText, { flex: 1.2 }]}>Date</Text>
-                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>Expected</Text>
-                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>Actual</Text>
-                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>Diff</Text>
+                                            <Text style={[styles.historyCell, styles.historyHeaderText, { flex: 1.2 }]}>{t(language, 'dateLabel')}</Text>
+                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>{t(language, 'inventoryExpectedLabel')}</Text>
+                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>{t(language, 'inventoryActualLabel')}</Text>
+                                            <Text style={[styles.historyCell, styles.historyHeaderText]}>{t(language, 'inventoryDiffLabel')}</Text>
                                         </View>
                                         {[...item.stockCountHistory].reverse().map((h, i) => (
                                             <View key={`${h.date}-${i}`} style={styles.historyRow}>
@@ -2564,10 +2565,10 @@ export default function InventoryScreen() {
                                 )}
 
                                 <TouchableOpacity style={styles.submitBtn} onPress={confirmCount}>
-                                    <Text style={styles.submitBtnText}>Confirm Count</Text>
+                                    <Text style={styles.submitBtnText}>{t(language, 'inventoryConfirmCountBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.cancelBtn} onPress={() => setCountModal(null)}>
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                             </ScrollView>
                         );
@@ -2580,7 +2581,7 @@ export default function InventoryScreen() {
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setAdjustModal(null)} />
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.modalSheet, constrainSheetWidth && styles.modalSheetWide]}>
                     <View style={styles.modalHandle} />
-                    <Text style={styles.modalTitle}>{adjustKind === 'return' ? 'Record a Return' : 'Record Damaged or Lost Stock'}</Text>
+                    <Text style={styles.modalTitle}>{adjustKind === 'return' ? t(language, 'inventoryRecordReturnModalTitle') : t(language, 'inventoryRecordDamagedLostModalTitle')}</Text>
                     {adjustModal && (() => {
                         const { item } = adjustModal;
                         const qty = parseFloat(adjustQty);
@@ -2596,13 +2597,13 @@ export default function InventoryScreen() {
                                         style={[styles.reasonPill, adjustKind === 'return' && styles.reasonPillActive]}
                                         onPress={() => setAdjustKind('return')}
                                     >
-                                        <Text style={[styles.reasonPillText, adjustKind === 'return' && styles.reasonPillTextActive]}>Customer Return</Text>
+                                        <Text style={[styles.reasonPillText, adjustKind === 'return' && styles.reasonPillTextActive]}>{t(language, 'inventoryCustomerReturnLabel')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity
                                         style={[styles.reasonPill, adjustKind === 'damaged' && styles.reasonPillActive]}
                                         onPress={() => setAdjustKind('damaged')}
                                     >
-                                        <Text style={[styles.reasonPillText, adjustKind === 'damaged' && styles.reasonPillTextActive]}>Damaged / Lost</Text>
+                                        <Text style={[styles.reasonPillText, adjustKind === 'damaged' && styles.reasonPillTextActive]}>{t(language, 'inventoryDamagedLostLabel')}</Text>
                                     </TouchableOpacity>
                                 </View>
 
@@ -2624,12 +2625,12 @@ export default function InventoryScreen() {
 
                                 {adjustKind === 'return' && (
                                     <View style={styles.recurringRow}>
-                                        <Text style={styles.recurringLabel}>Refund given to the customer</Text>
+                                        <Text style={styles.recurringLabel}>{t(language, 'inventoryRefundGivenLabel')}</Text>
                                         <TouchableOpacity
                                             style={[styles.toggleBtn, adjustRefund && styles.toggleBtnOn]}
                                             onPress={() => setAdjustRefund(v => !v)}
                                         >
-                                            <Text style={[styles.toggleBtnText, adjustRefund && styles.toggleBtnTextOn]}>{adjustRefund ? 'ON' : 'OFF'}</Text>
+                                            <Text style={[styles.toggleBtnText, adjustRefund && styles.toggleBtnTextOn]}>{adjustRefund ? t(language, 'onLabel') : t(language, 'offLabel')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 )}
@@ -2645,12 +2646,12 @@ export default function InventoryScreen() {
                                 {hasQty && (
                                     <View style={styles.previewCard}>
                                         <View style={styles.previewRow}>
-                                            <Text style={styles.previewLabel}>{adjustKind === 'return' ? 'Stock value restored' : 'Loss at cost'}</Text>
+                                            <Text style={styles.previewLabel}>{adjustKind === 'return' ? t(language, 'inventoryStockValueRestoredLabel') : t(language, 'inventoryLossAtCostLabel')}</Text>
                                             <Text style={styles.previewVal}>{currency}{value.toLocaleString()}</Text>
                                         </View>
                                         {adjustKind === 'return' && adjustRefund && (
                                             <View style={[styles.previewRow, styles.previewBorderTop]}>
-                                                <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Refund expense</Text>
+                                                <Text style={[styles.previewLabel, { fontWeight: '700', color: Colors.textPrimary }]}>{t(language, 'inventoryRefundExpenseLabel')}</Text>
                                                 <Text style={[styles.previewVal, { fontWeight: '700', color: Colors.expense }]}>{currency}{refundAmount.toLocaleString()}</Text>
                                             </View>
                                         )}
@@ -2659,11 +2660,11 @@ export default function InventoryScreen() {
 
                                 {itemAdjustments.length > 0 && (
                                     <View style={styles.previewCard}>
-                                        <Text style={[styles.discountLabel, { marginBottom: 8 }]}>Recent Returns & Damaged/Lost</Text>
+                                        <Text style={[styles.discountLabel, { marginBottom: 8 }]}>{t(language, 'inventoryRecentReturnsDamagedLostLabel')}</Text>
                                         {itemAdjustments.slice(0, 10).map(a => (
                                             <View key={a.id} style={styles.historyRow}>
                                                 <Text style={[styles.historyCell, { flex: 1.4, color: Colors.textSecondary }]}>{a.date}</Text>
-                                                <Text style={[styles.historyCell, { flex: 1.2 }]}>{a.kind === 'return' ? 'Return' : 'Damaged/Lost'}</Text>
+                                                <Text style={[styles.historyCell, { flex: 1.2 }]}>{a.kind === 'return' ? t(language, 'inventoryReturnStatusLabel') : t(language, 'inventoryDamagedLostStatusLabel')}</Text>
                                                 <Text style={styles.historyCell}>{a.kind === 'return' ? '+' : '-'}{a.quantity}</Text>
                                                 <Text style={[styles.historyCell, { color: Colors.textMuted }]}>{currency}{a.value.toLocaleString()}</Text>
                                             </View>
@@ -2672,10 +2673,10 @@ export default function InventoryScreen() {
                                 )}
 
                                 <TouchableOpacity style={styles.submitBtn} onPress={confirmAdjust}>
-                                    <Text style={styles.submitBtnText}>{adjustKind === 'return' ? 'Confirm Return' : 'Confirm Damaged/Lost'}</Text>
+                                    <Text style={styles.submitBtnText}>{adjustKind === 'return' ? t(language, 'inventoryConfirmReturnBtn') : t(language, 'inventoryConfirmDamagedLostBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.cancelBtn} onPress={() => setAdjustModal(null)}>
-                                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                                    <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                 </TouchableOpacity>
                             </ScrollView>
                         );
@@ -2687,14 +2688,14 @@ export default function InventoryScreen() {
                 visible={skuScannerOpen}
                 onClose={() => setSkuScannerOpen(false)}
                 onScanned={handleSkuScanned}
-                title="Scan Product Barcode"
+                title={t(language, 'inventoryScanProductBarcodeTitle')}
                 hint="Fills the SKU field with the scanned code."
             />
             <BarcodeScannerModal
                 visible={restockScannerOpen}
                 onClose={() => setRestockScannerOpen(false)}
                 onScanned={handleRestockScanned}
-                title="Scan to Restock"
+                title={t(language, 'inventoryScanToRestockTitle')}
                 hint="Scan a product already in your catalog to jump straight to Stock In."
             />
         </SafeAreaView>

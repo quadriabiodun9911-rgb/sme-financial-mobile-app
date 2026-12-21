@@ -40,13 +40,14 @@ import { computeFinancingReadinessIntelligence, computeLendingCapacityIntelligen
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { ESTIMATE_NOT_GUARANTEE, RANGE_NOT_OFFER } from '../utils/legalDisclaimers';
+import { t, TranslationKey } from '../utils/i18n';
 
-const READINESS_DIRECTION_LABEL: Record<ReadinessDirection, string> = {
-    improving: 'Improving',
-    deteriorating: 'Deteriorating',
-    mixed: 'Mixed',
-    stable: 'Stable',
-    'not-yet-established': 'Not yet established',
+const READINESS_DIRECTION_LABEL: Record<ReadinessDirection, TranslationKey> = {
+    improving: 'improvingLabel',
+    deteriorating: 'creditWorthinessDirectionDeterioratingLabel',
+    mixed: 'creditWorthinessDirectionMixedLabel',
+    stable: 'creditWorthinessDirectionStableLabel',
+    'not-yet-established': 'creditWorthinessDirectionNotYetEstablishedLabel',
 };
 const READINESS_DIRECTION_ARROW: Record<ReadinessDirection, string> = {
     improving: '↗', deteriorating: '↘', mixed: '↔', stable: '→', 'not-yet-established': '·',
@@ -55,7 +56,7 @@ const READINESS_DIRECTION_COLOR: Record<ReadinessDirection, string> = {
     improving: Colors.income, deteriorating: Colors.expense, mixed: Colors.warning, stable: Colors.textSecondary, 'not-yet-established': Colors.textMuted,
 };
 
-const FP_STATUS_LABEL: Record<string, string> = { good: 'Strong', warning: 'Watch', danger: 'High risk' };
+const FP_STATUS_LABEL: Record<string, TranslationKey> = { good: 'creditWorthinessStrongStatus', warning: 'watchLabel', danger: 'creditWorthinessHighRiskLabel' };
 const FP_STATUS_COLOR: Record<string, string> = { good: Colors.income, warning: Colors.warning, danger: Colors.expense };
 const FP_BAND_COLOR: Record<string, string> = {
     Excellent: Colors.income,
@@ -106,7 +107,7 @@ function AnimatedBar({ pct, color, trackStyle, fillStyle }: {
 }
 
 export default function CreditWorthinessScreen() {
-    const { user, finance, transactions, invoices, loans, navigate, navParams, settings, inventory, assets, readinessHistory, goals } = useApp();
+    const { user, finance, transactions, invoices, loans, navigate, navParams, settings, inventory, assets, readinessHistory, goals, language } = useApp() as ReturnType<typeof useApp>;
     const { currency } = settings;
     const [tab, setTab] = useState<PageTab>(navParams?.tab === 'funding-pack' ? 'funding-pack' : 'profile');
     // Same Simple/Detailed split as ScoreboardScreen -- this screen carries
@@ -145,11 +146,11 @@ export default function CreditWorthinessScreen() {
         // treat a brand-new borrower identically to a proven on-time payer.
         if (loans.length === 0) {
             factors.push({
-                name: 'Payment History',
+                name: t(language, 'paymentHistoryTitle'),
                 score: 50,
                 weight: 0.3,
-                description: 'No loan history yet',
-                status: 'Not Yet Scored',
+                description: t(language, 'creditWorthinessNoLoanHistoryDesc'),
+                status: t(language, 'creditWorthinessNotYetScoredStatus'),
                 tips: [
                     'This factor updates once you have loan repayment history',
                     'On-time payments build this score over time',
@@ -158,11 +159,11 @@ export default function CreditWorthinessScreen() {
         } else {
             const isOnTimePayment = totalDuePayments === 0 ? 100 : Math.max(0, 100 - (totalDuePayments / (currency === '₦' ? 500000 : 5000) * 10));
             factors.push({
-                name: 'Payment History',
+                name: t(language, 'paymentHistoryTitle'),
                 score: isOnTimePayment,
                 weight: 0.3,
-                description: 'On-time loan/invoice payments',
-                status: isOnTimePayment >= 80 ? 'Excellent' : isOnTimePayment >= 60 ? 'Good' : 'Needs Work',
+                description: t(language, 'creditWorthinessOnTimePaymentsDesc'),
+                status: isOnTimePayment >= 80 ? t(language, 'creditWorthinessExcellentStatus') : isOnTimePayment >= 60 ? t(language, 'creditWorthinessGoodStatus') : t(language, 'creditWorthinessNeedsWorkStatus'),
                 tips: [
                     'Pay all invoices on time',
                     'Set up payment reminders',
@@ -187,11 +188,11 @@ export default function CreditWorthinessScreen() {
         // new, not for businesses using credit responsibly.
         if (availableCredit <= 0) {
             factors.push({
-                name: 'Credit Utilization',
+                name: t(language, 'creditWorthinessCreditUtilizationName'),
                 score: 50,
                 weight: 0.25,
-                description: 'Not enough profit history to calculate available credit',
-                status: 'Not Yet Scored',
+                description: t(language, 'creditWorthinessNotEnoughProfitHistoryDesc'),
+                status: t(language, 'creditWorthinessNotYetScoredStatus'),
                 tips: [
                     'Build a positive average monthly profit to unlock this factor',
                     'Keep debt below 30% of available credit once it is scored',
@@ -202,15 +203,15 @@ export default function CreditWorthinessScreen() {
             const utilizationScore = Math.max(0, 100 - (creditUtilization * 1.5)); // Lower is better
 
             factors.push({
-                name: 'Credit Utilization',
+                name: t(language, 'creditWorthinessCreditUtilizationName'),
                 // Score is risk-adjusted (100 = using none of your available
                 // credit, 0 = maxed out or over) — NOT the raw utilization %,
                 // so the description spells out the actual % to avoid reading
                 // a low/0 score as "0% used" (which would sound good, not bad).
                 score: utilizationScore,
                 weight: 0.25,
-                description: `Using ${Math.min(999, Math.round(creditUtilization))}% of available credit`,
-                status: utilizationScore >= 80 ? 'Excellent' : utilizationScore >= 60 ? 'Good' : 'High Risk',
+                description: `${t(language, 'creditWorthinessUsingCreditPrefix')}${Math.min(999, Math.round(creditUtilization))}%${t(language, 'creditWorthinessOfAvailableCreditSuffix')}`,
+                status: utilizationScore >= 80 ? t(language, 'creditWorthinessExcellentStatus') : utilizationScore >= 60 ? t(language, 'creditWorthinessGoodStatus') : t(language, 'creditWorthinessHighRiskStatus'),
                 tips: [
                     'Keep debt below 30% of available credit',
                     'Pay down loans when possible',
@@ -224,11 +225,11 @@ export default function CreditWorthinessScreen() {
         const ageScore = Math.min(100, (businessAge / 365) * 100);
 
         factors.push({
-            name: 'Business Stability',
+            name: t(language, 'creditWorthinessBusinessStabilityName'),
             score: ageScore,
             weight: 0.2,
-            description: 'Business age and consistency',
-            status: ageScore >= 80 ? 'Established' : ageScore >= 50 ? 'Growing' : 'Early Stage',
+            description: t(language, 'creditWorthinessBusinessAgeConsistencyDesc'),
+            status: ageScore >= 80 ? t(language, 'creditWorthinessEstablishedStatus') : ageScore >= 50 ? t(language, 'creditWorthinessGrowingStatus') : t(language, 'creditWorthinessEarlyStageStatus'),
             tips: [
                 'Maintain consistent revenue',
                 'Document all transactions',
@@ -247,11 +248,11 @@ export default function CreditWorthinessScreen() {
             : (finance.cashBalance > 0 ? 100 : 0);
 
         factors.push({
-            name: 'Cash Flow Health',
+            name: t(language, 'creditWorthinessCashFlowHealthName'),
             score: runwayScore,
             weight: 0.15,
-            description: 'Liquidity and runway',
-            status: runwayScore >= 80 ? 'Strong' : runwayScore >= 50 ? 'Adequate' : 'Weak',
+            description: t(language, 'creditWorthinessLiquidityRunwayDesc'),
+            status: runwayScore >= 80 ? t(language, 'creditWorthinessStrongStatus') : runwayScore >= 50 ? t(language, 'creditWorthinessAdequateStatus') : t(language, 'creditWorthinessWeakStatus'),
             tips: [
                 'Maintain emergency fund (3-6 months)',
                 'Collect invoices promptly',
@@ -267,8 +268,8 @@ export default function CreditWorthinessScreen() {
         // what the number meant.
         const revenueMonths = computeAllTimeMonthlyBuckets(transactions);
         let growthScore = 50;
-        let growthStatus = 'Not Yet Scored';
-        let growthDescription = 'Needs at least 6 months of revenue history to measure a trend';
+        let growthStatus = t(language, 'creditWorthinessNotYetScoredStatus');
+        let growthDescription = t(language, 'creditWorthinessNeedsSixMonthsDesc');
         if (revenueMonths.length >= 6) {
             const recent3 = revenueMonths.slice(-3);
             const prior3 = revenueMonths.slice(-6, -3);
@@ -277,17 +278,18 @@ export default function CreditWorthinessScreen() {
             if (priorAvg > 0) {
                 const growthPct = ((recentAvg - priorAvg) / priorAvg) * 100;
                 growthScore = Math.max(0, Math.min(100, 50 + growthPct * 2.5)); // +/-20% growth maps to 0/100
-                growthStatus = growthPct >= 10 ? 'Strong Growth' : growthPct >= -5 ? 'Moderate' : 'Needs Growth';
+                growthStatus = growthPct >= 10 ? t(language, 'creditWorthinessStrongGrowthStatus') : growthPct >= -5 ? t(language, 'creditWorthinessModerateStatus') : t(language, 'creditWorthinessNeedsGrowthStatus');
+                // Left in English: multiple interpolation points (direction word + percentage) make a clean prefix/suffix split risky for grammar in other languages.
                 growthDescription = `Revenue trending ${growthPct >= 0 ? 'up' : 'down'} ${Math.abs(growthPct).toFixed(0)}% (last 3 months vs. the 3 before)`;
             } else {
                 growthScore = recentAvg > 0 ? 100 : 50;
-                growthStatus = recentAvg > 0 ? 'Strong Growth' : 'Not Yet Scored';
-                growthDescription = recentAvg > 0 ? 'New revenue where there was none before' : 'No revenue recorded yet';
+                growthStatus = recentAvg > 0 ? t(language, 'creditWorthinessStrongGrowthStatus') : t(language, 'creditWorthinessNotYetScoredStatus');
+                growthDescription = recentAvg > 0 ? t(language, 'creditWorthinessNewRevenueDesc') : t(language, 'creditWorthinessNoRevenueRecordedDesc');
             }
         }
 
         factors.push({
-            name: 'Revenue Growth',
+            name: t(language, 'creditWorthinessRevenueGrowthName'),
             score: growthScore,
             weight: 0.1,
             description: growthDescription,
@@ -300,7 +302,7 @@ export default function CreditWorthinessScreen() {
         });
 
         return factors;
-    }, [user, finance, transactions, loans, currency]);
+    }, [user, finance, transactions, loans, currency, language]);
 
     // The canonical 7-pillar score — the same number Financial Health, the
     // CFO screen, Business Financial DNA, and the Funding Readiness Pack
@@ -374,17 +376,20 @@ export default function CreditWorthinessScreen() {
     // below — kept in one place so the exported summary and the on-screen
     // checklist can never disagree.
     const lenderCheckpoints = useMemo(() => [
-        { label: 'Credit Score', met: overallCreditScore >= 70, description: '70+ score increases approval odds' },
-        { label: 'Payment History', met: (creditFactors[0]?.score ?? 0) >= 80, description: 'On-time payment record' },
+        { label: t(language, 'creditWorthinessCreditScoreCheckLabel'), met: overallCreditScore >= 70, description: t(language, 'creditWorthinessCreditScoreCheckDesc') },
+        { label: t(language, 'paymentHistoryTitle'), met: (creditFactors[0]?.score ?? 0) >= 80, description: t(language, 'creditWorthinessPaymentHistoryCheckDesc') },
         // finance.cashBalance > 0 guard: an infinite runway (no burn
         // recorded) shouldn't satisfy this checkpoint on a ₦0-cash account
         // — that's no data, not 3+ months of real cushion — and this feeds
         // the exported lender-ready summary, not just the on-screen list.
-        { label: 'Cash Flow', met: finance.cashBalance > 0 && !!(finance.runway && finance.runway >= 90), description: '3+ months runway' },
-        { label: 'Revenue Level', met: (user?.avgMonthlyRevenue || 0) >= revenueLevelThreshold, description: `${formatCurrency(revenueLevelThreshold, currency)}+ monthly revenue -- a different check from the Revenue Growth factor above, which looks at trend rather than size` },
-        { label: 'Business Age', met: (user?.daysActive || 0) >= 90, description: '90+ days operating history' },
-        { label: 'Debt Ratio', met: (creditFactors[1]?.score ?? 0) >= 70, description: 'Debt < 30% of available credit' },
-    ], [overallCreditScore, creditFactors, finance.cashBalance, finance.runway, user?.avgMonthlyRevenue, user?.daysActive, currency, revenueLevelThreshold]);
+        { label: t(language, 'creditWorthinessCashFlowCheckLabel'), met: finance.cashBalance > 0 && !!(finance.runway && finance.runway >= 90), description: t(language, 'creditWorthinessCashFlowCheckDesc') },
+        // Left in English: mixes a dynamic formatted-currency threshold with
+        // a long explanatory aside (comparing against the Revenue Growth
+        // factor) -- splitting this cleanly risks broken grammar elsewhere.
+        { label: t(language, 'creditWorthinessRevenueLevelCheckLabel'), met: (user?.avgMonthlyRevenue || 0) >= revenueLevelThreshold, description: `${formatCurrency(revenueLevelThreshold, currency)}+ monthly revenue -- a different check from the Revenue Growth factor above, which looks at trend rather than size` },
+        { label: t(language, 'creditWorthinessBusinessAgeCheckLabel'), met: (user?.daysActive || 0) >= 90, description: t(language, 'creditWorthinessBusinessAgeCheckDesc') },
+        { label: t(language, 'creditWorthinessDebtRatioCheckLabel'), met: (creditFactors[1]?.score ?? 0) >= 70, description: t(language, 'creditWorthinessDebtRatioCheckDesc') },
+    ], [overallCreditScore, creditFactors, finance.cashBalance, finance.runway, user?.avgMonthlyRevenue, user?.daysActive, currency, revenueLevelThreshold, language]);
 
     // Visibility Score: how much of this business's real history the app
     // (and by extension a lender) can actually see — reuses the same
@@ -442,30 +447,30 @@ export default function CreditWorthinessScreen() {
         if (businessHealthy && evidenceClear) {
             return {
                 icon: 'check-circle' as IconName, color: Colors.income,
-                title: `You're in a strong position, and can prove it`,
+                title: t(language, 'creditWorthinessSituationStrongTitle'),
                 text: `Your financing readiness (${financingReadiness.band.toLowerCase()}) and your records (${dataQuality.summary.toLowerCase()}) both hold up. This is a reasonable time to explore financing if you need it.`,
             };
         }
         if (businessHealthy && !evidenceClear) {
             return {
                 icon: 'eye' as IconName, color: Colors.warning,
-                title: `Your business looks healthy — but you can't prove it yet`,
+                title: t(language, 'creditWorthinessSituationHealthyUnprovenTitle'),
                 text: `Financing readiness is ${financingReadiness.band.toLowerCase()}, but your records are thin (${dataQuality.summary.toLowerCase()}). A lender can't trust a picture it can't verify. Keep logging consistently — this is usually the faster of the two things to fix.`,
             };
         }
         if (!businessHealthy && evidenceClear) {
             return {
                 icon: 'alert-triangle' as IconName, color: Colors.expense,
-                title: `Your records are clear — and they show real strain`,
+                title: t(language, 'creditWorthinessSituationClearStrainTitle'),
                 text: `Your data is detailed enough for a lender to trust it, and what it shows is ${financingReadiness.band.toLowerCase()} financing readiness${readinessWeakestFactor ? `, mainly from ${readinessWeakestFactor.name.toLowerCase()}` : ''}. Worth addressing before pursuing new financing, not after.`,
             };
         }
         return {
             icon: 'help-circle' as IconName, color: Colors.textMuted,
-            title: `Not enough is known yet to say either way`,
+            title: t(language, 'creditWorthinessSituationUnknownTitle'),
             text: `There's too little recorded history to judge your financial health or how a lender would read your records. Keep logging transactions — both pictures get clearer together.`,
         };
-    }, [financingReadiness.band, dataQuality.confidence, dataQuality.summary, readinessWeakestFactor]);
+    }, [financingReadiness.band, dataQuality.confidence, dataQuality.summary, readinessWeakestFactor, language]);
     // Dynamic Financing Readiness -- the score above, plus which way it's
     // moving and the real evidence behind that, instead of a flat number.
     // growthQuality and topDiagnosis are each computed once here (not
@@ -559,8 +564,8 @@ export default function CreditWorthinessScreen() {
                     name: f.name,
                     score: f.score,
                     weight: f.weight / 100,
-                    description: f.status === 'good' ? 'Strong' : f.status === 'warning' ? 'Watch' : 'High risk',
-                    status: f.status === 'good' ? 'Strong' : f.status === 'warning' ? 'Watch' : 'High risk',
+                    description: f.status === 'good' ? t(language, 'creditWorthinessStrongStatus') : f.status === 'warning' ? t(language, 'watchLabel') : t(language, 'creditWorthinessHighRiskLabel'),
+                    status: f.status === 'good' ? t(language, 'creditWorthinessStrongStatus') : f.status === 'warning' ? t(language, 'watchLabel') : t(language, 'creditWorthinessHighRiskLabel'),
                 })),
                 checkpoints: lenderCheckpoints,
                 runwayDays: finance.runway || 0,
@@ -576,7 +581,7 @@ export default function CreditWorthinessScreen() {
             const filePath = await generatePDF(exportData);
             await sharePDF(filePath, exportData.title);
         } catch (error) {
-            showAlert('Export failed', 'Could not generate the lender-ready summary. Please try again.');
+            showAlert(t(language, 'exportFailedTitle'), 'Could not generate the lender-ready summary. Please try again.');
         } finally {
             setExporting(false);
         }
@@ -600,7 +605,7 @@ export default function CreditWorthinessScreen() {
             const filePath = await generatePDF(exportData);
             await sharePDF(filePath, exportData.title);
         } catch {
-            showAlert('Export failed', 'Could not generate the Funding Readiness Pack. Please try again.');
+            showAlert(t(language, 'exportFailedTitle'), 'Could not generate the Funding Readiness Pack. Please try again.');
         } finally {
             setExporting(false);
         }
@@ -611,14 +616,14 @@ export default function CreditWorthinessScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 <TouchableOpacity onPress={() => navigate('dashboard')}>
-                    <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>← Dashboard</Text>
+                    <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>{t(language, 'backToDashboardArrow')}</Text>
                 </TouchableOpacity>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                   <Icon name="credit-card" size={22} color={Colors.textPrimary} />
-                  <Text style={[s.title, { marginBottom: 0 }]}>Credit-Worthiness</Text>
+                  <Text style={[s.title, { marginBottom: 0 }]}>{t(language, 'creditWorthinessScreenTitle')}</Text>
                 </View>
-                <Text style={s.subtitle}>How your business looks against what lenders evaluate — not a loan decision, and not a guarantee.</Text>
+                <Text style={s.subtitle}>{t(language, 'creditWorthinessScreenSubtitle')}</Text>
 
                 {dataQuality.confidence !== 'none' && (
                     <View style={[s.situationCard, { borderLeftColor: readinessSituation.color }]}>
@@ -632,29 +637,29 @@ export default function CreditWorthinessScreen() {
 
                 <View style={s.tabRow}>
                     <TouchableOpacity style={[s.tabBtn, tab === 'profile' && s.tabBtnActive]} onPress={() => setTab('profile')}>
-                        <Text style={[s.tabBtnText, tab === 'profile' && s.tabBtnTextActive]}>Credit Profile</Text>
+                        <Text style={[s.tabBtnText, tab === 'profile' && s.tabBtnTextActive]}>{t(language, 'creditWorthinessProfileTabLabel')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[s.tabBtn, tab === 'funding-pack' && s.tabBtnActive]} onPress={() => setTab('funding-pack')}>
-                        <Text style={[s.tabBtnText, tab === 'funding-pack' && s.tabBtnTextActive]}>Funding Pack</Text>
+                        <Text style={[s.tabBtnText, tab === 'funding-pack' && s.tabBtnTextActive]}>{t(language, 'creditWorthinessFundingPackTabLabel')}</Text>
                     </TouchableOpacity>
                 </View>
 
                 {tab === 'profile' ? (
                 <>
-                <LowDataNotice transactionCount={transactions.length} label="your credit-worthiness score" />
+                <LowDataNotice transactionCount={transactions.length} label={t(language, 'creditWorthinessLowDataLabel')} />
 
                 <TouchableOpacity style={s.exportButton} onPress={handleExportLenderSummary} disabled={exporting}>
                     {!exporting && <Icon name="file-text" size={15} color="#fff" />}
-                    <Text style={s.exportButtonText}>{exporting ? 'Preparing…' : 'Export Lender-Ready Summary'}</Text>
+                    <Text style={s.exportButtonText}>{exporting ? t(language, 'preparingEllipsis') : t(language, 'creditWorthinessExportLenderSummaryBtn')}</Text>
                 </TouchableOpacity>
                 <Text style={s.exportHint}>
-                    A shareable document banks and lenders can actually review — your score, what it's built on, and where you stand against what they check for.
+                    {t(language, 'creditWorthinessLenderExportHint')}
                 </Text>
 
                 {/* Overall Score Card */}
                 <View style={[s.scoreCard, { borderTopColor: creditRating.color, borderTopWidth: 4 }]}>
                     <Text style={s.scoreEmoji}>{creditRating.emoji}</Text>
-                    <Text style={s.scoreLabel}>Your Credit Score</Text>
+                    <Text style={s.scoreLabel}>{t(language, 'creditWorthinessScoreCardLabel')}</Text>
                     <RadialGauge
                         displayValue={`${Math.round(animatedCreditScore)}`}
                         label="/100"
@@ -663,7 +668,7 @@ export default function CreditWorthinessScreen() {
                         size={120}
                         strokeWidth={10}
                     />
-                    <Text style={[s.scoreRating, { marginTop: Spacing.md }]}>{creditRating.label} Credit Profile</Text>
+                    <Text style={[s.scoreRating, { marginTop: Spacing.md }]}>{creditRating.label} {t(language, 'creditWorthinessProfileTabLabel')}</Text>
 
                     {/* Score Composition — this score IS computeRiskScore
                         (overallCreditScore = risk.score above), and the
@@ -674,7 +679,7 @@ export default function CreditWorthinessScreen() {
                         concentration/seasonal/economic -- a different
                         breakdown entirely); this links to where that
                         content actually is instead of re-rendering it. */}
-                    <NextStepLink text="See the full factor-by-factor breakdown → Scoreboard" onPress={() => navigate('scoreboard')} />
+                    <NextStepLink text={t(language, 'creditWorthinessSeeFactorBreakdownLink')} onPress={() => navigate('scoreboard')} />
                 </View>
 
                 {simpleView && (
@@ -685,24 +690,24 @@ export default function CreditWorthinessScreen() {
                             further down -- instead of the full 8-section
                             lender-framework breakdown at once. */}
                         <View style={s.section}>
-                            <SectionTitle icon="zap" text="What Matters Right Now" />
-                            <Text style={s.readinessBlockLabel}>Financing Readiness</Text>
+                            <SectionTitle icon="zap" text={t(language, 'creditWorthinessWhatMattersNowTitle')} />
+                            <Text style={s.readinessBlockLabel}>{t(language, 'financingReadinessLabel')}</Text>
                             <Text style={s.readinessSummary}>
                                 <Text style={{ fontWeight: '800', color: FP_BAND_COLOR[dynamicReadiness.band] }}>{dynamicReadiness.score}/100 · {dynamicReadiness.band}</Text>
-                                {' '}{READINESS_DIRECTION_ARROW[dynamicReadiness.direction]} {READINESS_DIRECTION_LABEL[dynamicReadiness.direction]} — {dynamicReadiness.directionSummary}
+                                {' '}{READINESS_DIRECTION_ARROW[dynamicReadiness.direction]} {t(language, READINESS_DIRECTION_LABEL[dynamicReadiness.direction])} — {dynamicReadiness.directionSummary}
                             </Text>
                             {topFactors.length > 0 && (
                                 <>
-                                    <Text style={[s.readinessBlockLabel, { marginTop: 10 }]}>Top Priority to Fix</Text>
+                                    <Text style={[s.readinessBlockLabel, { marginTop: 10 }]}>{t(language, 'creditWorthinessTopPriorityLabel')}</Text>
                                     <Text style={s.readinessSummary}>
                                         <Text style={{ fontWeight: '800' }}>{topFactors[0].name}</Text>
-                                        {' '}— {topFactors[0].status === 'danger' ? 'high risk' : 'watch'}, {Math.round(topFactors[0].weight)}% of your score
+                                        {' '}— {topFactors[0].status === 'danger' ? t(language, 'creditWorthinessHighRiskLower') : t(language, 'creditWorthinessWatchLower')}, {Math.round(topFactors[0].weight)}{t(language, 'creditWorthinessPercentOfScoreSuffix')}
                                     </Text>
                                 </>
                             )}
                         </View>
                         <TouchableOpacity style={s.linkRow} onPress={() => setSimpleView(false)}>
-                            <Text style={s.linkText}>See full credit breakdown — Five C's, Lending Capacity, trend & more →</Text>
+                            <Text style={s.linkText}>{t(language, 'creditWorthinessSeeFullBreakdownLink')}</Text>
                         </TouchableOpacity>
                     </>
                 )}
@@ -710,7 +715,7 @@ export default function CreditWorthinessScreen() {
                 {!simpleView && (
                 <>
                 <TouchableOpacity style={s.linkRow} onPress={() => setSimpleView(true)}>
-                    <Text style={s.linkText}>← Back to summary</Text>
+                    <Text style={s.linkText}>{t(language, 'creditWorthinessBackToSummaryLink')}</Text>
                 </TouchableOpacity>
 
                 {/* Financing Readiness -- a distinct question from the Credit
@@ -724,21 +729,21 @@ export default function CreditWorthinessScreen() {
                     -- see dynamicFinancingReadiness.ts for exactly what each
                     one reuses. */}
                 <View style={s.section}>
-                    <SectionTitle icon="target" text="Financing Readiness" />
+                    <SectionTitle icon="target" text={t(language, 'financingReadinessLabel')} />
                     <View style={s.readinessHeaderRow}>
                         <Text style={[s.readinessScore, { color: FP_BAND_COLOR[dynamicReadiness.band] }]}>{dynamicReadiness.score}</Text>
                         <View style={[s.readinessBandBadge, { backgroundColor: FP_BAND_COLOR[dynamicReadiness.band] + '22' }]}>
                             <Text style={[s.readinessBandText, { color: FP_BAND_COLOR[dynamicReadiness.band] }]}>{dynamicReadiness.band}</Text>
                         </View>
                         <Text style={[s.readinessDirection, { color: READINESS_DIRECTION_COLOR[dynamicReadiness.direction] }]}>
-                            {READINESS_DIRECTION_ARROW[dynamicReadiness.direction]} {READINESS_DIRECTION_LABEL[dynamicReadiness.direction]}
+                            {READINESS_DIRECTION_ARROW[dynamicReadiness.direction]} {t(language, READINESS_DIRECTION_LABEL[dynamicReadiness.direction])}
                         </Text>
                     </View>
                     <Text style={s.readinessSummary}>{dynamicReadiness.directionSummary}</Text>
 
                     {dynamicReadiness.strengths.length > 0 && (
                         <View style={s.readinessBlock}>
-                            <Text style={s.readinessBlockLabel}>Strengths</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessStrengthsLabel')}</Text>
                             {dynamicReadiness.strengths.map((line, i) => (
                                 <Text key={i} style={[s.readinessBullet, { color: Colors.income }]}>{line}</Text>
                             ))}
@@ -747,7 +752,7 @@ export default function CreditWorthinessScreen() {
 
                     {dynamicReadiness.risks.length > 0 && (
                         <View style={s.readinessBlock}>
-                            <Text style={s.readinessBlockLabel}>Risks</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessRisksLabel')}</Text>
                             {dynamicReadiness.risks.map((line, i) => (
                                 <Text key={i} style={[s.readinessBullet, { color: Colors.warning }]}>{line}</Text>
                             ))}
@@ -756,7 +761,7 @@ export default function CreditWorthinessScreen() {
 
                     {dynamicReadiness.evidenceOfImprovement.length > 0 && (
                         <View style={s.readinessBlock}>
-                            <Text style={s.readinessBlockLabel}>Evidence of Improvement</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessEvidenceOfImprovementLabel')}</Text>
                             {dynamicReadiness.evidenceOfImprovement.map((line, i) => (
                                 <Text key={i} style={[s.readinessBullet, { color: Colors.income }]}>{line}</Text>
                             ))}
@@ -765,7 +770,7 @@ export default function CreditWorthinessScreen() {
 
                     {dynamicReadiness.unresolvedIssues.length > 0 && (
                         <View style={s.readinessBlock}>
-                            <Text style={s.readinessBlockLabel}>Unresolved</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessUnresolvedLabel')}</Text>
                             {dynamicReadiness.unresolvedIssues.map((line, i) => (
                                 <Text key={i} style={[s.readinessBullet, { color: Colors.expense }]}>{line}</Text>
                             ))}
@@ -774,27 +779,27 @@ export default function CreditWorthinessScreen() {
 
                     {dynamicReadiness.nextMilestone && (
                         <View style={s.readinessMilestoneBox}>
-                            <Text style={s.readinessBlockLabel}>Next Milestone</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessNextMilestoneLabel')}</Text>
                             <Text style={s.readinessMilestoneText}>{dynamicReadiness.nextMilestone}</Text>
                         </View>
                     )}
 
                     <TouchableOpacity style={s.readinessWhyBtn} onPress={() => setReadinessWhyOpen(o => !o)}>
-                        <Text style={s.readinessWhyBtnText}>Why? What is this built on?</Text>
+                        <Text style={s.readinessWhyBtnText}>{t(language, 'creditWorthinessWhyBuiltOnBtn')}</Text>
                         <Icon name={readinessWhyOpen ? 'chevron-up' : 'chevron-down'} size={13} color={Colors.textMuted} />
                     </TouchableOpacity>
                     {readinessWhyOpen && (
                         <View style={s.readinessWhyBox}>
-                            <Text style={s.readinessBlockLabel}>Definition</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessDefinitionLabel')}</Text>
                             <Text style={s.readinessWhyText}>{readinessIntelligence.definition}</Text>
 
-                            <Text style={s.readinessBlockLabel}>Data confidence</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessDataConfidenceLabel')}</Text>
                             <Text style={s.readinessWhyText}>{readinessIntelligence.dataQuality.summary}</Text>
                             {readinessIntelligence.builtOn.map((line, i) => (
                                 <Text key={i} style={s.readinessWhyBullet}>• {line}</Text>
                             ))}
 
-                            <Text style={s.readinessBlockLabel}>Trigger</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessTriggerLabel')}</Text>
                             <Text style={[s.readinessWhyText, { color: Colors.warning, fontWeight: '700' }]}>{readinessIntelligence.trigger}</Text>
                         </View>
                     )}
@@ -804,9 +809,9 @@ export default function CreditWorthinessScreen() {
                     score above is often read against. Honest about which
                     of the five it can and can't actually evidence. */}
                 <View style={s.fiveCsCard}>
-                    <SectionTitle icon="list" text="The Five C's of Credit" />
+                    <SectionTitle icon="list" text={t(language, 'creditWorthinessFiveCsTitle')} />
                     <Text style={s.visibilitySub}>
-                        How your score maps onto what a lender actually asks — and where the gaps genuinely are, not papered over.
+                        {t(language, 'creditWorthinessFiveCsSubtext')}
                     </Text>
                     {fiveCs.map((c, idx) => (
                         <View key={c.name} style={[s.fiveCRow, idx === fiveCs.length - 1 && { borderBottomWidth: 0 }]}>
@@ -814,7 +819,7 @@ export default function CreditWorthinessScreen() {
                                 <Text style={s.fiveCName}>{idx + 1}. {c.name}</Text>
                                 <View style={[s.fiveCBadge, { backgroundColor: (c.evidenced ? Colors.income : Colors.textMuted) + '22' }]}>
                                     <Text style={[s.fiveCBadgeText, { color: c.evidenced ? Colors.income : Colors.textMuted }]}>
-                                        {c.evidenced ? 'Evidenced' : 'Not evidenced'}
+                                        {c.evidenced ? t(language, 'creditWorthinessEvidencedLabel') : t(language, 'creditWorthinessNotEvidencedLabel')}
                                     </Text>
                                 </View>
                             </View>
@@ -834,7 +839,7 @@ export default function CreditWorthinessScreen() {
                         full enumerated lists stacked with no disclosure) --
                         the Five C's above already gives the grouped summary
                         most owners need; this is the detail underneath it. */}
-                    <Collapsible title="See the individual signals behind the Five C's →">
+                    <Collapsible title={t(language, 'creditWorthinessSeeIndividualSignalsLink')}>
                         {creditFactors.map((factor, idx) => (
                             <View key={idx} style={s.factorCard}>
                                 <View style={s.factorHeader}>
@@ -862,9 +867,9 @@ export default function CreditWorthinessScreen() {
 
                 {/* Visibility Score */}
                 <View style={s.visibilityCard}>
-                    <SectionTitle icon="eye" text="Visibility Score" />
+                    <SectionTitle icon="eye" text={t(language, 'creditWorthinessVisibilityScoreTitle')} />
                     <Text style={s.visibilitySub}>
-                        How much of your business's real history is actually visible right now — the more a lender can see, the more they can act on it before a problem becomes a missed payment.
+                        {t(language, 'creditWorthinessVisibilitySubtext')}
                     </Text>
                     <View style={s.visibilityRow}>
                         <AnimatedBar
@@ -879,11 +884,11 @@ export default function CreditWorthinessScreen() {
                     {dataQuality.confidence !== 'strong' && (
                         <View style={s.visibilityUnlockBox}>
                             <Text style={s.visibilityUnlockText}>
-                                {dataQuality.confidence === 'none' && 'Add transactions to unlock a Visibility Score and an Estimated Lending Capacity range below.'}
-                                {dataQuality.confidence === 'limited' && 'Keep logging — once your history is strong enough to be reliable, this unlocks an Estimated Lending Capacity range below.'}
+                                {dataQuality.confidence === 'none' && t(language, 'creditWorthinessUnlockAddTransactionsText')}
+                                {dataQuality.confidence === 'limited' && t(language, 'creditWorthinessUnlockKeepLoggingText')}
                                 {dataQuality.confidence === 'partial' && (lendingCapacity.tier === 'not-yet-bankable'
-                                    ? 'A few more months of consistent history moves this toward an active Estimated Lending Capacity range.'
-                                    : 'More months of consistent history typically moves the Estimated Lending Capacity range below into a higher, more precise tier.')}
+                                    ? t(language, 'creditWorthinessUnlockFewMoreMonthsText')
+                                    : t(language, 'creditWorthinessUnlockMoreMonthsText'))}
                             </Text>
                         </View>
                     )}
@@ -891,7 +896,7 @@ export default function CreditWorthinessScreen() {
 
                 {/* Estimated Lending Capacity */}
                 <View style={[s.capacityCard, lendingCapacity.tier === 'not-yet-bankable' && s.capacityCardMuted]}>
-                    <SectionTitle icon="dollar-sign" text="Estimated Lending Capacity" />
+                    <SectionTitle icon="dollar-sign" text={t(language, 'creditWorthinessLendingCapacityTitle')} />
                     <Text style={s.capacitySub}>{RANGE_NOT_OFFER}</Text>
                     {lendingCapacity.maxAmount > 0 ? (
                         <>
@@ -899,8 +904,8 @@ export default function CreditWorthinessScreen() {
                                 {formatCurrency(lendingCapacity.minAmount, currency)} – {formatCurrency(lendingCapacity.maxAmount, currency)}
                             </Text>
                             <View style={s.capacityMetaRow}>
-                                <Text style={s.capacityMeta}>Tier: <Text style={s.capacityMetaVal}>{lendingCapacity.tierLabel}</Text></Text>
-                                <Text style={s.capacityMeta}>Max tenure: <Text style={s.capacityMetaVal}>{lendingCapacity.maxTenureMonths} months</Text></Text>
+                                <Text style={s.capacityMeta}>{t(language, 'creditWorthinessTierLabel')} <Text style={s.capacityMetaVal}>{lendingCapacity.tierLabel}</Text></Text>
+                                <Text style={s.capacityMeta}>{t(language, 'creditWorthinessMaxTenureLabel')} <Text style={s.capacityMetaVal}>{lendingCapacity.maxTenureMonths} {t(language, 'creditWorthinessMonthsSuffix')}</Text></Text>
                             </View>
                             <Text style={s.capacityRate}>{lendingCapacity.rateTierLabel}</Text>
                         </>
@@ -916,8 +921,8 @@ export default function CreditWorthinessScreen() {
                                 in this "not qualified yet" branch -- a
                                 business that already has a real range above
                                 doesn't need to be redirected away from it. */}
-                            <NextStepLink text="Build up your own cash reserve instead" onPress={() => navigate('cashflow')} />
-                            <NextStepLink text="See other financing options that don't need this range" onPress={() => navigate('financing-marketplace')} />
+                            <NextStepLink text={t(language, 'creditWorthinessBuildCashReserveLink')} onPress={() => navigate('cashflow')} />
+                            <NextStepLink text={t(language, 'creditWorthinessSeeOtherFinancingOptionsLink')} onPress={() => navigate('financing-marketplace')} />
                         </>
                     )}
 
@@ -925,11 +930,16 @@ export default function CreditWorthinessScreen() {
                         <View style={s.inventoryBackedBox}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
                               <Icon name="package" size={12} color={Colors.textSecondary} />
-                              <Text style={[s.inventoryBackedTitle, { marginBottom: 0 }]}>+ Inventory-Backed Potential</Text>
+                              <Text style={[s.inventoryBackedTitle, { marginBottom: 0 }]}>{t(language, 'creditWorthinessInventoryBackedTitle')}</Text>
                             </View>
                             <Text style={s.capacityRange}>
                                 {formatCurrency(lendingCapacity.inventoryBacked.minAmount, currency)} – {formatCurrency(lendingCapacity.inventoryBacked.maxAmount, currency)}
                             </Text>
+                            {/* Left in English: three separate interpolation
+                                points (stock value, advance-rate range, and a
+                                fully dynamic trailing reason clause) make a
+                                clean prefix/suffix split too risky for
+                                grammar in the other languages. */}
                             <Text style={s.inventoryBackedNote}>
                                 Based on {formatCurrency(inventoryValue, currency)} of stock on hand, at a conservative {lendingCapacity.inventoryBacked.advanceRatePctRange[0]}–{lendingCapacity.inventoryBacked.advanceRatePctRange[1]}% advance rate. {lendingCapacity.inventoryBacked.reason}
                             </Text>
@@ -937,21 +947,21 @@ export default function CreditWorthinessScreen() {
                     )}
 
                     <TouchableOpacity style={s.readinessWhyBtn} onPress={() => setCapacityWhyOpen(o => !o)}>
-                        <Text style={s.readinessWhyBtnText}>Why? What is this built on?</Text>
+                        <Text style={s.readinessWhyBtnText}>{t(language, 'creditWorthinessWhyBuiltOnBtn')}</Text>
                         <Icon name={capacityWhyOpen ? 'chevron-up' : 'chevron-down'} size={13} color={Colors.textMuted} />
                     </TouchableOpacity>
                     {capacityWhyOpen && (
                         <View style={s.readinessWhyBox}>
-                            <Text style={s.readinessBlockLabel}>Definition</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessDefinitionLabel')}</Text>
                             <Text style={s.readinessWhyText}>{lendingCapacityIntelligence.definition}</Text>
 
-                            <Text style={s.readinessBlockLabel}>Data confidence</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessDataConfidenceLabel')}</Text>
                             <Text style={s.readinessWhyText}>{lendingCapacityIntelligence.dataQuality.summary}</Text>
                             {lendingCapacityIntelligence.builtOn.map((line, i) => (
                                 <Text key={i} style={s.readinessWhyBullet}>• {line}</Text>
                             ))}
 
-                            <Text style={s.readinessBlockLabel}>Trigger</Text>
+                            <Text style={s.readinessBlockLabel}>{t(language, 'creditWorthinessTriggerLabel')}</Text>
                             <Text style={[s.readinessWhyText, { color: Colors.warning, fontWeight: '700' }]}>{lendingCapacityIntelligence.trigger}</Text>
                         </View>
                     )}
@@ -964,31 +974,31 @@ export default function CreditWorthinessScreen() {
                     {forwardReadiness.available && (
                         <>
                             <Text style={[s.capacitySub, { marginTop: Spacing.md, fontWeight: '700', color: Colors.textPrimary }]}>
-                                Forward-looking: what's likely to happen next, and under a downside
+                                {t(language, 'creditWorthinessForwardLookingSubtext')}
                             </Text>
                             <View style={s.improvementCard}>
                                 <View style={s.improvementHeader}>
-                                    <Text style={s.improvementName}>Base Case (next 12 months)</Text>
+                                    <Text style={s.improvementName}>{t(language, 'creditWorthinessBaseCaseLabel')}</Text>
                                     <Text style={[s.improvementScore, { color: DSCR_STATUS_COLOR[forwardReadiness.base.dscrStatus] }]}>
                                         {forwardReadiness.base.dscr >= 999 ? '∞' : `${forwardReadiness.base.dscr.toFixed(1)}×`}
                                     </Text>
                                 </View>
                                 <Text style={s.improvementDescription}>
-                                    Base-case projected revenue: {formatCurrency(forwardReadiness.baseCaseRevenue, currency)}{'\n'}
-                                    Expected operating cash flow: {formatCurrency(forwardReadiness.base.annualizedOperatingCashFlow, currency)}{'\n'}
-                                    Expected debt service coverage: {forwardReadiness.base.dscr >= 999 ? 'No scheduled debt service' : `${forwardReadiness.base.dscr.toFixed(1)}×`}
+                                    {t(language, 'creditWorthinessBaseCaseRevenueLabel')} {formatCurrency(forwardReadiness.baseCaseRevenue, currency)}{'\n'}
+                                    {t(language, 'creditWorthinessExpectedCashFlowLabel')} {formatCurrency(forwardReadiness.base.annualizedOperatingCashFlow, currency)}{'\n'}
+                                    {t(language, 'creditWorthinessExpectedDscrLabel')} {forwardReadiness.base.dscr >= 999 ? t(language, 'creditWorthinessNoScheduledDebtServiceText') : `${forwardReadiness.base.dscr.toFixed(1)}×`}
                                 </Text>
                             </View>
                             <View style={s.improvementCard}>
                                 <View style={s.improvementHeader}>
-                                    <Text style={s.improvementName}>Downside (-{forwardReadiness.downsideRevenueDropPct}% revenue)</Text>
+                                    <Text style={s.improvementName}>{t(language, 'creditWorthinessDownsidePrefix')}{forwardReadiness.downsideRevenueDropPct}{t(language, 'creditWorthinessRevenueSuffixClose')}</Text>
                                     <Text style={[s.improvementScore, { color: forwardReadiness.downsideStaysPositive ? Colors.income : Colors.expense }]}>
-                                        {forwardReadiness.downsideStaysPositive ? 'Stays positive' : 'Turns negative'}
+                                        {forwardReadiness.downsideStaysPositive ? t(language, 'creditWorthinessStaysPositiveLabel') : t(language, 'creditWorthinessTurnsNegativeLabel')}
                                     </Text>
                                 </View>
                                 <Text style={s.improvementDescription}>
-                                    Operating cash flow: {formatCurrency(forwardReadiness.downside.annualizedOperatingCashFlow, currency)}{'\n'}
-                                    Debt service coverage: {forwardReadiness.downside.dscr >= 999 ? 'No scheduled debt service' : `${forwardReadiness.downside.dscr.toFixed(1)}×`}
+                                    {t(language, 'creditWorthinessOperatingCashFlowLabel')} {formatCurrency(forwardReadiness.downside.annualizedOperatingCashFlow, currency)}{'\n'}
+                                    {t(language, 'creditWorthinessDebtServiceCoverageLabel')} {forwardReadiness.downside.dscr >= 999 ? t(language, 'creditWorthinessNoScheduledDebtServiceText') : `${forwardReadiness.downside.dscr.toFixed(1)}×`}
                                 </Text>
                             </View>
                         </>
@@ -997,15 +1007,15 @@ export default function CreditWorthinessScreen() {
 
                 {/* Readiness Over Time */}
                 <View style={s.section}>
-                    <SectionTitle icon="trending-up" text="Readiness Over Time" />
+                    <SectionTitle icon="trending-up" text={t(language, 'creditWorthinessReadinessOverTimeTitle')} />
                     {readinessHistory.length === 0 && (
                         <Text style={s.trendEmpty}>
-                            Quad360 starts tracking your readiness trend from today. Check back in about a week to see your first data point.
+                            {t(language, 'creditWorthinessTrendEmptyFirstText')}
                         </Text>
                     )}
                     {readinessHistory.length === 1 && (
                         <Text style={s.trendEmpty}>
-                            First readiness snapshot recorded. Come back in about a week to start seeing a trend.
+                            {t(language, 'creditWorthinessTrendEmptySecondText')}
                         </Text>
                     )}
                     {readinessHistory.length > 1 && (
@@ -1037,16 +1047,16 @@ export default function CreditWorthinessScreen() {
                                     {(readinessDelta.improvedFactors.length > 0 || readinessDelta.worsenedFactors.length > 0) && (
                                         <View style={s.trendFactorsBox}>
                                             {readinessDelta.improvedFactors.map(f => (
-                                                <Text key={f.name} style={s.trendFactorGood}>{f.name} improved ({f.from} → {f.to})</Text>
+                                                <Text key={f.name} style={s.trendFactorGood}>{f.name} {t(language, 'creditWorthinessImprovedSuffix')} ({f.from} → {f.to})</Text>
                                             ))}
                                             {readinessDelta.worsenedFactors.map(f => (
-                                                <Text key={f.name} style={s.trendFactorBad}>{f.name} weakened ({f.from} → {f.to})</Text>
+                                                <Text key={f.name} style={s.trendFactorBad}>{f.name} {t(language, 'creditWorthinessWeakenedSuffix')} ({f.from} → {f.to})</Text>
                                             ))}
                                         </View>
                                     )}
                                 </>
                             )}
-                            <Text style={s.trendFootnote}>A new data point roughly once a week, based on your recorded activity.</Text>
+                            <Text style={s.trendFootnote}>{t(language, 'creditWorthinessTrendFootnoteText')}</Text>
                         </>
                     )}
                 </View>
@@ -1054,7 +1064,7 @@ export default function CreditWorthinessScreen() {
                 {/* Areas to Improve */}
                 {topFactors.length > 0 && (
                     <View style={s.section}>
-                        <SectionTitle icon="zap" text="Top Priorities to Improve" />
+                        <SectionTitle icon="zap" text={t(language, 'creditWorthinessTopPrioritiesTitle')} />
                         {topFactors.map((factor, idx) => (
                             <View key={idx} style={s.improvementCard}>
                                 <View style={s.improvementHeader}>
@@ -1064,7 +1074,7 @@ export default function CreditWorthinessScreen() {
                                     </Text>
                                 </View>
                                 <Text style={s.improvementDescription}>
-                                    {factor.status === 'danger' ? 'High risk' : 'Watch'} — {Math.round(factor.weight)}% of your score
+                                    {factor.status === 'danger' ? t(language, 'creditWorthinessHighRiskLabel') : t(language, 'watchLabel')} — {Math.round(factor.weight)}{t(language, 'creditWorthinessPercentOfScoreSuffix')}
                                 </Text>
                                 <AnimatedBar
                                     pct={factor.score}
@@ -1085,7 +1095,7 @@ export default function CreditWorthinessScreen() {
                     goal to assess. */}
                 {activeGoals.length > 0 && (
                     <View style={s.section}>
-                        <SectionTitle icon="target" text="Growth Goals & Risk" />
+                        <SectionTitle icon="target" text={t(language, 'growthGoalsRiskSectionTitle')} />
                         {activeGoals.map(g => {
                             const goalRisk = goalRiskByGoalId[g.id];
                             if (!goalRisk) return null;
@@ -1107,7 +1117,7 @@ export default function CreditWorthinessScreen() {
                                 </View>
                             );
                         })}
-                        <NextStepLink text="See the full risk breakdown for each goal" onPress={() => navigate('goals')} />
+                        <NextStepLink text={t(language, 'seeGoalRiskBreakdownLink')} onPress={() => navigate('goals')} />
                     </View>
                 )}
 
@@ -1119,7 +1129,7 @@ export default function CreditWorthinessScreen() {
                     worth the same always-visible weight as the checklist
                     above -- tucked behind a tap instead. */}
                 <View style={s.section}>
-                    <SectionTitle icon="search" text="What Lenders Look For" />
+                    <SectionTitle icon="search" text={t(language, 'creditWorthinessWhatLendersLookForTitle')} />
                     {lenderCheckpoints.map((c, idx) => (
                         <LenderCheckpoint key={idx} label={c.label} status={c.met} description={c.description} />
                     ))}
@@ -1127,15 +1137,15 @@ export default function CreditWorthinessScreen() {
                         above -- an infinite runway on ₦0 cash must still
                         surface this nudge, not hide it. */}
                     {!(finance.cashBalance > 0 && finance.runway && finance.runway >= 90) && (
-                        <NextStepLink text="Improve your cash runway" onPress={() => navigate('cashflow')} />
+                        <NextStepLink text={t(language, 'creditWorthinessImproveCashRunwayLink')} onPress={() => navigate('cashflow')} />
                     )}
-                    <Collapsible title="How to Improve Your Credit Profile">
-                        <TipItem icon="credit-card" text="Make all payments on time - set up payment reminders" />
-                        <TipItem icon="bar-chart-2" text="Keep credit utilization low - use less than 30% of available credit" />
-                        <TipItem icon="trending-up" text="Maintain consistent revenue - log all transactions" />
-                        <TipItem icon="dollar-sign" text="Build cash reserves - aim for 3-6 months runway" />
-                        <TipItem icon="file-text" text="Document business records - keep receipts and contracts" />
-                        <TipItem icon="target" text="Show growth - increase revenue and profitability" />
+                    <Collapsible title={t(language, 'creditWorthinessHowToImproveTitle')}>
+                        <TipItem icon="credit-card" text={t(language, 'creditWorthinessTipPaymentsOnTime')} />
+                        <TipItem icon="bar-chart-2" text={t(language, 'creditWorthinessTipCreditUtilization')} />
+                        <TipItem icon="trending-up" text={t(language, 'creditWorthinessTipConsistentRevenue')} />
+                        <TipItem icon="dollar-sign" text={t(language, 'creditWorthinessTipCashReserves')} />
+                        <TipItem icon="file-text" text={t(language, 'creditWorthinessTipDocumentRecords')} />
+                        <TipItem icon="target" text={t(language, 'creditWorthinessTipShowGrowth')} />
                     </Collapsible>
                 </View>
                 </>
@@ -1144,37 +1154,36 @@ export default function CreditWorthinessScreen() {
                 ) : (
                 <>
                 <Text style={fp.subtitle}>
-                    Not a loan decision — Quad360 doesn't lend and can't guarantee an outcome. This shows how your
-                    business would look to a lender doing their own assessment, and exactly what to fix first.
+                    {t(language, 'creditWorthinessFundingPackSubtitle')}
                 </Text>
 
-                <LowDataNotice transactionCount={transactions.length} label="your Funding Readiness Pack" />
+                <LowDataNotice transactionCount={transactions.length} label={t(language, 'creditWorthinessFundingPackLowDataLabel')} />
 
                 <TouchableOpacity style={s.exportButton} onPress={handleExportFundingPack} disabled={exporting}>
                     {!exporting && <Icon name="file-text" size={15} color="#fff" />}
-                    <Text style={s.exportButtonText}>{exporting ? 'Preparing…' : 'Export Funding Readiness Pack'}</Text>
+                    <Text style={s.exportButtonText}>{exporting ? t(language, 'preparingEllipsis') : t(language, 'creditWorthinessExportFundingPackBtn')}</Text>
                 </TouchableOpacity>
-                <Text style={s.exportHint}>A shareable document a lender can actually review.</Text>
+                <Text style={s.exportHint}>{t(language, 'creditWorthinessFundingPackExportHint')}</Text>
 
                 {/* Business Financial Profile */}
                 <View style={fp.card}>
-                    <Text style={fp.cardTitle}>Business Financial Profile</Text>
+                    <Text style={fp.cardTitle}>{t(language, 'creditWorthinessBusinessFinancialProfileTitle')}</Text>
                     <Text style={fp.businessName}>{pack.businessName}</Text>
                     <View style={fp.profileGrid}>
-                        <FpProfileStat label="Revenue (TTM)" value={fmtCompact(currency, pack.profile.revenue)} />
-                        <FpProfileStat label="Gross Profit" value={fmtCompact(currency, pack.profile.grossProfit)} sub={`${pack.profile.grossMargin.toFixed(0)}% margin`} />
-                        <FpProfileStat label="Net Profit" value={fmtCompact(currency, pack.profile.netProfit)} color={pack.profile.netProfit >= 0 ? Colors.income : Colors.expense} />
-                        <FpProfileStat label="Cash" value={fmtCompact(currency, pack.profile.cash)} />
-                        <FpProfileStat label="Receivables" value={fmtCompact(currency, pack.profile.receivables)} />
-                        <FpProfileStat label="Debt" value={fmtCompact(currency, pack.profile.debt)} sub={pack.profile.debtCurrentPortion > 0 ? `${fmtCompact(currency, pack.profile.debtCurrentPortion)} due within 1yr` : undefined} />
+                        <FpProfileStat label={t(language, 'revenueTtmLabel')} value={fmtCompact(currency, pack.profile.revenue)} />
+                        <FpProfileStat label={t(language, 'grossProfitLabel')} value={fmtCompact(currency, pack.profile.grossProfit)} sub={`${pack.profile.grossMargin.toFixed(0)}% ${t(language, 'creditWorthinessMarginSuffix')}`} />
+                        <FpProfileStat label={t(language, 'netProfitLabel')} value={fmtCompact(currency, pack.profile.netProfit)} color={pack.profile.netProfit >= 0 ? Colors.income : Colors.expense} />
+                        <FpProfileStat label={t(language, 'cashWord')} value={fmtCompact(currency, pack.profile.cash)} />
+                        <FpProfileStat label={t(language, 'receivablesLabel')} value={fmtCompact(currency, pack.profile.receivables)} />
+                        <FpProfileStat label={t(language, 'debtLabel')} value={fmtCompact(currency, pack.profile.debt)} sub={pack.profile.debtCurrentPortion > 0 ? `${fmtCompact(currency, pack.profile.debtCurrentPortion)} ${t(language, 'creditWorthinessDueWithin1yrSuffix')}` : undefined} />
                     </View>
                 </View>
 
                 {/* Financial performance */}
                 <View style={fp.card}>
-                    <Text style={fp.cardTitle}>Financial Performance — Last 12 Months</Text>
+                    <Text style={fp.cardTitle}>{t(language, 'creditWorthinessFinancialPerformanceTitle')}</Text>
                     {pack.trend.length === 0 ? (
-                        <Text style={fp.emptyText}>Not enough recorded history yet to show a trend.</Text>
+                        <Text style={fp.emptyText}>{t(language, 'notEnoughHistoryForTrendText')}</Text>
                     ) : (
                         <View style={fp.trendChart}>
                             {pack.trend.map(m => (
@@ -1189,33 +1198,32 @@ export default function CreditWorthinessScreen() {
                         </View>
                     )}
                     <View style={fp.trendLegend}>
-                        <FpLegendDot color={Colors.income} label="Revenue" />
-                        <FpLegendDot color={Colors.expense} label="Expenses" />
+                        <FpLegendDot color={Colors.income} label={t(language, 'revenueLabel')} />
+                        <FpLegendDot color={Colors.expense} label={t(language, 'totalExpenses')} />
                     </View>
                 </View>
 
                 {/* Risk profile */}
                 <View style={fp.card}>
-                    <Text style={fp.cardTitle}>Risk Profile</Text>
+                    <Text style={fp.cardTitle}>{t(language, 'creditWorthinessRiskProfileTitle')}</Text>
                     {pack.riskProfile.map(f => (
                         <View key={f.name} style={fp.riskRow}>
                             <View style={[fp.legendDot, { backgroundColor: FP_STATUS_COLOR[f.status], marginRight: 8 }]} />
                             <Text style={fp.riskLabel}>{f.name}</Text>
-                            <Text style={[fp.riskStatus, { color: FP_STATUS_COLOR[f.status] }]}>{FP_STATUS_LABEL[f.status]}</Text>
+                            <Text style={[fp.riskStatus, { color: FP_STATUS_COLOR[f.status] }]}>{t(language, FP_STATUS_LABEL[f.status])}</Text>
                         </View>
                     ))}
                 </View>
 
                 {/* Funding readiness score */}
                 <View style={[fp.scoreCard, { borderTopColor: FP_BAND_COLOR[pack.band] }]}>
-                    <Text style={fp.cardTitle}>Funding Readiness</Text>
+                    <Text style={fp.cardTitle}>{t(language, 'creditWorthinessFundingReadinessTitle')}</Text>
                     <Text style={[fp.scoreValue, { color: FP_BAND_COLOR[pack.band] }]}>{pack.score}/100 — {pack.band}</Text>
                     <Text style={fp.scoreCaveat}>
-                        This reflects how prepared your records are for a lender's own assessment — not a
-                        pre-approval, and not a promise of funding.
+                        {t(language, 'creditWorthinessFundingReadinessCaveat')}
                     </Text>
-                    <NextStepLink text="See what's holding your score back" onPress={() => navigate('financial-assessment')} />
-                    <NextStepLink text="See which financing products fit your business" onPress={() => navigate('financing-marketplace')} />
+                    <NextStepLink text={t(language, 'creditWorthinessSeeWhatsHoldingBackLink')} onPress={() => navigate('financial-assessment')} />
+                    <NextStepLink text={t(language, 'creditWorthinessSeeFinancingProductsLink')} onPress={() => navigate('financing-marketplace')} />
                 </View>
 
                 {/* Top actions + after-improvement projection — same
@@ -1227,7 +1235,7 @@ export default function CreditWorthinessScreen() {
                     when there's too little history for a diagnosis. */}
                 {pack.topActions.length > 0 && (
                     <View style={fp.card}>
-                        <Text style={fp.cardTitle}>What's Holding This Back</Text>
+                        <Text style={fp.cardTitle}>{t(language, 'creditWorthinessWhatsHoldingBackTitle')}</Text>
                         {pack.topActionImpacts.map((item, idx) => (
                             <View key={idx} style={fp.actionRow}>
                                 <Text style={fp.actionNumber}>{idx + 1}</Text>
@@ -1235,10 +1243,10 @@ export default function CreditWorthinessScreen() {
                                     <Text style={fp.actionText}>{item.action}</Text>
                                     {(item.profitImpact > 0 || item.cashImpact > 0) && (
                                         <Text style={fp.actionImpactText}>
-                                            If not solved:{' '}
-                                            {item.profitImpact > 0 && `${fmtCompact(currency, item.profitImpact)}/mo off profit`}
+                                            {t(language, 'creditWorthinessIfNotSolvedPrefix')}{' '}
+                                            {item.profitImpact > 0 && `${fmtCompact(currency, item.profitImpact)}${t(language, 'creditWorthinessPerMonthOffProfitSuffix')}`}
                                             {item.profitImpact > 0 && item.cashImpact > 0 && item.cashImpact !== item.profitImpact ? ' · ' : ''}
-                                            {item.cashImpact > 0 && item.cashImpact !== item.profitImpact && `${fmtCompact(currency, item.cashImpact)} tied up in cash`}
+                                            {item.cashImpact > 0 && item.cashImpact !== item.profitImpact && `${fmtCompact(currency, item.cashImpact)} ${t(language, 'creditWorthinessTiedUpInCashSuffix')}`}
                                         </Text>
                                     )}
                                 </View>
@@ -1246,7 +1254,7 @@ export default function CreditWorthinessScreen() {
                         ))}
                         {pack.improvementProjection && (
                             <View style={fp.improvementBlock}>
-                                <Text style={fp.improvementLabel}>If these are addressed</Text>
+                                <Text style={fp.improvementLabel}>{t(language, 'creditWorthinessIfAddressedLabel')}</Text>
                                 <View style={fp.improvementScoreRow}>
                                     <Text style={fp.improvementCurrent}>{pack.improvementProjection.currentScore}</Text>
                                     <Icon name="arrow-right" size={13} color={Colors.textMuted} />
@@ -1263,10 +1271,9 @@ export default function CreditWorthinessScreen() {
 
                 {/* Supporting documents */}
                 <View style={fp.card}>
-                    <Text style={fp.cardTitle}>Supporting Documents</Text>
+                    <Text style={fp.cardTitle}>{t(language, 'creditWorthinessSupportingDocumentsTitle')}</Text>
                     <Text style={fp.docsHint}>
-                        Quad360 doesn't store uploaded files — this shows whether your recorded data is complete
-                        enough to generate each document, not whether a file exists.
+                        {t(language, 'creditWorthinessDocsHintText')}
                     </Text>
                     {pack.documents.map(d => (
                         <View key={d.id} style={fp.docRow}>

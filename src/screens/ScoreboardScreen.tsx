@@ -44,6 +44,7 @@ import { recommendFinancingTypes, recommendAlternativeCapital } from '../utils/f
 import { buildDiagnosticDimensions } from '../utils/diagnosticDimensions';
 import BusinessHealthReportCard from '../components/BusinessHealthReportCard';
 import { GoalStatus } from '../types';
+import { t, TranslationKey } from '../utils/i18n';
 
 const BAND_COLOR: Record<string, string> = {
     Excellent: Colors.income,
@@ -96,11 +97,20 @@ const READINESS_BAND_COLORS: Record<GoalRiskAssessment['readinessBand'], string>
     Weak: Colors.expense,
 };
 
-const GOAL_STATUS_META: Record<GoalStatus, { label: string; color: string }> = {
-    on_track:  { label: 'On Track',  color: Colors.income },
-    at_risk:   { label: 'At Risk',   color: Colors.warning },
-    off_track: { label: 'Off Track', color: Colors.expense },
-    achieved:  { label: 'Achieved',  color: Colors.primary },
+// Same band names as READINESS_BAND_COLORS above, but the TranslationKey
+// each one's displayed text is read from -- kept as a separate map since
+// that one stays string->color and this one is string->key.
+const READINESS_BAND_LABELKEY: Record<GoalRiskAssessment['readinessBand'], TranslationKey> = {
+    Strong: 'strongLabel',
+    Moderate: 'scoreboardRiskModerateLabel',
+    Weak: 'weakLabel',
+};
+
+const GOAL_STATUS_META: Record<GoalStatus, { labelKey: TranslationKey; color: string }> = {
+    on_track:  { labelKey: 'onTrack',  color: Colors.income },
+    at_risk:   { labelKey: 'atRisk',   color: Colors.warning },
+    off_track: { labelKey: 'offTrack', color: Colors.expense },
+    achieved:  { labelKey: 'scoreboardGoalStatusAchievedLabel',  color: Colors.primary },
 };
 
 /**
@@ -138,7 +148,7 @@ function GoalBar({ pct, color }: { pct: number; color: string }) {
 }
 
 export default function ScoreboardScreen() {
-    const { transactions, invoices, loans, inventory, finance, settings, goals, readinessHistory, healthScoreHistory, navigate, setCurrentScreen, assets, navParams, budgets, user, receivableWriteOffs } = useApp();
+    const { transactions, invoices, loans, inventory, finance, settings, goals, readinessHistory, healthScoreHistory, navigate, setCurrentScreen, assets, navParams, budgets, user, receivableWriteOffs, language } = useApp() as ReturnType<typeof useApp>;
     const { currency } = settings;
 
     // Every colored dot on this screen already carries a real, computed
@@ -208,12 +218,12 @@ export default function ScoreboardScreen() {
     const weeklySummary = useMemo(() => computeWeeklyCFOSummary(transactions, goals, loans, finance), [transactions, goals, loans, finance]);
     const todayFocus: string = useMemo(() => {
         const margin = finance.income > 0 ? (finance.profit / finance.income) * 100 : 0;
-        if (weeklySummary.cashRunwayDays < 30) return '💸 Chase any unpaid invoices today to protect your cash position.';
-        if (finance.profit < 0) return '✂️ Review your top 3 expenses and identify one to reduce this week.';
-        if (weeklySummary.weeklyChange < -5) return '📞 Reach out to your top customers to understand any slowdown.';
-        if (margin < 10 && finance.income > 0) return '💰 Your margins are low — consider a small price increase on key products.';
-        return '📈 Things look healthy. Focus on winning your next customer.';
-    }, [weeklySummary, finance]);
+        if (weeklySummary.cashRunwayDays < 30) return t(language, 'scoreboardFocusChaseInvoices');
+        if (finance.profit < 0) return t(language, 'scoreboardFocusReviewExpenses');
+        if (weeklySummary.weeklyChange < -5) return t(language, 'scoreboardFocusReachCustomers');
+        if (margin < 10 && finance.income > 0) return t(language, 'scoreboardFocusLowMargins');
+        return t(language, 'scoreboardFocusHealthy');
+    }, [weeklySummary, finance, language]);
 
     // Same RadialGauge + count-up treatment DashboardScreen's own Business
     // Health card already got -- this hero card is exactly where its "See
@@ -448,17 +458,17 @@ export default function ScoreboardScreen() {
             items.push({ key: 'leak', icon: 'alert-triangle', label: financialLeaks.leaks[0].label, text: financialLeaks.leaks[0].headline });
         }
         if (riskRadar.topRisks.length > 0) {
-            items.push({ key: 'risk', icon: 'radio', label: 'Biggest risk', text: riskRadar.topRisks[0].summary });
+            items.push({ key: 'risk', icon: 'radio', label: t(language, 'scoreboardBiggestRiskLabel'), text: riskRadar.topRisks[0].summary });
         }
         items.push({
-            key: 'pillar', icon: 'grid', label: 'Weakest area',
-            text: `${healthDiagnosis.weakestPillar.label} (${healthDiagnosis.weakestPillar.score}/100) is holding your score back the most.`,
+            key: 'pillar', icon: 'grid', label: t(language, 'scoreboardWeakestAreaLabel'),
+            text: `${healthDiagnosis.weakestPillar.label} (${healthDiagnosis.weakestPillar.score}/100) ${t(language, 'scoreboardHoldingScoreBackSuffix')}`,
         });
         if (mostAtRiskGoal) {
             items.push({ key: 'goal', icon: 'target', label: mostAtRiskGoal.goal.title, text: mostAtRiskGoal.risk.narrative });
         }
         return items.slice(0, 3);
-    }, [financialLeaks, riskRadar, healthDiagnosis, mostAtRiskGoal]);
+    }, [financialLeaks, riskRadar, healthDiagnosis, mostAtRiskGoal, language]);
 
     return (
         <SafeAreaView style={s.safe}>
@@ -467,10 +477,10 @@ export default function ScoreboardScreen() {
                 <FocusTaskBanner focusTask={navParams?.focusTask} />
                 <View style={s.titleRow}>
                     <Icon name="activity" size={20} color={Colors.textPrimary} />
-                    <Text style={s.title}>Scoreboard</Text>
+                    <Text style={s.title}>{t(language, 'navScoreboard')}</Text>
                 </View>
                 <Text style={s.subtitle}>
-                    Everything Quad360 already knows about your business, in one glance — updated live, nothing to prepare.
+                    {t(language, 'scoreboardSubtitle')}
                 </Text>
 
                 {/* Scoreboard is the in-app "how am I doing" view; Business
@@ -478,13 +488,13 @@ export default function ScoreboardScreen() {
                     a PDF a lender or investor can actually read, with its
                     own export flow. One link out instead of a second bottom
                     tab, now that Scoreboard is the tab. */}
-                <NextStepLink text="Export this as your Business Passport (PDF)" onPress={() => navigate('business-passport')} />
+                <NextStepLink text={t(language, 'scoreboardExportPassportLink')} onPress={() => navigate('business-passport')} />
 
                 <LowDataNotice transactionCount={transactions.length} label="your Scoreboard" />
 
                 {/* Health score hero */}
                 <View style={[s.scoreCard, { borderColor: bandMeta.color }]}>
-                    <Text style={s.scoreCardLabel}>BUSINESS HEALTH SCORE</Text>
+                    <Text style={s.scoreCardLabel}>{t(language, 'scoreboardHealthScoreEyebrow')}</Text>
                     <View style={s.scoreRow}>
                         <RadialGauge
                             displayValue={String(animatedScore)}
@@ -513,13 +523,13 @@ export default function ScoreboardScreen() {
                     {risk.factors.map(f => expandedChip === `health:${f.name}` && (
                         <Text key={f.name} style={s.chipExplanation}>{f.explanation}</Text>
                     ))}
-                    <Text style={s.chipHint}>Tap a dot above to see why it's that color</Text>
+                    <Text style={s.chipHint}>{t(language, 'scoreboardDotChipHint')}</Text>
 
                     {readinessHistory.length < 2 ? (
                         <Text style={s.trendNote}>
                             {readinessHistory.length === 0
-                                ? 'Quad360 starts tracking your score trend from today — check back in about a week.'
-                                : 'First snapshot recorded — check back in about a week to see a trend.'}
+                                ? t(language, 'scoreboardTrendNoneYetText')
+                                : t(language, 'scoreboardTrendFirstSnapshotText')}
                         </Text>
                     ) : readinessDelta && (
                         <Text style={[
@@ -537,7 +547,7 @@ export default function ScoreboardScreen() {
                     )}
 
                     <TouchableOpacity style={s.linkRow} onPress={() => setCurrentScreen('credit-worthiness')}>
-                        <Text style={s.linkText}>See full readiness trend & breakdown →</Text>
+                        <Text style={s.linkText}>{t(language, 'scoreboardSeeReadinessTrendLink')}</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -560,12 +570,12 @@ export default function ScoreboardScreen() {
                 <View style={s.card}>
                     <View style={s.cardHeaderRow}>
                         <Icon name="activity" size={14} color={Colors.textMuted} />
-                        <Text style={s.cardTitle}>This Week's Performance</Text>
+                        <Text style={s.cardTitle}>{t(language, 'scoreboardWeeklyPerformanceTitle')}</Text>
                     </View>
                     <Text style={[s.cardBodyText, { fontWeight: '700', color: Colors.textPrimary, marginBottom: Spacing.sm }]}>{todayFocus}</Text>
                     <View style={s.weeklyStatsRow}>
                         <View style={s.weeklyStatBox}>
-                            <Text style={s.weeklyStatLabel}>Income</Text>
+                            <Text style={s.weeklyStatLabel}>{t(language, 'totalIncome')}</Text>
                             <Text style={[s.weeklyStatVal, { color: Colors.income }]}>{formatCurrency(weeklySummary.thisWeekIncome, currency)}</Text>
                             <Text style={[s.weeklyStatSub, { color: weeklySummary.weeklyChange >= 0 ? Colors.income : Colors.expense }]}>
                                 {weeklySummary.weeklyChange >= 0 ? '▲' : '▼'} {Math.abs(weeklySummary.weeklyChange).toFixed(1)}%
@@ -573,17 +583,17 @@ export default function ScoreboardScreen() {
                         </View>
                         <View style={s.weeklyStatDivider} />
                         <View style={s.weeklyStatBox}>
-                            <Text style={s.weeklyStatLabel}>Spending</Text>
+                            <Text style={s.weeklyStatLabel}>{t(language, 'scoreboardSpendingLabel')}</Text>
                             <Text style={[s.weeklyStatVal, { color: Colors.expense }]}>{formatCurrency(weeklySummary.thisWeekExpense, currency)}</Text>
-                            <Text style={s.weeklyStatSub}>Last: {formatCurrency(weeklySummary.lastWeekExpense, currency)}</Text>
+                            <Text style={s.weeklyStatSub}>{t(language, 'scoreboardLastWeekPrefix')} {formatCurrency(weeklySummary.lastWeekExpense, currency)}</Text>
                         </View>
                         <View style={s.weeklyStatDivider} />
                         <View style={s.weeklyStatBox}>
-                            <Text style={s.weeklyStatLabel}>Cash Runway</Text>
+                            <Text style={s.weeklyStatLabel}>{t(language, 'cashFlowCashRunwayLabel')}</Text>
                             <Text style={[s.weeklyStatVal, { color: weeklySummary.cashRunwayDays < 30 ? Colors.expense : Colors.income, fontSize: 13 }]}>
-                                {weeklySummary.cashRunwayDays > 365 ? 'Very healthy' : weeklySummary.cashRunwayDays > 90 ? `${Math.round(weeklySummary.cashRunwayDays / 30)} months` : weeklySummary.cashRunwayDays > 0 ? `${weeklySummary.cashRunwayDays} days` : 'Unknown'}
+                                {weeklySummary.cashRunwayDays > 365 ? t(language, 'scoreboardVeryHealthyLabel') : weeklySummary.cashRunwayDays > 90 ? `${Math.round(weeklySummary.cashRunwayDays / 30)} ${t(language, 'monthsWord')}` : weeklySummary.cashRunwayDays > 0 ? `${weeklySummary.cashRunwayDays} ${t(language, 'daysSuffix')}` : t(language, 'scoreboardRunwayUnknownLabel')}
                             </Text>
-                            <Text style={s.weeklyStatSub}>of cash left</Text>
+                            <Text style={s.weeklyStatSub}>{t(language, 'scoreboardOfCashLeftSuffix')}</Text>
                         </View>
                     </View>
                 </View>
@@ -598,10 +608,10 @@ export default function ScoreboardScreen() {
                         <View style={s.card}>
                             <View style={s.cardHeaderRow}>
                                 <Icon name="zap" size={14} color={Colors.textMuted} />
-                                <Text style={s.cardTitle}>What Needs Attention</Text>
+                                <Text style={s.cardTitle}>{t(language, 'scoreboardAttentionTitle')}</Text>
                             </View>
                             {topAttentionItems.length === 0 ? (
-                                <Text style={s.cardBodyText}>Nothing urgent right now — your numbers look steady.</Text>
+                                <Text style={s.cardBodyText}>{t(language, 'scoreboardNothingUrgentText')}</Text>
                             ) : (
                                 topAttentionItems.map(item => (
                                     <View key={item.key} style={s.attentionRow}>
@@ -615,13 +625,13 @@ export default function ScoreboardScreen() {
                             )}
                         </View>
                         <TouchableOpacity style={s.linkRow} onPress={() => setSimpleView(false)}>
-                            <Text style={s.linkText}>See full breakdown — Pillars, Cash Reserve, Risk Radar, Goals & more →</Text>
+                            <Text style={s.linkText}>{t(language, 'scoreboardSeeFullBreakdownLink')}</Text>
                         </TouchableOpacity>
                     </>
                 ) : (
                 <>
                 <TouchableOpacity style={s.linkRow} onPress={() => setSimpleView(true)}>
-                    <Text style={s.linkText}>← Back to simple view</Text>
+                    <Text style={s.linkText}>{t(language, 'scoreboardBackToSimpleViewLink')}</Text>
                 </TouchableOpacity>
 
                 {/* The 7 supporting cards below flow into a 2-column grid on
@@ -640,7 +650,7 @@ export default function ScoreboardScreen() {
                 <View style={[s.card, isWideScoreboard && s.scoreboardGridItem]}>
                     <View style={s.cardHeaderRow}>
                         <Icon name="grid" size={14} color={Colors.textMuted} />
-                        <Text style={s.cardTitle}>Financial Health — By Pillar</Text>
+                        <Text style={s.cardTitle}>{t(language, 'scoreboardPillarsTitle')}</Text>
                     </View>
                     <View style={s.factorChipsRow}>
                         {pillars.pillars.map(p => {
@@ -657,7 +667,7 @@ export default function ScoreboardScreen() {
                     {pillars.pillars.map(p => expandedChip === `pillar:${p.key}` && (
                         <Text key={p.key} style={s.chipExplanation}>{p.score}/100 — {p.explanation}</Text>
                     ))}
-                    <Text style={s.chipHint}>Tap a pillar above to see why it's that color</Text>
+                    <Text style={s.chipHint}>{t(language, 'scoreboardPillarChipHint')}</Text>
 
                     {/* Budgeting connects directly to the score above, not as
                         a separate feature -- this is the diagnosis: which
@@ -668,8 +678,8 @@ export default function ScoreboardScreen() {
                         support it. See diagnoseFinancialHealth. */}
                     <View style={s.diagnosisBox}>
                         <Text style={s.diagnosisText}>
-                            Your strongest area is <Text style={s.diagnosisStrong}>{healthDiagnosis.strongestPillar.label}</Text>.
-                            {' '}Your biggest weakness is <Text style={s.diagnosisStrong}>{healthDiagnosis.weakestPillar.label}</Text>.
+                            {t(language, 'scoreboardStrongestAreaPrefix')} <Text style={s.diagnosisStrong}>{healthDiagnosis.strongestPillar.label}</Text>.
+                            {' '}{t(language, 'scoreboardWeakestAreaPrefix')} <Text style={s.diagnosisStrong}>{healthDiagnosis.weakestPillar.label}</Text>.
                         </Text>
                         {healthDiagnosis.notes.map((note, i) => (
                             <Text key={i} style={s.diagnosisNote}>• {note}</Text>
@@ -689,22 +699,22 @@ export default function ScoreboardScreen() {
                 <View style={[s.card, isWideScoreboard && s.scoreboardGridItem]}>
                     <View style={s.cardHeaderRow}>
                         <Icon name="shield" size={14} color={Colors.textMuted} />
-                        <Text style={s.cardTitle}>Cash Reserve Resilience</Text>
+                        <Text style={s.cardTitle}>{t(language, 'scoreboardCashReserveTitle')}</Text>
                     </View>
                     {financialResilience.available ? (
                         <>
                             <View style={s.resilienceRow}>
-                                <Text style={s.resilienceLabel}>Essential monthly expenses</Text>
+                                <Text style={s.resilienceLabel}>{t(language, 'scoreboardEssentialExpensesLabel')}</Text>
                                 <Text style={s.resilienceValue}>{formatCurrency(financialResilience.essentialMonthlyExpenses, currency)}</Text>
                             </View>
                             <View style={s.resilienceRow}>
-                                <Text style={s.resilienceLabel}>Current reserve</Text>
+                                <Text style={s.resilienceLabel}>{t(language, 'scoreboardCurrentReserveLabel')}</Text>
                                 <Text style={s.resilienceValue}>{formatCurrency(financialResilience.currentReserve, currency)}</Text>
                             </View>
                             <View style={s.resilienceRow}>
-                                <Text style={s.resilienceLabel}>Reserve coverage</Text>
+                                <Text style={s.resilienceLabel}>{t(language, 'scoreboardReserveCoverageLabel')}</Text>
                                 <Text style={s.resilienceValue}>
-                                    {Number.isFinite(financialResilience.reserveCoverageMonths) ? `${financialResilience.reserveCoverageMonths.toFixed(1)} months` : 'No ongoing burn'}
+                                    {Number.isFinite(financialResilience.reserveCoverageMonths) ? `${financialResilience.reserveCoverageMonths.toFixed(1)} ${t(language, 'monthsWord')}` : t(language, 'scoreboardNoOngoingBurnLabel')}
                                 </Text>
                             </View>
                             <View style={[s.resilienceBadge, { backgroundColor: RESILIENCE_STATUS_META[financialResilience.status].color + '18' }]}>
@@ -723,7 +733,7 @@ export default function ScoreboardScreen() {
                                 show (2+ months with a real coverage number). */}
                             {resilienceTrend.filter(p => p.reserveCoverageMonths !== null).length >= 2 && (
                                 <View style={s.resilienceTrendRow}>
-                                    <Text style={s.resilienceTrendLabel}>Reserve coverage, month by month</Text>
+                                    <Text style={s.resilienceTrendLabel}>{t(language, 'scoreboardReserveCoverageTrendLabel')}</Text>
                                     <Text style={s.resilienceTrendValue}>
                                         {resilienceTrend.map(p => p.reserveCoverageMonths !== null ? `${p.reserveCoverageMonths.toFixed(1)} mo` : '—').join('  →  ')}
                                     </Text>
@@ -736,7 +746,7 @@ export default function ScoreboardScreen() {
                                 would just be noise for a debt-free business). */}
                             {resilienceTrend.length >= 2 && resilienceTrend.some(p => p.loansOutstanding > 0) && (
                                 <View style={s.resilienceTrendRow}>
-                                    <Text style={s.resilienceTrendLabel}>Outstanding debt, month by month</Text>
+                                    <Text style={s.resilienceTrendLabel}>{t(language, 'scoreboardOutstandingDebtTrendLabel')}</Text>
                                     <Text style={s.resilienceTrendValue}>
                                         {resilienceTrend.map(p => formatCurrency(p.loansOutstanding, currency)).join('  →  ')}
                                     </Text>
@@ -748,21 +758,21 @@ export default function ScoreboardScreen() {
                     )}
 
                     <TouchableOpacity style={s.resilienceWhyBtn} onPress={() => setReserveWhyOpen(o => !o)}>
-                        <Text style={s.resilienceWhyBtnText}>Why? What is this built on?</Text>
+                        <Text style={s.resilienceWhyBtnText}>{t(language, 'whyWhatBuiltOn')}</Text>
                         <Text style={s.resilienceWhyBtnText}>{reserveWhyOpen ? '▲' : '▼'}</Text>
                     </TouchableOpacity>
                     {reserveWhyOpen && (
                         <View style={s.resilienceWhyBox}>
-                            <Text style={s.resilienceWhyLabel}>Definition</Text>
+                            <Text style={s.resilienceWhyLabel}>{t(language, 'definitionLabel')}</Text>
                             <Text style={s.resilienceWhyText}>{reserveIntelligence.definition}</Text>
 
-                            <Text style={s.resilienceWhyLabel}>Data confidence</Text>
+                            <Text style={s.resilienceWhyLabel}>{t(language, 'dataConfidenceLabel')}</Text>
                             <Text style={s.resilienceWhyText}>{reserveIntelligence.dataQuality.summary}</Text>
                             {reserveIntelligence.builtOn.map((line, i) => (
                                 <Text key={i} style={s.resilienceWhyBullet}>• {line}</Text>
                             ))}
 
-                            <Text style={s.resilienceWhyLabel}>Trigger</Text>
+                            <Text style={s.resilienceWhyLabel}>{t(language, 'triggerLabel')}</Text>
                             <Text style={[s.resilienceWhyText, { color: Colors.warning, fontWeight: '700' }]}>⚠️ {reserveIntelligence.trigger}</Text>
                         </View>
                     )}
@@ -779,9 +789,9 @@ export default function ScoreboardScreen() {
                     <View style={[s.card, isWideScoreboard && s.scoreboardGridItem]}>
                         <View style={s.cardHeaderRow}>
                             <Icon name="alert-triangle" size={14} color={Colors.textMuted} />
-                            <Text style={s.cardTitle}>Financial Leaks</Text>
+                            <Text style={s.cardTitle}>{t(language, 'scoreboardFinancialLeaksTitle')}</Text>
                         </View>
-                        <Text style={s.cardBodyText}>Where your money is quietly leaking out, found automatically from your own transactions.</Text>
+                        <Text style={s.cardBodyText}>{t(language, 'scoreboardLeaksBodyText')}</Text>
                         {financialLeaks.leaks.map(leak => (
                             <View key={leak.key} style={[s.leakRow, { borderLeftColor: LEAK_SEVERITY_COLOR[leak.severity] }]}>
                                 <Text style={s.leakLabel}>{leak.label}</Text>
@@ -806,7 +816,7 @@ export default function ScoreboardScreen() {
                 <View style={[s.card, isWideScoreboard && s.scoreboardGridItem]}>
                     <View style={s.cardHeaderRow}>
                         <Icon name="shield" size={14} color={Colors.textMuted} />
-                        <Text style={s.cardTitle}>Shock Resilience</Text>
+                        <Text style={s.cardTitle}>{t(language, 'scoreboardShockResilienceTitle')}</Text>
                         <View style={[s.bandBadge, { backgroundColor: RESILIENCE_BAND_COLOR[resilience.band] + '22', marginLeft: 'auto' }]}>
                             <Text style={[s.bandBadgeText, { color: RESILIENCE_BAND_COLOR[resilience.band] }]}>
                                 {resilience.score} · {resilience.band}
@@ -836,7 +846,7 @@ export default function ScoreboardScreen() {
                     ))}
                     {resilience.topConcerns.length > 0 && (
                         <Text style={s.cardBodyText}>
-                            <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>Biggest exposure: </Text>
+                            <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>{t(language, 'scoreboardBiggestExposurePrefix')} </Text>
                             {resilience.topConcerns[0].detail}
                         </Text>
                     )}
@@ -854,7 +864,7 @@ export default function ScoreboardScreen() {
                 <View style={[s.card, isWideScoreboard && s.scoreboardGridItem]}>
                     <View style={s.cardHeaderRow}>
                         <Icon name="trending-up" size={14} color={Colors.textMuted} />
-                        <Text style={s.cardTitle}>Economic Risk Assessment</Text>
+                        <Text style={s.cardTitle}>{t(language, 'scoreboardEconomicRiskTitle')}</Text>
                         {economicRisk.available && (
                             <View style={[s.bandBadge, { backgroundColor: ECONOMIC_RISK_BAND_COLOR[economicRisk.overallBand] + '22', marginLeft: 'auto' }]}>
                                 <Text style={[s.bandBadgeText, { color: ECONOMIC_RISK_BAND_COLOR[economicRisk.overallBand] }]}>
@@ -886,7 +896,7 @@ export default function ScoreboardScreen() {
                     ))}
                     {economicRisk.available && (
                         <Text style={s.cardBodyText}>
-                            <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>Recommended action: </Text>
+                            <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>{t(language, 'scoreboardRecommendedActionPrefix')} </Text>
                             {economicRisk.recommendedAction}
                         </Text>
                     )}
@@ -896,10 +906,10 @@ export default function ScoreboardScreen() {
                 <TouchableOpacity style={[s.card, isWideScoreboard && s.scoreboardGridItem]} onPress={() => setCurrentScreen('risk-management')} activeOpacity={0.85}>
                     <View style={s.cardHeaderRow}>
                         <Icon name="radio" size={14} color={Colors.textMuted} />
-                        <Text style={s.cardTitle}>Risk Radar</Text>
+                        <Text style={s.cardTitle}>{t(language, 'riskRadarTitle')}</Text>
                         <View style={[s.bandBadge, { backgroundColor: RISK_LEVEL_META[riskRadar.overallLevel].color + '22', marginLeft: 'auto' }]}>
                             <Text style={[s.bandBadgeText, { color: RISK_LEVEL_META[riskRadar.overallLevel].color }]}>
-                                {riskRadar.overallLevel === 'high' ? 'High' : riskRadar.overallLevel === 'medium' ? 'Moderate' : 'Low'}
+                                {riskRadar.overallLevel === 'high' ? t(language, 'scoreboardRiskHighLabel') : riskRadar.overallLevel === 'medium' ? t(language, 'scoreboardRiskModerateLabel') : t(language, 'scoreboardRiskLowLabel')}
                             </Text>
                         </View>
                     </View>
@@ -926,11 +936,11 @@ export default function ScoreboardScreen() {
                     ))}
                     {riskRadar.topRisks.length > 0 ? (
                         <Text style={s.cardBodyText}>
-                            <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>Biggest risk: </Text>
+                            <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>{t(language, 'scoreboardBiggestRiskPrefix')} </Text>
                             {riskRadar.topRisks[0].summary}
                         </Text>
                     ) : (
-                        <Text style={s.cardBodyText}>Nothing standing out right now — a good window to focus on growth.</Text>
+                        <Text style={s.cardBodyText}>{t(language, 'scoreboardNoRiskStandingOutText')}</Text>
                     )}
                 </TouchableOpacity>
 
@@ -942,10 +952,10 @@ export default function ScoreboardScreen() {
                     <TouchableOpacity onPress={() => setCurrentScreen('goals')} activeOpacity={0.85}>
                         <View style={s.cardHeaderRow}>
                             <Icon name="target" size={14} color={Colors.textMuted} />
-                            <Text style={s.cardTitle}>Goals</Text>
+                            <Text style={s.cardTitle}>{t(language, 'goals')}</Text>
                         </View>
                         {goals.length === 0 && (
-                            <Text style={s.cardBodyText}>No goals set yet — tap to set your first one.</Text>
+                            <Text style={s.cardBodyText}>{t(language, 'scoreboardNoGoalsYetText')}</Text>
                         )}
                     </TouchableOpacity>
                     {goals.length > 0 && (
@@ -956,7 +966,7 @@ export default function ScoreboardScreen() {
                                     .map(st => (
                                         <View key={st} style={s.factorChip}>
                                             <View style={[s.factorDot, { backgroundColor: GOAL_STATUS_META[st].color }]} />
-                                            <Text style={s.factorChipText}>{goalCounts[st]} {GOAL_STATUS_META[st].label}</Text>
+                                            <Text style={s.factorChipText}>{goalCounts[st]} {t(language, GOAL_STATUS_META[st].labelKey)}</Text>
                                         </View>
                                     ))}
                             </View>
@@ -969,7 +979,7 @@ export default function ScoreboardScreen() {
                                             {goalRisk && (
                                                 <View style={[s.readinessPill, { backgroundColor: READINESS_BAND_COLORS[goalRisk.readinessBand] + '22' }]}>
                                                     <Text style={[s.readinessPillText, { color: READINESS_BAND_COLORS[goalRisk.readinessBand] }]}>
-                                                        {goalRisk.readinessBand}
+                                                        {t(language, READINESS_BAND_LABELKEY[goalRisk.readinessBand])}
                                                     </Text>
                                                 </View>
                                             )}
@@ -986,7 +996,7 @@ export default function ScoreboardScreen() {
                                 >
                                     <Text style={s.goalRiskNoteText}>
                                         <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>{mostAtRiskGoal.goal.title}: </Text>
-                                        {mostAtRiskGoal.risk.narrative} See what could stop it →
+                                        {mostAtRiskGoal.risk.narrative} {t(language, 'scoreboardSeeWhatCouldStopSuffix')}
                                     </Text>
                                 </TouchableOpacity>
                             )}
@@ -999,11 +1009,11 @@ export default function ScoreboardScreen() {
                 )}
 
                 <TouchableOpacity style={s.linkRow} onPress={() => setCurrentScreen('business-timeline')}>
-                    <Text style={s.linkText}>See the story of your business's finances so far →</Text>
+                    <Text style={s.linkText}>{t(language, 'scoreboardSeeBusinessStoryLink')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={s.linkRow} onPress={() => setCurrentScreen('dashboard')}>
-                    <Text style={s.linkText}>See today's priorities & this month's mission on the Dashboard →</Text>
+                    <Text style={s.linkText}>{t(language, 'scoreboardSeeDashboardPrioritiesLink')}</Text>
                 </TouchableOpacity>
             </ScrollView>
             <FooterNav />
