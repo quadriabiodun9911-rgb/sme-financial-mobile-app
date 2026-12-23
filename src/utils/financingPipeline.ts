@@ -20,6 +20,7 @@ import { getAuthUserId } from './storage';
 import { supabase } from './supabase';
 import { FinancingProductType, PipelineListing, PipelineListingStatus } from '../types';
 import { auditEvents } from './auditLog';
+import { DSCR_THRESHOLDS } from './finance';
 
 interface PipelineListingRow {
     id: string;
@@ -38,6 +39,8 @@ interface PipelineListingRow {
     opted_in_at: string;
     expires_at: string | null;
     loan_id: string | null;
+    projected_dscr: number | null;
+    projected_dscr_horizon_months: number | null;
 }
 
 function rowToListing(row: PipelineListingRow): PipelineListing {
@@ -57,6 +60,8 @@ function rowToListing(row: PipelineListingRow): PipelineListing {
         optedInAt: row.opted_in_at,
         expiresAt: row.expires_at ?? undefined,
         loanId: row.loan_id ?? undefined,
+        projectedDscr: row.projected_dscr ?? undefined,
+        projectedDscrHorizonMonths: row.projected_dscr_horizon_months ?? undefined,
     };
 }
 
@@ -92,6 +97,12 @@ export interface PublishListingInput {
     revenueBand?: string;
     requestedAmount?: number;
     purpose?: string;
+    // The forward DSCR projection, when computeMacroAdjustedDscrStressTest
+    // (macroAdjustedDscrStressTest.ts) has a logged inflation assumption to
+    // project from -- omitted entirely otherwise, same "no fabricated
+    // precision" rule every other field on this listing already follows.
+    projectedDscr?: number;
+    projectedDscrHorizonMonths?: number;
 }
 
 export async function publishPipelineListing(input: PublishListingInput): Promise<{ ok: boolean; error?: string }> {
@@ -124,6 +135,8 @@ export async function publishPipelineListing(input: PublishListingInput): Promis
             revenue_band: input.revenueBand ?? null,
             requested_amount: input.requestedAmount ?? null,
             purpose: input.purpose ?? null,
+            projected_dscr: input.projectedDscr ?? null,
+            projected_dscr_horizon_months: input.projectedDscrHorizonMonths ?? null,
             status: 'active' as PipelineListingStatus,
             opted_in_at: now.toISOString(),
             expires_at: expiresAt,
@@ -312,8 +325,28 @@ export function describeListingFit(listing: PipelineListing, currency: string): 
         reasons.push(`Seeking ${fmtListingAmt(currency, listing.requestedAmount)}${listing.purpose ? ` for ${listing.purpose.toLowerCase()}` : ''}.`);
     }
 
-    const tier: ListingFitSummary['tier'] =
+    // Only ever present when the business has a logged cost-inflation
+    // assumption to project from (see macroAdjustedDscrStressTest.ts) --
+    // absent means nothing to project, not "no change expected", so this
+    // stays silent rather than implying a flat outlook.
+    if (listing.projectedDscr !== undefined && listing.projectedDscrHorizonMonths !== undefined) {
+        const worsens = listing.projectedDscr < listing.dscr - 0.01;
+        reasons.push(
+            worsens
+                ? `Coverage is projected to narrow to about ${listing.projectedDscr.toFixed(2)}x within ${listing.projectedDscrHorizonMonths} months under cost pressure this business has already logged (vs. ${listing.dscr.toFixed(2)}x today) — worth structuring with that trajectory in mind, not just the current snapshot.`
+                : `Coverage is projected to hold at roughly ${listing.projectedDscr.toFixed(2)}x over the next ${listing.projectedDscrHorizonMonths} months even after the cost pressure this business has logged — the current ${listing.dscr.toFixed(2)}x isn't just a lucky snapshot.`
+        );
+    }
+
+    let tier: ListingFitSummary['tier'] =
         listing.dscrStatus === 'danger' ? 'caution' : highGrade && listing.dscrStatus === 'healthy' ? 'strong' : 'moderate';
+    // A healthy-today 'strong' tier is exactly the case the forward
+    // projection matters for -- a snapshot that reads well but is already
+    // logged to erode under its own cost pressure shouldn't carry the same
+    // tier as one with no such pressure behind it.
+    if (tier === 'strong' && listing.projectedDscr !== undefined && listing.projectedDscr < DSCR_THRESHOLDS.healthy) {
+        tier = 'moderate';
+    }
 
     return { tier, reasons };
 }

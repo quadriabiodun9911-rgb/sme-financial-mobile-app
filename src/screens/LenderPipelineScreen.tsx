@@ -304,6 +304,11 @@ export default function LenderPipelineScreen() {
                                 </View>
                                 <View style={s.rowMetrics}>
                                     <Text style={[s.rowMetric, { color: DSCR_COLOR[l.dscrStatus] }]}>{l.dscr.toFixed(1)}x · {t(language, DSCR_LABEL_KEY[l.dscrStatus])}</Text>
+                                    {l.projectedDscr !== undefined && l.projectedDscrHorizonMonths !== undefined && (
+                                        <Text style={[s.rowMetric, { color: l.projectedDscr < l.dscr - 0.01 ? Colors.warning : Colors.textMuted }]}>
+                                            → {l.projectedDscr.toFixed(1)}x in {l.projectedDscrHorizonMonths}mo
+                                        </Text>
+                                    )}
                                     {l.requestedAmount !== undefined && <Text style={s.rowMetric}>Requested {fmtAmt(l.requestedAmount)}</Text>}
                                     <Text style={[s.rowMetric, { color: Colors.textMuted }]}>{(STATUS_LABEL_KEY[l.status] && t(language, STATUS_LABEL_KEY[l.status])) || l.status}</Text>
                                 </View>

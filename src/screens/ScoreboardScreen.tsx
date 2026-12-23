@@ -317,7 +317,7 @@ export default function ScoreboardScreen() {
     // (needs 2 full years of history) -- only used here to pull its own
     // already-vetted receivables/cash-conversion flags into the pillar
     // diagnosis below, never recomputed.
-    const growthQuality = useMemo(() => computeQualityOfGrowth(transactions, assets, loans), [transactions, assets, loans]);
+    const growthQuality = useMemo(() => computeQualityOfGrowth(transactions, assets, loans, settings.macroAssumptions ?? []), [transactions, assets, loans, settings.macroAssumptions]);
     const changeExplanation = useMemo(() => computeFinancialChangeExplanation(transactions, assets, loans), [transactions, assets, loans]);
 
     // The remaining inputs buildDiagnosticDimensions needs for the Business

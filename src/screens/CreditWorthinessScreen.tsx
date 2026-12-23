@@ -477,7 +477,7 @@ export default function CreditWorthinessScreen() {
     // reused from goalRiskByGoalId above, which only runs when there's an
     // active goal to assess) since this card should show regardless of
     // whether the business has set any goals. See dynamicFinancingReadiness.ts.
-    const growthQuality = useMemo(() => computeQualityOfGrowth(transactions, assets, loans), [transactions, assets, loans]);
+    const growthQuality = useMemo(() => computeQualityOfGrowth(transactions, assets, loans, settings.macroAssumptions ?? []), [transactions, assets, loans, settings.macroAssumptions]);
     const topDiagnosis = useMemo(() => {
         const d = performFinancialDiagnosis(transactions, invoices, finance.cashBalance, getMonthlyExpenseAverage(finance.expense, transactions), currency, loans, inventory, assets, settings?.industry);
         return d.diagnoses[0] ?? null;

@@ -99,9 +99,9 @@ export default function InsightsScreen() {
     );
     const directionVsStatus = useMemo(() => {
         const risk = computeRiskScore(finance, loans, transactions, inventory);
-        const growthQuality = computeQualityOfGrowth(transactions, assets, loans);
+        const growthQuality = computeQualityOfGrowth(transactions, assets, loans, settings.macroAssumptions ?? []);
         return computeDirectionVsStatus(risk, growthQuality);
-    }, [finance, loans, transactions, inventory, assets]);
+    }, [finance, loans, transactions, inventory, assets, settings.macroAssumptions]);
     const decisionCentre = useMemo(() => computeDecisionCentre(diagnosis, directionVsStatus), [diagnosis, directionVsStatus]);
 
     const decisionItems: DecisionCentreItem[] = [...decisionCentre.actNow, ...decisionCentre.watch, ...decisionCentre.improving];
