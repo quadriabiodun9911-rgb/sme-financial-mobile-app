@@ -12,8 +12,14 @@ import { LoanMonitoringShareRow } from '../utils/loanMonitoringShare';
 import { loadMyPipelineListings, revokePipelineListing } from '../utils/financingPipeline';
 import { PipelineListing } from '../types';
 import { canManageTeam, canPublishToLenders, canWriteBusinessData } from '../utils/rolePermissions';
+import { t, Language } from '../utils/i18n';
 
-const ROLE_LABEL: Record<string, string> = { accountant: 'Accountant', manager: 'Manager', staff: 'Staff' };
+function roleLabel(language: Language, role: string): string {
+    if (role === 'accountant') return t(language, 'accountantRole');
+    if (role === 'manager') return t(language, 'managerRole');
+    if (role === 'staff') return t(language, 'staffRole');
+    return role;
+}
 
 function formatDate(iso: string): string {
     const d = new Date(iso);
@@ -42,7 +48,7 @@ function describeExpiry(iso: string): { text: string; soon: boolean } {
 // honest "who has access" list instead of leaving each buried in its own
 // corner.
 export default function DataPermissionCentreScreen() {
-    const { teamMembers, removeMember, loans, updateLoan, settings, userRole } = useApp();
+    const { teamMembers, removeMember, loans, updateLoan, settings, userRole, language } = useApp() as ReturnType<typeof useApp>;
     const currency = settings?.currency ?? '₦';
     // This screen had no role check at all on any of its three revoke
     // actions -- each one's own home screen (Settings > Team,
@@ -66,9 +72,9 @@ export default function DataPermissionCentreScreen() {
     const handleRemoveTeamMember = (id: string, email: string) => {
         if (!canRemoveTeamMember) return;
         confirmAction(
-            'Remove Team Member',
-            `${email} will immediately lose access to this business's data.`,
-            'Remove',
+            t(language, 'removeTeamMemberTitle'),
+            `${email} ${t(language, 'removeTeamMemberMsgSuffix')}`,
+            t(language, 'removeBtn'),
             () => removeMember(id),
         );
     };
@@ -77,9 +83,9 @@ export default function DataPermissionCentreScreen() {
         if (!canManageLoanShare) return;
         const loan = loanById.get(share.loanId);
         confirmAction(
-            'Revoke Lender Access',
-            `${loan?.lenderName ?? 'This lender'} will stop receiving ongoing status updates for this loan. This takes effect immediately.`,
-            'Revoke',
+            t(language, 'revokeLenderAccessTitle'),
+            `${loan?.lenderName ?? 'This lender'} ${t(language, 'revokeLenderAccessMsgSuffix')}`,
+            t(language, 'revokeBtnLabel'),
             async () => {
                 // Awaited (and checked) before touching local state -- a
                 // real failure (e.g. offline) must not strip this row from
@@ -87,7 +93,7 @@ export default function DataPermissionCentreScreen() {
                 // server-side share is still active.
                 const { ok } = await revokeLoanMonitoringShare(share.loanId);
                 if (!ok) {
-                    showAlert('Could not revoke access', "That didn't go through -- please check your connection and try again.");
+                    showAlert(t(language, 'couldNotRevokeAccessTitle'), t(language, 'connectionCheckRetryMsg'));
                     return;
                 }
                 if (loan) updateLoan(loan.id, { shareWithLenderConsent: false, shareConsentUpdatedAt: new Date().toISOString() });
@@ -105,9 +111,9 @@ export default function DataPermissionCentreScreen() {
     const handleRevokeListing = (listing: PipelineListing) => {
         if (!canManageListing) return;
         confirmAction(
-            'Remove Marketplace Listing',
-            'Lenders browsing the Financing Marketplace will no longer see this listing.',
-            'Remove',
+            t(language, 'removeMarketplaceListingTitle'),
+            t(language, 'removeMarketplaceListingMsg'),
+            t(language, 'removeBtn'),
             async () => {
                 await revokePipelineListing(listing.id);
                 setListings(prev => prev?.filter(l => l.id !== listing.id) ?? null);
@@ -124,10 +130,10 @@ export default function DataPermissionCentreScreen() {
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
                 <View style={styles.titleRow}>
                     <Icon name="users" size={20} color={Colors.textPrimary} />
-                    <Text style={styles.title}>Data Permission Centre</Text>
+                    <Text style={styles.title}>{t(language, 'dataPermissionCentreLabel')}</Text>
                 </View>
                 <Text style={styles.subtitle}>
-                    Everyone and everything with an ongoing view of this business's data — revoke access here anytime.
+                    {t(language, 'dataPermCentreSubtitle')}
                 </Text>
 
                 {loading ? (
@@ -135,8 +141,8 @@ export default function DataPermissionCentreScreen() {
                 ) : totalAccess === 0 ? (
                     <View style={styles.emptyCard}>
                         <Icon name="lock" size={28} color={Colors.textMuted} />
-                        <Text style={styles.emptyTitle}>No One Else Has Access</Text>
-                        <Text style={styles.emptyText}>No team members, lenders, or marketplace listings currently have a view of this business's data.</Text>
+                        <Text style={styles.emptyTitle}>{t(language, 'noOneElseHasAccessTitle')}</Text>
+                        <Text style={styles.emptyText}>{t(language, 'noAccessDescText')}</Text>
                     </View>
                 ) : (
                     <>
@@ -144,21 +150,21 @@ export default function DataPermissionCentreScreen() {
                         <View style={styles.card}>
                             <View style={styles.cardHeaderRow}>
                                 <Icon name="user-check" size={14} color={Colors.textMuted} />
-                                <Text style={styles.cardTitle}>Team Members</Text>
+                                <Text style={styles.cardTitle}>{t(language, 'teamMembersCardTitle')}</Text>
                             </View>
                             {(teamMembers?.length ?? 0) === 0 ? (
-                                <Text style={styles.cardBodyText}>No team members invited yet.</Text>
+                                <Text style={styles.cardBodyText}>{t(language, 'noTeamMembersYetText')}</Text>
                             ) : teamMembers.map(m => (
                                 <View key={m.id} style={styles.row}>
                                     <View style={{ flex: 1 }}>
                                         <Text style={styles.rowTitle}>{m.memberEmail}</Text>
                                         <Text style={styles.rowDetail}>
-                                            {ROLE_LABEL[m.role] ?? m.role} · {m.status === 'active' ? 'Active' : 'Invite pending'}
+                                            {roleLabel(language, m.role)} · {m.status === 'active' ? t(language, 'statusActive') : t(language, 'invitePendingLabel')}
                                         </Text>
                                     </View>
                                     {canRemoveTeamMember && (
                                         <TouchableOpacity style={styles.revokeBtn} onPress={() => handleRemoveTeamMember(m.id, m.memberEmail)}>
-                                            <Text style={styles.revokeBtnText}>Remove</Text>
+                                            <Text style={styles.revokeBtnText}>{t(language, 'removeBtn')}</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>
@@ -169,13 +175,13 @@ export default function DataPermissionCentreScreen() {
                         <View style={styles.card}>
                             <View style={styles.cardHeaderRow}>
                                 <Icon name="trending-up" size={14} color={Colors.textMuted} />
-                                <Text style={styles.cardTitle}>Lender Data Shares</Text>
+                                <Text style={styles.cardTitle}>{t(language, 'lenderDataSharesCardTitle')}</Text>
                             </View>
                             <Text style={styles.cardBodyText}>
-                                Ongoing loan-status updates — never your raw transactions, only a summarized status.
+                                {t(language, 'lenderDataSharesDescText')}
                             </Text>
                             {(loanShares?.length ?? 0) === 0 ? (
-                                <Text style={[styles.cardBodyText, { marginTop: 6 }]}>No lender currently has an ongoing share.</Text>
+                                <Text style={[styles.cardBodyText, { marginTop: 6 }]}>{t(language, 'noLenderShareText')}</Text>
                             ) : loanShares!.map(share => {
                                 const loan = loanById.get(share.loanId);
                                 const expiry = describeExpiry(share.expiresAt);
@@ -190,11 +196,11 @@ export default function DataPermissionCentreScreen() {
                                             <View style={{ gap: 6, alignItems: 'flex-end' }}>
                                                 {expiry.soon && (
                                                     <TouchableOpacity style={styles.renewBtn} onPress={() => handleRenewLoanShare(share)}>
-                                                        <Text style={styles.renewBtnText}>Renew</Text>
+                                                        <Text style={styles.renewBtnText}>{t(language, 'renewBtnLabel')}</Text>
                                                     </TouchableOpacity>
                                                 )}
                                                 <TouchableOpacity style={styles.revokeBtn} onPress={() => handleRevokeLoanShare(share)}>
-                                                    <Text style={styles.revokeBtnText}>Revoke</Text>
+                                                    <Text style={styles.revokeBtnText}>{t(language, 'revokeBtnLabel')}</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         )}
@@ -207,13 +213,13 @@ export default function DataPermissionCentreScreen() {
                         <View style={styles.card}>
                             <View style={styles.cardHeaderRow}>
                                 <Icon name="briefcase" size={14} color={Colors.textMuted} />
-                                <Text style={styles.cardTitle}>Financing Marketplace Listings</Text>
+                                <Text style={styles.cardTitle}>{t(language, 'financingMarketplaceListingsCardTitle')}</Text>
                             </View>
                             <Text style={styles.cardBodyText}>
-                                Anonymized listings visible to lenders browsing the Marketplace — never your business name.
+                                {t(language, 'marketplaceListingsDescText')}
                             </Text>
                             {(listings?.length ?? 0) === 0 ? (
-                                <Text style={[styles.cardBodyText, { marginTop: 6 }]}>No active marketplace listing.</Text>
+                                <Text style={[styles.cardBodyText, { marginTop: 6 }]}>{t(language, 'noActiveListingText')}</Text>
                             ) : listings!.map(listing => (
                                 <View key={listing.id} style={styles.row}>
                                     <View style={{ flex: 1 }}>
@@ -222,7 +228,7 @@ export default function DataPermissionCentreScreen() {
                                     </View>
                                     {canManageListing && (
                                         <TouchableOpacity style={styles.revokeBtn} onPress={() => handleRevokeListing(listing)}>
-                                            <Text style={styles.revokeBtnText}>Remove</Text>
+                                            <Text style={styles.revokeBtnText}>{t(language, 'removeBtn')}</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>

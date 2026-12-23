@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Act
 import { useApp } from '../contexts/AppContext';
 import { useDiagnosis } from '../contexts/OptimizedContexts';
 import { Colors } from '../theme/colors';
+import { t, TranslationKey } from '../utils/i18n';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import { performFinancialDiagnosis } from '../utils/financialDiagnosisEngine';
@@ -45,15 +46,25 @@ import { GoalStatus } from '../types';
 // Same four states GoalsScreen's own goal cards use (goals.ts
 // computeGoalStatus) -- read here only to narrate an already-computed
 // status, never to re-derive one.
-const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
-  on_track: 'on track',
-  at_risk: 'at risk',
-  off_track: 'off track',
-  achieved: 'achieved',
+const GOAL_STATUS_LABEL: Record<GoalStatus, TranslationKey> = {
+  on_track: 'financialAssessmentGoalStatusOnTrack',
+  at_risk: 'financialAssessmentGoalStatusAtRisk',
+  off_track: 'financialAssessmentGoalStatusOffTrack',
+  achieved: 'financialAssessmentGoalStatusAchieved',
+};
+
+// Severity badge text for a diagnosis card ('critical' | 'warning' | 'info' --
+// see DiagnosisResult['diagnoses'][number]['severity'] in
+// financialDiagnosisEngine.ts). Rendered via .toUpperCase() at the call site,
+// same as before this map existed.
+const SEVERITY_LABEL_KEY: Record<string, TranslationKey> = {
+  critical: 'financialAssessmentSeverityCritical',
+  warning: 'financialAssessmentSeverityWarning',
+  info: 'financialAssessmentSeverityInfo',
 };
 
 export default function FinancialAssessmentScreen() {
-  const { transactions, invoices, finance, settings, setCurrentScreen, navigate, loans, inventory, assets, budgets, dataConfidenceHistory, user, goals, readinessHistory, healthScoreHistory } = useApp();
+  const { transactions, invoices, finance, settings, setCurrentScreen, navigate, loans, inventory, assets, budgets, dataConfidenceHistory, user, goals, readinessHistory, healthScoreHistory, language } = useApp() as ReturnType<typeof useApp>;
   const [selectedDiagnosis, setSelectedDiagnosis] = useState<number>(0);
   const dataConfidenceTrend = useMemo(() => describeDataConfidenceTrend(dataConfidenceHistory), [dataConfidenceHistory]);
   // "Is this business's overall financial resilience improving" -- the
@@ -287,19 +298,19 @@ export default function FinancialAssessmentScreen() {
   // contradiction, so the note stays qualitative instead of repeating a
   // second number.
   const performanceNote = performanceFactor?.status === 'good'
-    ? 'Comfortably above the 20% healthy-margin benchmark.'
+    ? t(language, 'financialAssessmentPerformanceNoteGood')
     : performanceFactor?.status === 'warning'
-    ? 'Below the 20% healthy-margin benchmark.'
+    ? t(language, 'financialAssessmentPerformanceNoteWarning')
     : performanceFactor?.status === 'danger'
-    ? 'Thin margins, or a loss, this period.'
-    : 'Not enough data yet.';
+    ? t(language, 'financialAssessmentPerformanceNoteDanger')
+    : t(language, 'financialAssessmentNotEnoughDataYet');
   const cashNote = cashFactor?.status === 'good'
-    ? 'A healthy cash buffer.'
+    ? t(language, 'financialAssessmentCashNoteGood')
     : cashFactor?.status === 'warning'
-    ? 'Adequate, but worth building up.'
+    ? t(language, 'financialAssessmentCashNoteWarning')
     : cashFactor?.status === 'danger'
-    ? 'Tight — worth watching closely.'
-    : 'Not enough data yet.';
+    ? t(language, 'financialAssessmentCashNoteDanger')
+    : t(language, 'financialAssessmentNotEnoughDataYet');
 
   const moneyColor = diagnosis.diagnoses.some(d => d.severity === 'critical')
     ? Colors.expense
@@ -323,7 +334,11 @@ export default function FinancialAssessmentScreen() {
     status === 'strong' ? Colors.income : status === 'watch' ? Colors.warning : Colors.expense;
 
   const categoryStatusLabel = (status: 'strong' | 'watch' | 'high-risk') =>
-    status === 'strong' ? 'Strong' : status === 'watch' ? 'Watch' : 'High risk';
+    status === 'strong'
+      ? t(language, 'financialAssessmentCategoryStrong')
+      : status === 'watch'
+      ? t(language, 'financialAssessmentCategoryWatch')
+      : t(language, 'financialAssessmentCategoryHighRisk');
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {
@@ -343,13 +358,13 @@ export default function FinancialAssessmentScreen() {
         {/* Title */}
         <View style={styles.titleIconRow}>
           <Icon name="search" size={20} color={Colors.textPrimary} />
-          <Text style={styles.title}>Financial Assessment</Text>
+          <Text style={styles.title}>{t(language, 'financialAssessmentTitle')}</Text>
         </View>
-        <Text style={styles.subtitle}>Know exactly where your business stands — money, performance, cash and readiness — from your own numbers, free.</Text>
+        <Text style={styles.subtitle}>{t(language, 'financialAssessmentSubtitle')}</Text>
         {/* This whole screen is a current-month snapshot by design — make
             that explicit and point to the real multi-year view so results
             here aren't mistaken for a full history. */}
-        <NextStepLink text="This is a current snapshot — see your multi-year trend" onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'history' })} />
+        <NextStepLink text={t(language, 'financialAssessmentSnapshotTrendLinkText')} onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'history' })} />
 
         {/* Four-pillar audit strip. Deliberately excludes a "Time" pillar
             (how many hours a month admin costs this business) — there is no
@@ -359,37 +374,37 @@ export default function FinancialAssessmentScreen() {
             real data; add Time if that data ever exists. */}
         <View style={styles.pillarGrid}>
           <View style={[styles.pillarCard, { borderTopColor: moneyColor }]}>
-            <Text style={styles.pillarLabel}>MONEY</Text>
-            <Text style={styles.pillarQuestion}>Where could money be leaking?</Text>
+            <Text style={styles.pillarLabel}>{t(language, 'financialAssessmentMoneyPillarLabel')}</Text>
+            <Text style={styles.pillarQuestion}>{t(language, 'financialAssessmentMoneyPillarQuestion')}</Text>
             <Text style={[styles.pillarValue, { color: moneyColor }]}>
-              {moneyAtRisk > 0 ? formatCurrency(moneyAtRisk, settings.currency) : 'No leaks found'}
+              {moneyAtRisk > 0 ? formatCurrency(moneyAtRisk, settings.currency) : t(language, 'financialAssessmentNoLeaksFoundText')}
             </Text>
             <Text style={styles.pillarDetail} numberOfLines={2}>
-              {diagnosis.diagnoses[0]?.problem ?? 'Nothing standing out right now.'}
+              {diagnosis.diagnoses[0]?.problem ?? t(language, 'financialAssessmentNothingStandingOutText')}
             </Text>
           </View>
 
           <View style={[styles.pillarCard, { borderTopColor: factorStatusColor(performanceFactor?.status) }]}>
-            <Text style={styles.pillarLabel}>PERFORMANCE</Text>
-            <Text style={styles.pillarQuestion}>Are you actually making money?</Text>
+            <Text style={styles.pillarLabel}>{t(language, 'financialAssessmentPerformancePillarLabel')}</Text>
+            <Text style={styles.pillarQuestion}>{t(language, 'financialAssessmentPerformancePillarQuestion')}</Text>
             <Text style={[styles.pillarValue, { color: factorStatusColor(performanceFactor?.status) }]}>
-              {diagnosis.metrics.profitMargin.toFixed(1)}% margin
+              {diagnosis.metrics.profitMargin.toFixed(1)}% {t(language, 'financialAssessmentMarginSuffix')}
             </Text>
             <Text style={styles.pillarDetail} numberOfLines={2}>{performanceNote}</Text>
           </View>
 
           <View style={[styles.pillarCard, { borderTopColor: factorStatusColor(cashFactor?.status) }]}>
-            <Text style={styles.pillarLabel}>CASH</Text>
-            <Text style={styles.pillarQuestion}>Will your cash support your plans?</Text>
+            <Text style={styles.pillarLabel}>{t(language, 'financialAssessmentCashPillarLabel')}</Text>
+            <Text style={styles.pillarQuestion}>{t(language, 'financialAssessmentCashPillarQuestion')}</Text>
             <Text style={[styles.pillarValue, { color: factorStatusColor(cashFactor?.status) }]}>
-              {diagnosis.metrics.runwayDays ?? '?'} days runway
+              {diagnosis.metrics.runwayDays ?? '?'} {t(language, 'financialAssessmentRunwayDaysSuffix')}
             </Text>
             <Text style={styles.pillarDetail} numberOfLines={2}>{cashNote}</Text>
           </View>
 
           <View style={[styles.pillarCard, { borderTopColor: readinessColor }]}>
-            <Text style={styles.pillarLabel}>READINESS</Text>
-            <Text style={styles.pillarQuestion}>How ready are you for outside capital?</Text>
+            <Text style={styles.pillarLabel}>{t(language, 'financialAssessmentReadinessPillarLabel')}</Text>
+            <Text style={styles.pillarQuestion}>{t(language, 'financialAssessmentReadinessPillarQuestion')}</Text>
             <Text style={[styles.pillarValue, { color: readinessColor }]}>{risk.score}/100</Text>
             <Text style={styles.pillarDetail} numberOfLines={2}>{RISK_BAND_STYLE[risk.band].emoji} {RISK_BAND_STYLE[risk.band].label}</Text>
           </View>
@@ -408,7 +423,7 @@ export default function FinancialAssessmentScreen() {
             the same moment. One score, shown consistently everywhere. */}
         <View style={[styles.healthCard, { borderLeftColor: getHealthColor(risk.score) }]}>
           <View style={styles.healthHeader}>
-            <Text style={styles.healthLabel}>Quad360 Financial Health</Text>
+            <Text style={styles.healthLabel}>{t(language, 'financialAssessmentHealthCardTitle')}</Text>
             <View style={[styles.healthBadge, { backgroundColor: getHealthColor(risk.score) + '22' }]}>
               <Text style={[styles.healthScore, { color: getHealthColor(risk.score) }]}>
                 {risk.score}/100 — {risk.band}
@@ -423,10 +438,10 @@ export default function FinancialAssessmentScreen() {
             />
             <Text style={styles.healthDescription}>
               {risk.band === 'Critical' || risk.band === 'Weak'
-                ? 'Immediate action required to improve financial health'
+                ? t(language, 'financialAssessmentHealthDescCriticalText')
                 : risk.band === 'Moderate'
-                ? 'Address key issues to prevent deterioration'
-                : 'Business in good financial health'}
+                ? t(language, 'financialAssessmentHealthDescModerateText')
+                : t(language, 'financialAssessmentHealthDescGoodText')}
             </Text>
           </View>
 
@@ -437,7 +452,7 @@ export default function FinancialAssessmentScreen() {
               and financing readiness), with a real Output per dimension
               instead of just a status dot. Kept to one structure instead
               of two overlapping ones. */}
-          <Text style={styles.healthSeeMoreText}>See what's driving this score in the Business Health Report and 8-Dimension Diagnosis below ↓</Text>
+          <Text style={styles.healthSeeMoreText}>{t(language, 'financialAssessmentHealthSeeMoreText')}</Text>
         </View>
 
         {/* "Your Business Health Report" -- the one headline finding the
@@ -463,15 +478,15 @@ export default function FinancialAssessmentScreen() {
         <View style={styles.section}>
           <View style={styles.titleIconRow}>
             <Icon name="layers" size={14} color={Colors.textPrimary} />
-            <Text style={styles.sectionTitle}>The 8-Dimension Diagnosis</Text>
+            <Text style={styles.sectionTitle}>{t(language, 'financialAssessmentDimensionsSectionTitle')}</Text>
           </View>
           <Text style={styles.dimensionsIntro}>
-            Not just numbers — what they mean for the business, why it matters, and what to do next. Tap a dimension for the full picture.
+            {t(language, 'financialAssessmentDimensionsIntroText')}
           </Text>
           {diagnosticDimensions.map(dim => {
             const isOpen = expandedDimension === dim.key;
             const color = dim.status === 'info' ? Colors.textMuted : categoryStatusColor(dim.status);
-            const badgeWord = dim.status === 'info' ? 'Info' : categoryStatusLabel(dim.status);
+            const badgeWord = dim.status === 'info' ? t(language, 'financialAssessmentDimensionInfoBadgeLabel') : categoryStatusLabel(dim.status);
             // Computed once per dimension (was filtered twice below -- once
             // for the length check, once for the map over the same result).
             const extraOutputs = dim.outputs.filter(o => !dim.narrative?.metrics.some(mt => mt.value === o.value));
@@ -527,13 +542,13 @@ export default function FinancialAssessmentScreen() {
                                 </View>
                               ))}
                             </View>
-                            <Text style={styles.narrativeSectionLabel}>What this means</Text>
+                            <Text style={styles.narrativeSectionLabel}>{t(language, 'financialAssessmentWhatThisMeansLabel')}</Text>
                             <Text style={styles.narrativeText}>{dim.narrative.whatThisMeans}</Text>
-                            <Text style={styles.narrativeSectionLabel}>Why it matters</Text>
+                            <Text style={styles.narrativeSectionLabel}>{t(language, 'financialAssessmentWhyItMattersLabel')}</Text>
                             <Text style={styles.narrativeText}>{dim.narrative.whyItMatters}</Text>
                             {dim.narrative.investigate.length > 0 && (
                               <View style={styles.investigateBox}>
-                                <Text style={styles.narrativeSectionLabel}>What you can investigate</Text>
+                                <Text style={styles.narrativeSectionLabel}>{t(language, 'financialAssessmentWhatYouCanInvestigateLabel')}</Text>
                                 {dim.narrative.investigate.map((q, i) => (
                                   <Text key={i} style={styles.investigateItem}>• {q}</Text>
                                 ))}
@@ -541,8 +556,8 @@ export default function FinancialAssessmentScreen() {
                             )}
                           </>
                         )}
-                        <Text style={styles.narrativeSectionLabel}>Recommended next steps</Text>
-                        <Text style={styles.reportStepsHint}>Tap a step to go do it.</Text>
+                        <Text style={styles.narrativeSectionLabel}>{t(language, 'financialAssessmentRecommendedNextStepsLabel')}</Text>
+                        <Text style={styles.reportStepsHint}>{t(language, 'financialAssessmentTapStepHintText')}</Text>
                         {dim.narrative.recommendedSteps.map((step, i) => (
                           step.screen ? (
                             <TouchableOpacity
@@ -569,15 +584,15 @@ export default function FinancialAssessmentScreen() {
                             <View style={styles.dimensionGoalBox}>
                               {tracked ? (
                                 <>
-                                  <Text style={styles.narrativeSectionLabel}>Tracking this as a goal</Text>
+                                  <Text style={styles.narrativeSectionLabel}>{t(language, 'financialAssessmentTrackingAsGoalLabel')}</Text>
                                   <Text style={styles.narrativeText}>
-                                    "{tracked.title}" is {Math.round(tracked.progress)}% there -- {GOAL_STATUS_LABEL[tracked.status]}.
+                                    "{tracked.title}" is {Math.round(tracked.progress)}% there -- {t(language, GOAL_STATUS_LABEL[tracked.status])}.
                                   </Text>
-                                  <NextStepLink text="View or adjust this goal" onPress={() => navigate('goals', { goalId: tracked.id })} />
+                                  <NextStepLink text={t(language, 'financialAssessmentViewAdjustGoalLinkText')} onPress={() => navigate('goals', { goalId: tracked.id })} />
                                 </>
                               ) : (
                                 <NextStepLink
-                                  text="Set this up as a goal"
+                                  text={t(language, 'financialAssessmentSetUpGoalLinkText')}
                                   onPress={() => navigate('goals', { goalType: dim.narrative!.suggestedGoalType! })}
                                 />
                               )}
@@ -596,7 +611,7 @@ export default function FinancialAssessmentScreen() {
                         undifferentiated tab. */}
                     {dim.launcherOptions && dim.launcherOptions.length > 0 && (
                       <>
-                        <Text style={styles.narrativeSectionLabel}>What kind of decision?</Text>
+                        <Text style={styles.narrativeSectionLabel}>{t(language, 'financialAssessmentWhatKindOfDecisionLabel')}</Text>
                         {dim.launcherOptions.map((step, i) => (
                           <TouchableOpacity
                             key={i}
@@ -617,7 +632,7 @@ export default function FinancialAssessmentScreen() {
                         Bank balance) are skipped here rather than printed
                         twice in one card. */}
                     {extraOutputs.length > 0 && (
-                      <Text style={styles.narrativeSectionLabel}>{dim.narrative ? 'More detail' : 'The numbers'}</Text>
+                      <Text style={styles.narrativeSectionLabel}>{dim.narrative ? t(language, 'financialAssessmentMoreDetailLabel') : t(language, 'financialAssessmentTheNumbersLabel')}</Text>
                     )}
                     {extraOutputs.map((o, i) => (
                       <View key={i} style={styles.dimensionOutputRow}>
@@ -628,7 +643,7 @@ export default function FinancialAssessmentScreen() {
 
                     {dim.relatedProblems.length > 0 && (
                       <View style={styles.dimensionRelatedBox}>
-                        <Text style={styles.dimensionRelatedTitle}>Flagged in Early Warning Signals below:</Text>
+                        <Text style={styles.dimensionRelatedTitle}>{t(language, 'financialAssessmentFlaggedBelowLabel')}</Text>
                         {dim.relatedProblems.map((p, i) => (
                           <Text key={i} style={styles.dimensionRelatedItem}>• {p}</Text>
                         ))}
@@ -684,7 +699,7 @@ export default function FinancialAssessmentScreen() {
           <View style={styles.resolvedCard}>
             <View style={styles.titleIconRow}>
               <Icon name="check-circle" size={15} color={Colors.income} />
-              <Text style={styles.resolvedTitle}>Resolved Since Last Check</Text>
+              <Text style={styles.resolvedTitle}>{t(language, 'financialAssessmentResolvedSinceLastCheckTitle')}</Text>
             </View>
             {resolvedDiagnoses.map((r, i) => (
               <Text key={i} style={styles.resolvedItemText}>{r.problem}</Text>
@@ -697,10 +712,10 @@ export default function FinancialAssessmentScreen() {
           <View style={styles.diagnosisHeader}>
             <View style={styles.titleIconRow}>
               <Icon name="alert-octagon" size={14} color={Colors.expense} />
-              <Text style={styles.sectionTitle}>Early Warning Signals ({diagnosis.diagnoses.length})</Text>
+              <Text style={styles.sectionTitle}>{t(language, 'financialAssessmentEarlyWarningSignalsLabel')} ({diagnosis.diagnoses.length})</Text>
             </View>
             {diagnosis.diagnoses.length > 0 && (
-              <Text style={styles.diagnosisCount}>{selectedDiagnosis + 1} of {diagnosis.diagnoses.length}</Text>
+              <Text style={styles.diagnosisCount}>{selectedDiagnosis + 1} {t(language, 'financialAssessmentOfLabel')} {diagnosis.diagnoses.length}</Text>
             )}
           </View>
 
@@ -717,7 +732,7 @@ export default function FinancialAssessmentScreen() {
                   </Text>
                   <View style={styles.severityBadge}>
                     <Text style={[styles.severityText, { color: getSeverityColor(selectedDiagnosisItem.severity) }]}>
-                      {selectedDiagnosisItem.severity.toUpperCase()}
+                      {t(language, SEVERITY_LABEL_KEY[selectedDiagnosisItem.severity] ?? 'financialAssessmentSeverityCritical').toUpperCase()}
                     </Text>
                   </View>
                 </View>
@@ -735,35 +750,35 @@ export default function FinancialAssessmentScreen() {
                 </View>
               )}
 
-              <Text style={styles.diagnosisLabel}>Root Cause</Text>
+              <Text style={styles.diagnosisLabel}>{t(language, 'financialAssessmentRootCauseLabel')}</Text>
               <Text style={styles.diagnosisText}>
                 {selectedDiagnosisItem.rootCause}
               </Text>
 
               {selectedDiagnosisItem.keyDriver && (
                 <>
-                  <Text style={styles.diagnosisLabel}>Key Driver</Text>
+                  <Text style={styles.diagnosisLabel}>{t(language, 'financialAssessmentKeyDriverLabel')}</Text>
                   <Text style={styles.diagnosisText}>
                     {selectedDiagnosisItem.keyDriver}
                   </Text>
                 </>
               )}
 
-              <Text style={styles.diagnosisLabel}>Impact</Text>
+              <Text style={styles.diagnosisLabel}>{t(language, 'financialAssessmentImpactLabel')}</Text>
               <Text style={styles.diagnosisText}>
                 {selectedDiagnosisItem.impact}
               </Text>
 
               {selectedDiagnosisItem.trigger && (
                 <>
-                  <Text style={styles.diagnosisLabel}>Trigger to Watch</Text>
+                  <Text style={styles.diagnosisLabel}>{t(language, 'financialAssessmentTriggerToWatchLabel')}</Text>
                   <Text style={[styles.diagnosisText, { color: Colors.warning }]}>
                     {selectedDiagnosisItem.trigger}
                   </Text>
                 </>
               )}
 
-              <Text style={styles.diagnosisLabel}>Opportunity</Text>
+              <Text style={styles.diagnosisLabel}>{t(language, 'financialAssessmentOpportunityLabel')}</Text>
               <Text style={[styles.diagnosisText, { color: Colors.income, fontWeight: '600' }]}>
                 → {selectedDiagnosisItem.opportunity}
               </Text>
@@ -776,7 +791,7 @@ export default function FinancialAssessmentScreen() {
                   impact of feasible changes" promise. */}
               {selectedDiagnosisItem.investigate && selectedDiagnosisItem.investigate!.length > 0 && (
                 <View style={styles.investigateBox}>
-                  <Text style={styles.diagnosisLabel}>What you can investigate</Text>
+                  <Text style={styles.diagnosisLabel}>{t(language, 'financialAssessmentWhatYouCanInvestigateLabel')}</Text>
                   {selectedDiagnosisItem.investigate!.map((q, i) => (
                     <Text key={i} style={styles.investigateItem}>• {q}</Text>
                   ))}
@@ -793,7 +808,7 @@ export default function FinancialAssessmentScreen() {
                 const followUpColor = followUp.kind === 'improving' ? Colors.income : followUp.kind === 'worsening' ? Colors.expense : Colors.textMuted;
                 return (
                   <>
-                    <Text style={styles.diagnosisLabel}>Follow-up</Text>
+                    <Text style={styles.diagnosisLabel}>{t(language, 'financialAssessmentFollowUpLabel')}</Text>
                     <Text style={[styles.diagnosisText, { color: followUpColor }]}>
                       {followUp.kind === 'improving' ? '↓ ' : followUp.kind === 'worsening' ? '↑ ' : followUp.kind === 'new' ? '🆕 ' : '→ '}{followUp.text}
                     </Text>
@@ -812,15 +827,15 @@ export default function FinancialAssessmentScreen() {
               {dismissedIds.includes(selectedDiagnosisItem.id) ? (
                 <View style={styles.dismissedRow}>
                   <Icon name="check-circle" size={13} color={Colors.textMuted} />
-                  <Text style={styles.dismissedText}>Marked as intentional — not counted in "fix first"</Text>
+                  <Text style={styles.dismissedText}>{t(language, 'financialAssessmentMarkedIntentionalText')}</Text>
                   <TouchableOpacity onPress={toggleDismissSelected}>
-                    <Text style={styles.undoDismissText}>Undo</Text>
+                    <Text style={styles.undoDismissText}>{t(language, 'financialAssessmentUndoBtnText')}</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
                 <TouchableOpacity style={styles.markIntentionalBtn} onPress={toggleDismissSelected}>
                   <Icon name="check-circle" size={13} color={Colors.textMuted} />
-                  <Text style={styles.markIntentionalText}>This is intentional, not a problem</Text>
+                  <Text style={styles.markIntentionalText}>{t(language, 'financialAssessmentMarkIntentionalBtnText')}</Text>
                 </TouchableOpacity>
               )}
 
@@ -831,14 +846,14 @@ export default function FinancialAssessmentScreen() {
                     onPress={() => setSelectedDiagnosis(Math.max(0, selectedDiagnosis - 1))}
                     disabled={selectedDiagnosis === 0}
                   >
-                    <Text style={styles.navButtonText}>← Previous</Text>
+                    <Text style={styles.navButtonText}>{t(language, 'financialAssessmentPreviousBtnText')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.navButton, selectedDiagnosis === diagnosis.diagnoses.length - 1 && styles.navButtonDisabled]}
                     onPress={() => setSelectedDiagnosis(Math.min(diagnosis.diagnoses.length - 1, selectedDiagnosis + 1))}
                     disabled={selectedDiagnosis === diagnosis.diagnoses.length - 1}
                   >
-                    <Text style={styles.navButtonText}>Next →</Text>
+                    <Text style={styles.navButtonText}>{t(language, 'financialAssessmentNextBtnText')}</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -847,9 +862,9 @@ export default function FinancialAssessmentScreen() {
             <View style={styles.noIssuesBox}>
               <View style={styles.titleIconRow}>
                 <Icon name="check-circle" size={16} color={Colors.income} />
-                <Text style={styles.noIssuesText}>No major issues identified!</Text>
+                <Text style={styles.noIssuesText}>{t(language, 'financialAssessmentNoMajorIssuesText')}</Text>
               </View>
-              <Text style={styles.noIssuesSubtext}>Your finances are in good shape.</Text>
+              <Text style={styles.noIssuesSubtext}>{t(language, 'financialAssessmentFinancesGoodShapeText')}</Text>
             </View>
           )}
         </View>
@@ -858,14 +873,14 @@ export default function FinancialAssessmentScreen() {
         <View style={styles.section}>
           <View style={styles.titleIconRow}>
             <Icon name="zap" size={14} color={Colors.textPrimary} />
-            <Text style={styles.sectionTitle}>Recommended Actions</Text>
+            <Text style={styles.sectionTitle}>{t(language, 'financialAssessmentRecommendedActionsTitle')}</Text>
           </View>
 
           {actionPlan.immediateActions.length > 0 && (
             <View style={styles.actionGroup}>
               <View style={styles.titleIconRow}>
                 <Icon name="alert-triangle" size={12} color={Colors.textMuted} />
-                <Text style={styles.actionGroupTitle}>Do This Week</Text>
+                <Text style={styles.actionGroupTitle}>{t(language, 'financialAssessmentDoThisWeekLabel')}</Text>
               </View>
               {actionPlan.immediateActions.slice(0, 2).map((action, idx) => (
                 <TouchableOpacity
@@ -877,7 +892,7 @@ export default function FinancialAssessmentScreen() {
                     <Text style={styles.actionTitle}>{action.title}</Text>
                     <Text style={styles.actionDescription}>{action.description}</Text>
                     <Text style={[styles.actionImpact, { color: action.impactType === 'revenue' ? Colors.income : Colors.expense }]}>
-                      Expected impact: +{formatCurrency(action.expectedImpact, settings.currency)}
+                      {t(language, 'financialAssessmentExpectedImpactLabel')}: +{formatCurrency(action.expectedImpact, settings.currency)}
                     </Text>
                   </View>
                   <Text style={styles.actionArrow}>→</Text>
@@ -890,7 +905,7 @@ export default function FinancialAssessmentScreen() {
             <View style={styles.actionGroup}>
               <View style={styles.titleIconRow}>
                 <Icon name="calendar" size={12} color={Colors.textMuted} />
-                <Text style={styles.actionGroupTitle}>This Month</Text>
+                <Text style={styles.actionGroupTitle}>{t(language, 'thisMonthLabel')}</Text>
               </View>
               {actionPlan.shortTermActions.slice(0, 2).map((action, idx) => (
                 <TouchableOpacity
@@ -901,7 +916,7 @@ export default function FinancialAssessmentScreen() {
                   <View style={styles.actionCardContent}>
                     <Text style={styles.actionTitle}>{action.title}</Text>
                     <Text style={styles.actionImpact}>
-                      Expected impact: +{formatCurrency(action.expectedImpact, settings.currency)}
+                      {t(language, 'financialAssessmentExpectedImpactLabel')}: +{formatCurrency(action.expectedImpact, settings.currency)}
                     </Text>
                   </View>
                   <Text style={styles.actionArrow}>→</Text>
@@ -915,19 +930,19 @@ export default function FinancialAssessmentScreen() {
         <View style={styles.impactSummary}>
           <View style={styles.titleIconRow}>
             <Icon name="dollar-sign" size={14} color={Colors.textPrimary} />
-            <Text style={styles.impactTitle}>Total Potential Impact</Text>
+            <Text style={styles.impactTitle}>{t(language, 'financialAssessmentTotalPotentialImpactTitle')}</Text>
           </View>
           <View style={styles.impactRow}>
             <View style={styles.impactBox}>
-              <Text style={styles.impactLabel}>Revenue</Text>
+              <Text style={styles.impactLabel}>{t(language, 'revenueLabel')}</Text>
               <Text style={styles.impactValue}>{formatCurrency(actionPlan.estimatedCombinedImpact.revenue, settings.currency)}</Text>
             </View>
             <View style={styles.impactBox}>
-              <Text style={styles.impactLabel}>Savings</Text>
+              <Text style={styles.impactLabel}>{t(language, 'financialAssessmentSavingsLabel')}</Text>
               <Text style={styles.impactValue}>{formatCurrency(actionPlan.estimatedCombinedImpact.expenseReduction, settings.currency)}</Text>
             </View>
             <View style={styles.impactBox}>
-              <Text style={styles.impactLabel}>Cash</Text>
+              <Text style={styles.impactLabel}>{t(language, 'cashWord')}</Text>
               <Text style={styles.impactValue}>{formatCurrency(actionPlan.estimatedCombinedImpact.cashImprovement, settings.currency)}</Text>
             </View>
           </View>
@@ -935,7 +950,7 @@ export default function FinancialAssessmentScreen() {
             style={styles.actionPlanButton}
             onPress={() => setCurrentScreen('action-tracker')}
           >
-            <Text style={styles.actionPlanButtonText}>View Full Action Plan →</Text>
+            <Text style={styles.actionPlanButtonText}>{t(language, 'financialAssessmentViewFullActionPlanText')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.budgetButton}
@@ -943,7 +958,7 @@ export default function FinancialAssessmentScreen() {
           >
             <View style={styles.titleIconRow}>
               <Icon name="bar-chart-2" size={13} color={Colors.textPrimary} />
-              <Text style={styles.budgetButtonText}>Turn this into a budget →</Text>
+              <Text style={styles.budgetButtonText}>{t(language, 'financialAssessmentTurnIntoBudgetText')}</Text>
             </View>
           </TouchableOpacity>
         </View>

@@ -28,11 +28,16 @@
  *   stockVelocity.ts's own comment already flags. A business that logs most
  *   sales manually will see little or nothing here, which is the honest
  *   answer, not a fabricated trend.
+ * - A Checkout Returns refund (tagged inventoryItemId/unitsSold, see
+ *   addStockAdjustment) nets back out of whichever window it actually
+ *   happened in -- average cost per unit is left untouched by a return,
+ *   since it's a per-unit property of the product, not a volume figure.
  */
 import { InventoryItem, Transaction } from '../types';
 import { localDateStr } from './localDate';
 import { latestTransactionDate } from './finance';
 import { pctChange } from './cashFlowHealth';
+import { REFUND_CATEGORY } from './salesMix';
 
 export type ProductPriceTrendPattern =
     | 'cost-inflation-squeeze' // cost rising faster than price -- margin being eaten
@@ -98,10 +103,22 @@ export function computeProductPriceTrends(
     // long). Mirrors the exact same matching rule as before: a sale with
     // inventoryItemId is keyed by that id; an older sale without one falls
     // back to its exact `Sale: {name}` description.
+    //
+    // A tagged Checkout Returns refund (expense, REFUND_CATEGORY,
+    // inventoryItemId set -- see addStockAdjustment, OptimizedContexts.tsx)
+    // is grouped in here too, by its own date -- a return doesn't belong to
+    // the window the original sale was in, it belongs to the window it
+    // actually happened in. isRefund below is what tells summarizeWindow to
+    // net it out (negative) instead of adding it like a sale. Always
+    // inventoryItemId-tagged (never the description fallback): Checkout
+    // Returns only applies to inventory-linked sales.
     const byItemId = new Map<string, Transaction[]>();
     const byDescription = new Map<string, Transaction[]>();
     for (const t of transactions) {
-        if (t.type !== 'income' || t.transactionCategory !== 'sale' || t.date < priorStartStr) continue;
+        if (t.date < priorStartStr) continue;
+        const isSale = t.type === 'income' && t.transactionCategory === 'sale';
+        const isRefund = t.type === 'expense' && t.category === REFUND_CATEGORY && !!t.inventoryItemId;
+        if (!isSale && !isRefund) continue;
         const key = t.inventoryItemId ?? t.description;
         const map = t.inventoryItemId ? byItemId : byDescription;
         const bucket = map.get(key);
@@ -122,8 +139,16 @@ export function computeProductPriceTrends(
         if (currentWindow.length === 0 && priorWindow.length === 0) continue; // nothing to say about this item
 
         const summarizeWindow = (window: Transaction[]) => {
-            const units = window.reduce((sum, t) => sum + (t.unitsSold ?? 0), 0);
-            const revenue = window.reduce((sum, t) => sum + (t.amount ?? 0), 0);
+            // +1 for a sale, -1 for a tagged refund -- nets a return back
+            // out of this window's revenue/volume instead of leaving the
+            // original sale counted in full forever. Floored at 0 rather
+            // than allowed to go negative: a window that only contains a
+            // refund for a prior window's sale has zero REAL sales of its
+            // own, not "-2 units sold," which wouldn't mean anything to
+            // read in a units-sold figure.
+            const sign = (t: Transaction) => (t.type === 'income' ? 1 : -1);
+            const units = Math.max(0, window.reduce((sum, t) => sum + sign(t) * (t.unitsSold ?? 0), 0));
+            const revenue = Math.max(0, window.reduce((sum, t) => sum + sign(t) * (t.amount ?? 0), 0));
             const avgSellingPrice = units > 0 ? revenue / units : null;
 
             const knownCost = window.filter(t => t.costOfGoodsSold != null);

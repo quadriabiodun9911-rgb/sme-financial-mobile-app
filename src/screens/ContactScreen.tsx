@@ -12,9 +12,10 @@ import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Icon from '../components/ui/Icon';
 import { showAlert } from '../utils/webAlert';
+import { t } from '../utils/i18n';
 
 export default function ContactScreen() {
-    const { navigate } = useApp();
+    const { navigate, language } = useApp() as ReturnType<typeof useApp>;
 
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -30,7 +31,7 @@ export default function ContactScreen() {
     // sent" confirmation for a form that goes nowhere.
     const sendMessage = () => {
         if (!name.trim() || !message.trim()) {
-            showAlert('Missing info', 'Please add your name and a message before sending.');
+            showAlert(t(language, 'missingInfoTitle'), t(language, 'addNameAndMessageMsg'));
             return;
         }
         const subject = encodeURIComponent(`Message from ${name.trim()}`);
@@ -49,24 +50,24 @@ export default function ContactScreen() {
                     </TouchableOpacity>
                     <View style={s.navActions}>
                         <TouchableOpacity onPress={goLogin} style={s.navLoginBtn}>
-                            <Text style={s.navLoginText}>Log In</Text>
+                            <Text style={s.navLoginText}>{t(language, 'navLogInBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={goSignup} style={s.navSignupBtn}>
-                            <Text style={s.navSignupText}>Sign Up</Text>
+                            <Text style={s.navSignupText}>{t(language, 'navSignUpBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
 
                 <TouchableOpacity onPress={goLanding} style={s.backLink}>
                     <Icon name="arrow-left" size={13} color={Colors.textMuted} />
-                    <Text style={s.backLinkText}>Back to home</Text>
+                    <Text style={s.backLinkText}>{t(language, 'backToHomeLink')}</Text>
                 </TouchableOpacity>
 
                 <View style={s.hero}>
                     <View style={s.iconBadge}>
                         <Icon name="message-circle" size={26} color={Colors.primary} />
                     </View>
-                    <Text style={s.heading}>Contact Us</Text>
+                    <Text style={s.heading}>{t(language, 'contactUsTitle')}</Text>
                     <Text style={s.subtext}>
                         Questions about Quad360 — as an SME or a lender? Reach us directly and we'll respond by email.
                     </Text>
@@ -80,12 +81,12 @@ export default function ContactScreen() {
                 </View>
 
                 <View style={s.formCard}>
-                    <Text style={s.formTitle}>Send a Message</Text>
+                    <Text style={s.formTitle}>{t(language, 'sendAMessageTitle')}</Text>
                     <Text style={s.formSubtitle}>
                         Fill in the form below — it opens in your email app with everything pre-filled, ready to send.
                     </Text>
 
-                    <Text style={s.formLabel}>Name</Text>
+                    <Text style={s.formLabel}>{t(language, 'nameLabel')}</Text>
                     <TextInput
                         style={s.formInput}
                         value={name}
@@ -94,7 +95,7 @@ export default function ContactScreen() {
                         placeholderTextColor={Colors.textMuted}
                     />
 
-                    <Text style={s.formLabel}>Email (optional)</Text>
+                    <Text style={s.formLabel}>{t(language, 'emailOptionalLabel')}</Text>
                     <TextInput
                         style={s.formInput}
                         value={email}
@@ -105,7 +106,7 @@ export default function ContactScreen() {
                         autoCapitalize="none"
                     />
 
-                    <Text style={s.formLabel}>Message</Text>
+                    <Text style={s.formLabel}>{t(language, 'messageLabel')}</Text>
                     <TextInput
                         style={[s.formInput, s.formTextarea]}
                         value={message}
@@ -117,7 +118,7 @@ export default function ContactScreen() {
                     />
 
                     <TouchableOpacity onPress={sendMessage} style={s.submitBtn}>
-                        <Text style={s.submitText}>Send Message →</Text>
+                        <Text style={s.submitText}>{t(language, 'sendMessageBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             </ScrollView>

@@ -30,7 +30,13 @@ import { computeLoanOffer } from '../utils/loanOfferComparison';
 import { bandRevenue, loadMyPipelineListings, publishPipelineListing, revokePipelineListing } from '../utils/financingPipeline';
 import { FinancingProduct, FinancingProductType, LenderType, PipelineListing } from '../types';
 import { LENDING_DECISION_DISCLAIMER } from '../utils/legalDisclaimers';
+import { t, TranslationKey, Language } from '../utils/i18n';
 
+// Kept as plain English -- this is sent as a data payload value to
+// publishPipelineListing (the "sector" field lenders see stored against a
+// listing), not rendered as UI chrome. INDUSTRY_LABEL_KEY below is the
+// parallel, display-only lookup used wherever this is actually shown on
+// screen.
 const INDUSTRY_LABEL: Record<string, string> = {
     general: 'General Business',
     retail: 'Retail',
@@ -39,20 +45,28 @@ const INDUSTRY_LABEL: Record<string, string> = {
     'professional-services': 'Professional Services',
 };
 
-const VERDICT_STYLE: Record<FinancingFitVerdict, { label: string; color: string }> = {
-    strong: { label: 'Strong fit', color: Colors.income },
-    moderate: { label: 'Moderate fit', color: Colors.warning },
-    weak: { label: 'Weak fit', color: '#fb923c' },
-    not_eligible: { label: 'Not eligible yet', color: Colors.expense },
+const INDUSTRY_LABEL_KEY: Record<string, TranslationKey> = {
+    general: 'financingIndustryGeneralLabel',
+    retail: 'financingIndustryRetailLabel',
+    'food-service': 'financingIndustryFoodServiceLabel',
+    manufacturing: 'financingIndustryManufacturingLabel',
+    'professional-services': 'financingIndustryProfessionalServicesLabel',
 };
 
-const PRODUCT_TYPE_LABEL: Record<FinancingProductType, string> = {
-    asset_financing: 'Asset Financing',
-    working_capital: 'Working Capital',
-    invoice_financing: 'Invoice Financing',
-    trade_finance: 'Trade Finance',
-    term_loan: 'Term Loan',
-    overdraft: 'Overdraft Facility',
+const VERDICT_STYLE: Record<FinancingFitVerdict, { labelKey: TranslationKey; color: string }> = {
+    strong: { labelKey: 'financingVerdictStrongFitLabel', color: Colors.income },
+    moderate: { labelKey: 'financingVerdictModerateFitLabel', color: Colors.warning },
+    weak: { labelKey: 'financingVerdictWeakFitLabel', color: '#fb923c' },
+    not_eligible: { labelKey: 'financingVerdictNotEligibleYetLabel', color: Colors.expense },
+};
+
+const PRODUCT_TYPE_LABEL: Record<FinancingProductType, TranslationKey> = {
+    asset_financing: 'financingTypeAssetFinancing',
+    working_capital: 'financingTypeWorkingCapital',
+    invoice_financing: 'financingTypeInvoiceFinancing',
+    trade_finance: 'financingTypeTradeFinance',
+    term_loan: 'financingTypeTermLoan',
+    overdraft: 'financingTypeOverdraftFacility',
 };
 
 const LENDER_TYPE_ICON: Record<LenderType, IconName> = {
@@ -83,31 +97,37 @@ const LENDER_TYPE_LABEL: Record<LenderType, string> = {
 // across every financing type, not one particular structure).
 interface FinancingCategory {
     id: string;
+    // Kept as plain English -- used to build the "specialized" disclosure
+    // sentence below (an explanatory paragraph with the category name
+    // embedded mid-sentence, left untranslated; see that render site's
+    // comment). `labelKey` is the translated chrome display used for the
+    // category tile and the results-screen title.
     label: string;
+    labelKey: TranslationKey;
     icon: IconName;
     productTypes: FinancingProductType[];
     specialized?: boolean;
 }
 
 const CATEGORIES: FinancingCategory[] = [
-    { id: 'working_capital',      label: 'Working Capital',        icon: 'repeat',        productTypes: ['working_capital'] },
-    { id: 'asset_equipment',      label: 'Asset & Equipment',      icon: 'tool',          productTypes: ['asset_financing'] },
-    { id: 'invoice_finance',      label: 'Invoice Finance',        icon: 'file-text',     productTypes: ['invoice_financing'] },
-    { id: 'trade_export',         label: 'Trade & Export',         icon: 'globe',         productTypes: ['trade_finance'] },
-    { id: 'agriculture',          label: 'Agriculture',            icon: 'package',       productTypes: ['working_capital', 'asset_financing'], specialized: true },
-    { id: 'manufacturing',        label: 'Manufacturing',          icon: 'settings',      productTypes: ['asset_financing', 'working_capital', 'term_loan'] },
-    { id: 'expansion',            label: 'Expansion',              icon: 'trending-up',   productTypes: ['term_loan', 'working_capital'] },
-    { id: 'energy_solar',         label: 'Energy & Solar',         icon: 'sun',           productTypes: ['asset_financing', 'term_loan'], specialized: true },
-    { id: 'purchase_order',       label: 'Purchase Order',         icon: 'shopping-cart', productTypes: ['trade_finance', 'invoice_financing'], specialized: true },
-    { id: 'women_youth',          label: 'Women & Youth Business', icon: 'users',         productTypes: [], specialized: true },
-    { id: 'startup_innovation',   label: 'Startup / Innovation',   icon: 'zap',           productTypes: ['term_loan', 'working_capital'], specialized: true },
-    { id: 'green_climate',        label: 'Green / Climate Finance', icon: 'wind',         productTypes: ['asset_financing', 'term_loan'], specialized: true },
+    { id: 'working_capital',      label: 'Working Capital',        labelKey: 'financingTypeWorkingCapital',              icon: 'repeat',        productTypes: ['working_capital'] },
+    { id: 'asset_equipment',      label: 'Asset & Equipment',      labelKey: 'financingCategoryAssetEquipmentLabel',     icon: 'tool',          productTypes: ['asset_financing'] },
+    { id: 'invoice_finance',      label: 'Invoice Finance',        labelKey: 'financingCategoryInvoiceFinanceLabel',     icon: 'file-text',     productTypes: ['invoice_financing'] },
+    { id: 'trade_export',         label: 'Trade & Export',         labelKey: 'financingCategoryTradeExportLabel',        icon: 'globe',         productTypes: ['trade_finance'] },
+    { id: 'agriculture',          label: 'Agriculture',            labelKey: 'financingCategoryAgricultureLabel',        icon: 'package',       productTypes: ['working_capital', 'asset_financing'], specialized: true },
+    { id: 'manufacturing',        label: 'Manufacturing',          labelKey: 'financingIndustryManufacturingLabel',      icon: 'settings',      productTypes: ['asset_financing', 'working_capital', 'term_loan'] },
+    { id: 'expansion',            label: 'Expansion',              labelKey: 'financingCategoryExpansionLabel',          icon: 'trending-up',   productTypes: ['term_loan', 'working_capital'] },
+    { id: 'energy_solar',         label: 'Energy & Solar',         labelKey: 'financingCategoryEnergySolarLabel',        icon: 'sun',           productTypes: ['asset_financing', 'term_loan'], specialized: true },
+    { id: 'purchase_order',       label: 'Purchase Order',         labelKey: 'financingCategoryPurchaseOrderLabel',      icon: 'shopping-cart', productTypes: ['trade_finance', 'invoice_financing'], specialized: true },
+    { id: 'women_youth',          label: 'Women & Youth Business', labelKey: 'financingCategoryWomenYouthBusinessLabel', icon: 'users',         productTypes: [], specialized: true },
+    { id: 'startup_innovation',   label: 'Startup / Innovation',   labelKey: 'financingCategoryStartupInnovationLabel',  icon: 'zap',           productTypes: ['term_loan', 'working_capital'], specialized: true },
+    { id: 'green_climate',        label: 'Green / Climate Finance', labelKey: 'financingCategoryGreenClimateFinanceLabel', icon: 'wind',           productTypes: ['asset_financing', 'term_loan'], specialized: true },
     // "Refinancing existing debt" and "emergency liquidity" are real
     // reasons a business needs capital that don't fit any category above
     // (those are mostly industry verticals or a specific asset/structure) --
     // added so "why do you need this money" has an honest answer for both.
-    { id: 'refinancing',          label: 'Refinancing',            icon: 'refresh-cw',    productTypes: CAPITAL_PURPOSE_PRODUCT_TYPES.refinancing },
-    { id: 'emergency_liquidity',  label: 'Emergency Liquidity',     icon: 'alert-circle',  productTypes: CAPITAL_PURPOSE_PRODUCT_TYPES.emergency },
+    { id: 'refinancing',          label: 'Refinancing',            labelKey: 'financingCategoryRefinancingLabel',        icon: 'refresh-cw',    productTypes: CAPITAL_PURPOSE_PRODUCT_TYPES.refinancing },
+    { id: 'emergency_liquidity',  label: 'Emergency Liquidity',     labelKey: 'financingCategoryEmergencyLiquidityLabel', icon: 'alert-circle',  productTypes: CAPITAL_PURPOSE_PRODUCT_TYPES.emergency },
 ];
 
 function fmtAmt(currency: string, n: number): string {
@@ -141,7 +161,7 @@ function buildIndicativeCost(product: FinancingProduct, requestedAmount: number 
     return { ...offer, principal, termMonths };
 }
 
-function CriterionRow({ label, status, businessValue, required, note }: { label: string; status: 'met' | 'unmet' | 'unknown'; businessValue: string; required: string; note?: string }) {
+function CriterionRow({ label, status, businessValue, required, note, language }: { label: string; status: 'met' | 'unmet' | 'unknown'; businessValue: string; required: string; note?: string; language: Language }) {
     const iconName = status === 'met' ? 'check' : status === 'unmet' ? 'alert-triangle' : 'help-circle';
     const color = status === 'met' ? Colors.income : status === 'unmet' ? Colors.expense : Colors.textMuted;
     return (
@@ -152,7 +172,7 @@ function CriterionRow({ label, status, businessValue, required, note }: { label:
             <View style={{ flex: 1 }}>
                 <Text style={s.criterionLabel}>{label}</Text>
                 <Text style={s.criterionDetail}>
-                    You: <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>{businessValue}</Text>  ·  Needs: {required}
+                    {t(language, 'financingMarketplaceYouLabel')} <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>{businessValue}</Text>  ·  {t(language, 'financingMarketplaceNeedsLabel')} {required}
                 </Text>
                 {note && <Text style={s.criterionNote}>{note}</Text>}
             </View>
@@ -160,7 +180,7 @@ function CriterionRow({ label, status, businessValue, required, note }: { label:
     );
 }
 
-function ProductCard({ result, currency, requestedAmount, expanded, onToggle }: { result: FinancingFitResult; currency: string; requestedAmount: number | undefined; expanded: boolean; onToggle: () => void }) {
+function ProductCard({ result, currency, requestedAmount, expanded, onToggle, language }: { result: FinancingFitResult; currency: string; requestedAmount: number | undefined; expanded: boolean; onToggle: () => void; language: Language }) {
     const { product } = result;
     const verdict = VERDICT_STYLE[result.verdict];
     const indicativeCost = useMemo(() => buildIndicativeCost(product, requestedAmount, currency), [product, requestedAmount, currency]);
@@ -169,8 +189,8 @@ function ProductCard({ result, currency, requestedAmount, expanded, onToggle }: 
             expanded={expanded}
             onToggle={onToggle}
             accentColor={verdict.color}
-            expandedHint="Tap to collapse ▲"
-            collapsedHint="Tap to see why ▼"
+            expandedHint={t(language, 'financingMarketplaceExpandedHint')}
+            collapsedHint={t(language, 'financingMarketplaceCollapsedHint')}
             header={
                 <>
                     <View style={s.productHeader}>
@@ -178,12 +198,12 @@ function ProductCard({ result, currency, requestedAmount, expanded, onToggle }: 
                             <Icon name={LENDER_TYPE_ICON[product.lenderType]} size={16} color={Colors.textMuted} />
                             <View style={{ marginLeft: 8, flex: 1 }}>
                                 <Text style={s.productName}>{product.productName}</Text>
-                                <Text style={s.productLender}>{product.lenderName} · {PRODUCT_TYPE_LABEL[product.productType]}</Text>
+                                <Text style={s.productLender}>{product.lenderName} · {t(language, PRODUCT_TYPE_LABEL[product.productType])}</Text>
                             </View>
                         </View>
                         <View style={[s.fitBadge, { backgroundColor: verdict.color + '22' }]}>
                             <Text style={[s.fitBadgeScore, { color: verdict.color }]}>{result.verdict === 'not_eligible' ? '—' : `${result.fitScore}%`}</Text>
-                            <Text style={[s.fitBadgeLabel, { color: verdict.color }]}>{verdict.label}</Text>
+                            <Text style={[s.fitBadgeLabel, { color: verdict.color }]}>{t(language, verdict.labelKey)}</Text>
                         </View>
                     </View>
 
@@ -205,13 +225,13 @@ function ProductCard({ result, currency, requestedAmount, expanded, onToggle }: 
                 </>
             }
         >
-            <Text style={s.criteriaTitle}>Why this fit score</Text>
-            {result.criteria.map((c, i) => <CriterionRow key={i} {...c} />)}
+            <Text style={s.criteriaTitle}>{t(language, 'financingMarketplaceWhyFitScoreTitle')}</Text>
+            {result.criteria.map((c, i) => <CriterionRow key={i} {...c} language={language} />)}
             {result.improvementTips.length > 0 && (
                 <View style={s.improveBox}>
-                    <Text style={s.improveTitle}>What would close the gap</Text>
-                    {result.improvementTips.map((t, i) => <Text key={i} style={s.improveTip}>• {t}</Text>)}
-                    <Text style={s.improveFootnote}>Fit updates automatically the next time you record transactions — no need to recheck manually.</Text>
+                    <Text style={s.improveTitle}>{t(language, 'financingMarketplaceWhatWouldCloseGapTitle')}</Text>
+                    {result.improvementTips.map((tip, i) => <Text key={i} style={s.improveTip}>• {tip}</Text>)}
+                    <Text style={s.improveFootnote}>{t(language, 'financingMarketplaceImproveFootnote')}</Text>
                 </View>
             )}
             {result.verdict === 'not_eligible' && (
@@ -221,7 +241,7 @@ function ProductCard({ result, currency, requestedAmount, expanded, onToggle }: 
             )}
             {result.economicNote && (
                 <View style={s.economicBox}>
-                    <Text style={s.economicTitle}>📊 Worth weighing</Text>
+                    <Text style={s.economicTitle}>{'📊 '}{t(language, 'financingMarketplaceWorthWeighingTitle')}</Text>
                     <Text style={s.economicNoteText}>{result.economicNote}</Text>
                 </View>
             )}
@@ -253,7 +273,7 @@ function FactorBar({ pct, color }: { pct: number; color: string }) {
 }
 
 export default function FinancingMarketplaceScreen() {
-    const { user, finance, transactions, loans, inventory, invoices, assets, settings, navigate, navParams, readinessHistory, userRole } = useApp();
+    const { user, finance, transactions, loans, inventory, invoices, assets, settings, navigate, navParams, readinessHistory, userRole, language } = useApp();
     const { currency } = settings;
     const [amountText, setAmountText] = useState('');
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -470,7 +490,7 @@ export default function FinancingMarketplaceScreen() {
         try {
             const types = Array.from(selectedTypes);
             if (types.length === 0) {
-                setPublishMsg('Select at least one financing type first.');
+                setPublishMsg(t(language, 'financingMarketplaceSelectTypeFirstMsg'));
                 return;
             }
             let failed = 0;
@@ -503,12 +523,12 @@ export default function FinancingMarketplaceScreen() {
         refreshListings();
     };
 
-    const READY_BAND: Record<RiskScore['band'], { label: string; color: string }> = {
-        Excellent: { label: 'Excellent', color: Colors.income },
-        Strong: { label: 'Strong', color: '#10b981' },
-        Moderate: { label: 'Moderate', color: Colors.warning },
-        Weak: { label: 'Weak', color: '#fb923c' },
-        Critical: { label: 'Critical', color: Colors.expense },
+    const READY_BAND: Record<RiskScore['band'], { labelKey: TranslationKey; color: string }> = {
+        Excellent: { labelKey: 'financingReadyBandExcellentLabel', color: Colors.income },
+        Strong: { labelKey: 'financingReadyBandStrongLabel', color: '#10b981' },
+        Moderate: { labelKey: 'financingReadyBandModerateLabel', color: Colors.warning },
+        Weak: { labelKey: 'financingReadyBandWeakLabel', color: '#fb923c' },
+        Critical: { labelKey: 'financingReadyBandCriticalLabel', color: Colors.expense },
     };
     const readyStyle = READY_BAND[risk.band];
 
@@ -519,15 +539,15 @@ export default function FinancingMarketplaceScreen() {
                 <Header />
                 <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                     <TouchableOpacity onPress={() => navigate('dashboard')}>
-                        <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>← Dashboard</Text>
+                        <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>{t(language, 'backToDashboardArrow')}</Text>
                     </TouchableOpacity>
 
-                    <Text style={s.title}>🤝 Find Financing</Text>
-                    <Text style={s.subtitle}>What are you financing?</Text>
+                    <Text style={s.title}>{'🤝 '}{t(language, 'financingMarketplaceFindFinancingTitle')}</Text>
+                    <Text style={s.subtitle}>{t(language, 'financingMarketplaceWhatFinancingSubtitle')}</Text>
 
                     {recommendations.length > 0 && (
                         <View style={s.recommendBox}>
-                            <Text style={s.recommendTitle}>Not sure? Here's what fits your business right now</Text>
+                            <Text style={s.recommendTitle}>{t(language, 'financingMarketplaceRecommendTitle')}</Text>
                             {!!financingProfileNarrative && (
                                 <Text style={s.profileNarrative}>{financingProfileNarrative}</Text>
                             )}
@@ -541,7 +561,7 @@ export default function FinancingMarketplaceScreen() {
                                         <Text style={s.recommendCardLabel}>{r.label}</Text>
                                         <View style={[s.recommendConfidenceBadge, r.confidence === 'strong' && s.recommendConfidenceStrong]}>
                                             <Text style={[s.recommendConfidenceText, r.confidence === 'strong' && s.recommendConfidenceTextStrong]}>
-                                                {r.confidence === 'strong' ? 'Strong match' : 'Worth a look'}
+                                                {r.confidence === 'strong' ? t(language, 'financingMarketplaceStrongMatchLabel') : t(language, 'financingMarketplaceWorthALookLabel')}
                                             </Text>
                                         </View>
                                     </View>
@@ -553,7 +573,7 @@ export default function FinancingMarketplaceScreen() {
                         </View>
                     )}
 
-                    <Text style={s.orBrowseLabel}>Or browse by category</Text>
+                    <Text style={s.orBrowseLabel}>{t(language, 'financingMarketplaceOrBrowseCategoryLabel')}</Text>
                     <View style={s.categoryGrid}>
                         {CATEGORIES.map(cat => (
                             <TouchableOpacity
@@ -562,7 +582,7 @@ export default function FinancingMarketplaceScreen() {
                                 onPress={() => { setSelectedCategoryId(cat.id); setScreenStep('results'); }}
                             >
                                 <Icon name={cat.icon} size={20} color={Colors.primary} />
-                                <Text style={s.categoryLabel}>{cat.label}</Text>
+                                <Text style={s.categoryLabel}>{t(language, cat.labelKey)}</Text>
                             </TouchableOpacity>
                         ))}
                     </View>
@@ -571,7 +591,7 @@ export default function FinancingMarketplaceScreen() {
                         style={s.browseAllBtn}
                         onPress={() => { setSelectedCategoryId(null); setScreenStep('results'); }}
                     >
-                        <Text style={s.browseAllText}>Browse all financing options →</Text>
+                        <Text style={s.browseAllText}>{t(language, 'financingMarketplaceBrowseAllBtn')}</Text>
                     </TouchableOpacity>
                 </ScrollView>
                 <FooterNav />
@@ -585,12 +605,12 @@ export default function FinancingMarketplaceScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 <TouchableOpacity onPress={() => setScreenStep('categories')}>
-                    <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>← What are you financing?</Text>
+                    <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>{t(language, 'financingMarketplaceBackToCategoriesArrow')}</Text>
                 </TouchableOpacity>
 
-                <Text style={s.title}>{selectedCategory ? `🤝 ${selectedCategory.label}` : '🤝 All Financing Options'}</Text>
+                <Text style={s.title}>{'🤝 '}{selectedCategory ? t(language, selectedCategory.labelKey) : t(language, 'financingMarketplaceAllOptionsTitle')}</Text>
                 <Text style={s.subtitle}>
-                    See what financing your business is realistically suited for, and how it compares against what each lender is looking for.
+                    {t(language, 'financingMarketplaceAssessmentIntroSubtitle')}
                 </Text>
 
                 <View style={s.disclosureBox}>
@@ -612,9 +632,9 @@ export default function FinancingMarketplaceScreen() {
                 )}
 
                 <View style={s.assessmentBox}>
-                    <Text style={s.assessmentTitle}>Your financing assessment</Text>
+                    <Text style={s.assessmentTitle}>{t(language, 'financingMarketplaceAssessmentTitle')}</Text>
 
-                    <Text style={s.amountLabel}>How much financing do you need? (optional, {currency})</Text>
+                    <Text style={s.amountLabel}>{t(language, 'financingMarketplaceAmountLabel')} (optional, {currency})</Text>
                     <TextInput
                         style={s.amountInput}
                         keyboardType="numeric"
@@ -625,7 +645,7 @@ export default function FinancingMarketplaceScreen() {
                     />
                     <Text style={s.amountHint}>Narrows the fit score to also check whether each lender's amount range covers what you're asking for.</Text>
 
-                    <Text style={[s.amountLabel, { marginTop: 14 }]}>What's this financing for? (optional, shared with lenders if you publish below)</Text>
+                    <Text style={[s.amountLabel, { marginTop: 14 }]}>{t(language, 'financingMarketplacePurposeLabel')}</Text>
                     <TextInput
                         style={s.purposeInput}
                         placeholder="e.g. Stock replenishment ahead of festive season"
@@ -635,7 +655,7 @@ export default function FinancingMarketplaceScreen() {
                     />
                     {(selectedCategoryId === 'asset_equipment' || selectedCategoryId === 'expansion') && requestedAmount !== undefined && (
                         <NextStepLink
-                            text="Check if you can actually afford this before applying"
+                            text={t(language, 'financingMarketplaceAffordabilityCheckLink')}
                             onPress={() => navigate('analysis', {
                                 tab: 'decide',
                                 decideFocusTool: 'hireExpand',
@@ -647,32 +667,32 @@ export default function FinancingMarketplaceScreen() {
                     <View style={s.assessmentDivider} />
 
                     <View style={s.assessmentRow}>
-                        <Text style={s.assessmentLabel}>Requested</Text>
-                        <Text style={s.assessmentValue}>{requestedAmount !== undefined ? fmtAmt(currency, requestedAmount) : 'Not specified'}</Text>
+                        <Text style={s.assessmentLabel}>{t(language, 'financingMarketplaceRequestedLabel')}</Text>
+                        <Text style={s.assessmentValue}>{requestedAmount !== undefined ? fmtAmt(currency, requestedAmount) : t(language, 'financingMarketplaceNotSpecifiedLabel')}</Text>
                     </View>
                     <View style={s.assessmentRow}>
-                        <Text style={s.assessmentLabel}>Estimated sustainable capacity</Text>
+                        <Text style={s.assessmentLabel}>{t(language, 'financingMarketplaceSustainableCapacityLabel')}</Text>
                         <Text style={s.assessmentValue}>
                             {lendingCapacity.maxAmount > 0
                                 ? `${fmtAmt(currency, lendingCapacity.minAmount)}–${fmtAmt(currency, lendingCapacity.maxAmount)}`
-                                : 'Not enough history yet'}
+                                : t(language, 'financingMarketplaceNotEnoughHistoryLabel')}
                         </Text>
                     </View>
                     <View style={s.assessmentRow}>
-                        <Text style={s.assessmentLabel}>Purpose</Text>
+                        <Text style={s.assessmentLabel}>{t(language, 'financingMarketplacePurposeValueLabel')}</Text>
                         <Text style={s.assessmentValue}>{purposeText.trim() || '—'}</Text>
                     </View>
                     <View style={s.assessmentRow}>
-                        <Text style={s.assessmentLabel}>Recommended structure</Text>
-                        <Text style={s.assessmentValue}>{topMatch ? PRODUCT_TYPE_LABEL[topMatch.product.productType] : '—'}</Text>
+                        <Text style={s.assessmentLabel}>{t(language, 'financingMarketplaceRecommendedStructureLabel')}</Text>
+                        <Text style={s.assessmentValue}>{topMatch ? t(language, PRODUCT_TYPE_LABEL[topMatch.product.productType]) : '—'}</Text>
                     </View>
                     <View style={s.assessmentRow}>
-                        <Text style={s.assessmentLabel}>Readiness</Text>
-                        <Text style={[s.assessmentValue, { color: readyStyle.color }]}>{Math.round(risk.score)}% · {readyStyle.label}</Text>
+                        <Text style={s.assessmentLabel}>{t(language, 'financingMarketplaceReadinessLabel')}</Text>
+                        <Text style={[s.assessmentValue, { color: readyStyle.color }]}>{Math.round(risk.score)}% · {t(language, readyStyle.labelKey)}</Text>
                     </View>
                     {dscr.dscr < 1 && (
                         <Text style={s.assessmentWarn}>
-                            Debt-service coverage is below 1x — existing income doesn't cover current debt payments yet.
+                            {t(language, 'financingMarketplaceDscrBelowOneWarning')}
                         </Text>
                     )}
                     {capitalNeed.withinCapacity === false && (
@@ -681,8 +701,8 @@ export default function FinancingMarketplaceScreen() {
                             {gapDiagnosis?.available && gapDiagnosis.primaryCause && (
                                 <View style={s.gapCauseBox}>
                                     <Text style={s.gapCauseTitle}>
-                                        Likely driver: {gapDiagnosis.primaryCause.label}
-                                        {gapDiagnosis.recurring ? ' · recurring' : ''}
+                                        {t(language, 'financingMarketplaceLikelyDriverPrefix')} {gapDiagnosis.primaryCause.label}
+                                        {gapDiagnosis.recurring ? ` ${t(language, 'financingMarketplaceRecurringSuffix')}` : ''}
                                     </Text>
                                     <Text style={s.gapCauseDetail}>{gapDiagnosis.primaryCause.detail}</Text>
                                 </View>
@@ -695,14 +715,14 @@ export default function FinancingMarketplaceScreen() {
                         </Text>
                     )}
                     <TouchableOpacity onPress={() => navigate('credit-worthiness')}>
-                        <Text style={s.capacityNoteLink}>See the full breakdown on Credit-Worthiness →</Text>
+                        <Text style={s.capacityNoteLink}>{t(language, 'financingMarketplaceCreditWorthinessLink')}</Text>
                     </TouchableOpacity>
                 </View>
 
                 {topMatch && (
                     <View style={s.beforeApplyingBox}>
-                        <Text style={s.beforeApplyingTitle}>Before applying</Text>
-                        <Text style={s.beforeApplyingSubtitle}>Against your strongest match — {topMatch.product.lenderName}, {topMatch.product.productName}</Text>
+                        <Text style={s.beforeApplyingTitle}>{t(language, 'financingMarketplaceBeforeApplyingTitle')}</Text>
+                        <Text style={s.beforeApplyingSubtitle}>{t(language, 'financingMarketplaceAgainstStrongestMatchPrefix')} {topMatch.product.lenderName}, {topMatch.product.productName}</Text>
                         {topMatch.criteria.map((c, i) => (
                             <View key={i} style={s.beforeApplyingRow}>
                                 <View style={s.beforeApplyingIcon}>
@@ -721,7 +741,7 @@ export default function FinancingMarketplaceScreen() {
                     </View>
                 )}
 
-                <Text style={s.sectionTitle}>Your strongest matches</Text>
+                <Text style={s.sectionTitle}>{t(language, 'financingMarketplaceStrongestMatchesTitle')}</Text>
 
                 {/* There's no live "Apply" submission anywhere in this
                     marketplace yet -- it's comparison-only -- so this can't
@@ -750,6 +770,7 @@ export default function FinancingMarketplaceScreen() {
                         requestedAmount={requestedAmount}
                         expanded={expandedId === r.product.id}
                         onToggle={() => setExpandedId(expandedId === r.product.id ? null : r.product.id)}
+                        language={language}
                     />
                 ))}
 
@@ -764,31 +785,30 @@ export default function FinancingMarketplaceScreen() {
                     // except an owner who already has active listings,
                     // who should see their own published status without
                     // an extra tap.
-                    <Collapsible title="Be Visible to Lenders" forceOpen={pipelineListings.filter(l => l.status !== 'inactive').length > 0}>
+                    <Collapsible title={t(language, 'financingMarketplaceBeVisibleToLendersTitle')} forceOpen={pipelineListings.filter(l => l.status !== 'inactive').length > 0}>
                         <Text style={s.visibilitySubtitle}>
-                            Publish a summary of your readiness — not your raw financial data — so Quad360's
-                            lending partners can find businesses that fit their financing criteria.
+                            {t(language, 'financingMarketplaceVisibilitySubtitle')}
                         </Text>
 
                         <View style={s.shareGrid}>
                             <View style={s.shareCol}>
-                                <Text style={s.shareColTitle}>✓ Shared</Text>
-                                <Text style={s.shareColItem}>Grade, band &amp; score</Text>
-                                <Text style={s.shareColItem}>Debt-service capacity</Text>
-                                <Text style={s.shareColItem}>Sector &amp; revenue range</Text>
-                                <Text style={s.shareColItem}>Amount &amp; purpose you enter above</Text>
+                                <Text style={s.shareColTitle}>{'✓ '}{t(language, 'financingMarketplaceSharedColumnTitle')}</Text>
+                                <Text style={s.shareColItem}>{t(language, 'financingMarketplaceSharedGradeBandScore')}</Text>
+                                <Text style={s.shareColItem}>{t(language, 'financingMarketplaceSharedDebtServiceCapacity')}</Text>
+                                <Text style={s.shareColItem}>{t(language, 'financingMarketplaceSharedSectorRevenueRange')}</Text>
+                                <Text style={s.shareColItem}>{t(language, 'financingMarketplaceSharedAmountPurpose')}</Text>
                             </View>
                             <View style={s.shareCol}>
-                                <Text style={[s.shareColTitle, { color: Colors.expense }]}>✕ Never shared</Text>
-                                <Text style={s.shareColItem}>Any individual transaction</Text>
-                                <Text style={s.shareColItem}>Exact revenue or cash balance</Text>
-                                <Text style={s.shareColItem}>Customer/supplier names</Text>
-                                <Text style={s.shareColItem}>Anything you haven't opted into</Text>
+                                <Text style={[s.shareColTitle, { color: Colors.expense }]}>{'✕ '}{t(language, 'financingMarketplaceNeverSharedColumnTitle')}</Text>
+                                <Text style={s.shareColItem}>{t(language, 'financingMarketplaceNeverSharedIndividualTransaction')}</Text>
+                                <Text style={s.shareColItem}>{t(language, 'financingMarketplaceNeverSharedExactRevenueCashBalance')}</Text>
+                                <Text style={s.shareColItem}>{t(language, 'financingMarketplaceNeverSharedCustomerSupplierNames')}</Text>
+                                <Text style={s.shareColItem}>{t(language, 'financingMarketplaceNeverSharedNotOptedIn')}</Text>
                             </View>
                         </View>
 
                         <View style={s.factorSummaryBox}>
-                            <Text style={s.factorSummaryTitle}>What lenders would see — {risk.grade} · {risk.band} ({Math.round(risk.score)}/100)</Text>
+                            <Text style={s.factorSummaryTitle}>{t(language, 'financingMarketplaceWhatLendersWouldSeePrefix')} {risk.grade} · {risk.band} ({Math.round(risk.score)}/100)</Text>
                             {risk.factors.map(f => (
                                 <View key={f.name} style={s.factorRow}>
                                     <Text style={s.factorRowName}>{f.name}</Text>
@@ -799,17 +819,17 @@ export default function FinancingMarketplaceScreen() {
                                     <Text style={s.factorRowScore}>{f.score}</Text>
                                 </View>
                             ))}
-                            <Text style={s.revenueBandNote}>Revenue shown to lenders as: {revenueBand} · Sector: {INDUSTRY_LABEL[settings.industry ?? 'general']}</Text>
+                            <Text style={s.revenueBandNote}>{t(language, 'financingMarketplaceRevenueShownAsPrefix')} {revenueBand} · {t(language, 'financingMarketplaceSectorPrefix')} {t(language, INDUSTRY_LABEL_KEY[settings.industry ?? 'general'])}</Text>
                         </View>
 
                         <ChipGroup<FinancingProductType>
                             multiple
-                            label="Which financing types should you be visible for?"
+                            label={t(language, 'financingMarketplaceWhichTypesVisibleLabel')}
                             style={{ marginBottom: 14 }}
-                            options={(Object.keys(PRODUCT_TYPE_LABEL) as FinancingProductType[]).map(t => ({
-                                value: t,
-                                label: PRODUCT_TYPE_LABEL[t],
-                                indicator: activeListingTypes.has(t),
+                            options={(Object.keys(PRODUCT_TYPE_LABEL) as FinancingProductType[]).map(pt => ({
+                                value: pt,
+                                label: t(language, PRODUCT_TYPE_LABEL[pt]),
+                                indicator: activeListingTypes.has(pt),
                             }))}
                             value={Array.from(selectedTypes)}
                             onChange={next => setSelectedTypes(new Set(next))}
@@ -831,28 +851,28 @@ export default function FinancingMarketplaceScreen() {
                                         Your score is {risk.band.toLowerCase()} right now ({Math.round(risk.score)}/100) — lenders will see it as-is.
                                     </Text>
                                     <Text style={s.readinessNudgeText}>
-                                        Biggest lever: {weakestFactor.name}. {weakestFactor.explanation} You can still publish now for early visibility, or fix this first and republish.
+                                        {t(language, 'financingMarketplaceBiggestLeverPrefix')} {weakestFactor.name}. {weakestFactor.explanation} {t(language, 'financingMarketplacePublishNowOrFixFirstText')}
                                     </Text>
                                 </View>
                             </View>
                         )}
 
                         <TouchableOpacity style={s.publishBtn} onPress={handlePublish} disabled={publishing}>
-                            <Text style={s.publishBtnText}>{publishing ? 'Publishing…' : 'Publish to Lenders'}</Text>
+                            <Text style={s.publishBtnText}>{publishing ? t(language, 'financingMarketplacePublishingEllipsisLabel') : t(language, 'financingMarketplacePublishToLendersBtn')}</Text>
                         </TouchableOpacity>
                         {publishMsg && <Text style={s.publishMsg}>{publishMsg}</Text>}
 
                         {pipelineListings.filter(l => l.status !== 'inactive').length > 0 && (
                             <View style={s.activeListingsBox}>
-                                <Text style={s.activeListingsTitle}>Currently visible for</Text>
+                                <Text style={s.activeListingsTitle}>{t(language, 'financingMarketplaceCurrentlyVisibleForTitle')}</Text>
                                 {pipelineListings.filter(l => l.status !== 'inactive').map(l => (
                                     <View key={l.id} style={s.activeListingRow}>
                                         <Text style={s.activeListingType}>
-                                            {PRODUCT_TYPE_LABEL[l.financingType]}
-                                            {l.status === 'matched' ? ' · Matched' : ''}
+                                            {t(language, PRODUCT_TYPE_LABEL[l.financingType])}
+                                            {l.status === 'matched' ? ` · ${t(language, 'financingMarketplaceMatchedSuffix')}` : ''}
                                         </Text>
                                         <TouchableOpacity onPress={() => handleRevoke(l.id)}>
-                                            <Text style={s.revokeLink}>Stop sharing</Text>
+                                            <Text style={s.revokeLink}>{t(language, 'financingMarketplaceStopSharingLink')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 ))}

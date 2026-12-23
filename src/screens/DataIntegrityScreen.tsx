@@ -10,14 +10,15 @@ import { confirmAction, showAlert } from '../utils/webAlert';
 import { auditDataIntegrity, ENTITY_LABELS, IntegrityIssue, IntegrityEntityType } from '../utils/dataIntegrity';
 import { canDeleteRecords } from '../utils/rolePermissions';
 import { auditEvents } from '../utils/auditLog';
+import { t } from '../utils/i18n';
 
 export default function DataIntegrityScreen() {
     const {
         transactions, invoices, bills, assets, inventory, goals, loans, budgets, accounts, journalEntries, staff,
         deleteTransaction, deleteInvoice, deleteBill, deleteAsset, deleteInventoryItem, deleteGoal, deleteLoan, deleteBudget,
         deleteLedgerAccount, deleteJournalEntry, deleteStaff,
-        userRole, isDemoMode,
-    } = useApp();
+        userRole, isDemoMode, language,
+    } = useApp() as ReturnType<typeof useApp>;
     // 'viewer'/'external_accountant' can open Data Integrity
     // (rolePermissions.ts) but are documented as never writing anywhere --
     // removing a broken record is still a real, permanent delete and had no
@@ -75,22 +76,22 @@ export default function DataIntegrityScreen() {
 
     const deleteOne = (issue: IntegrityIssue) => {
         confirmAction(
-            'Remove This Record?',
+            t(language, 'removeThisRecordTitle'),
             `"${issue.label}" can't be read after a PIN reset broke its encryption key. This can't be repaired — you'll need to re-enter it if you still have the original numbers.`,
-            'Remove',
+            t(language, 'removeBtn'),
             () => { deleters[issue.entityType](issue.id); logDelete(issue); setVersion(v => v + 1); },
         );
     };
 
     const deleteAll = () => {
         confirmAction(
-            `Remove All ${issues.length} Broken Records?`,
+            `${t(language, 'removeAllBrokenRecordsPrefix')} ${issues.length} ${t(language, 'brokenRecordsQuestionSuffix')}`,
             'None of these can be repaired — their encryption key was lost in a past PIN reset. This removes them from your account; re-enter any you still have records of.',
-            `Remove All ${issues.length}`,
+            `${t(language, 'removeAllBrokenRecordsPrefix')} ${issues.length}`,
             () => {
                 for (const issue of issues) { deleters[issue.entityType](issue.id); logDelete(issue); }
                 setVersion(v => v + 1);
-                showAlert('Cleaned Up', 'The unreadable records have been removed.');
+                showAlert(t(language, 'cleanedUpTitle'), t(language, 'unreadableRecordsRemovedMsg'));
             },
         );
     };
@@ -99,7 +100,7 @@ export default function DataIntegrityScreen() {
         <SafeAreaView style={styles.safe}>
             <Header />
             <ScrollView style={styles.scroll} contentContainerStyle={styles.pad}>
-                <Text style={styles.title}>Data Integrity Check</Text>
+                <Text style={styles.title}>{t(language, 'dataIntegrityCheckLabel')}</Text>
                 <Text style={styles.subtitle}>
                     A password reset can leave a small number of records permanently unreadable if it happened before
                     this device's encryption key was fixed. This page finds them so you can clean them up — future
@@ -109,14 +110,14 @@ export default function DataIntegrityScreen() {
                 {issues.length === 0 ? (
                     <View style={styles.emptyCard}>
                         <Icon name="check-circle" size={28} color={Colors.income} />
-                        <Text style={styles.emptyTitle}>Nothing Broken</Text>
+                        <Text style={styles.emptyTitle}>{t(language, 'nothingBrokenTitle')}</Text>
                         <Text style={styles.emptyText}>Every record in your account decrypts cleanly on this device.</Text>
                     </View>
                 ) : (
                     <>
                         <View style={styles.summaryCard}>
                             <Text style={styles.summaryTitle}>
-                                {issues.length} record{issues.length === 1 ? '' : 's'} can't be read
+                                {issues.length} {issues.length === 1 ? t(language, 'recordCantBeReadSuffix') : t(language, 'recordsCantBeReadSuffix')}
                             </Text>
                             <Text style={styles.summaryText}>
                                 These were encrypted before your last PIN reset and can't be decrypted with this
@@ -126,7 +127,7 @@ export default function DataIntegrityScreen() {
                             {canWrite && (
                                 <TouchableOpacity style={styles.deleteAllBtn} onPress={deleteAll}>
                                     <Icon name="trash-2" size={15} color="#fff" />
-                                    <Text style={styles.deleteAllBtnText}>Remove All {issues.length}</Text>
+                                    <Text style={styles.deleteAllBtnText}>{t(language, 'removeAllBrokenRecordsPrefix')} {issues.length}</Text>
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -139,7 +140,7 @@ export default function DataIntegrityScreen() {
                                         <View style={{ flex: 1 }}>
                                             <Text style={styles.rowLabel} numberOfLines={1}>{issue.label}</Text>
                                             <Text style={styles.rowFields}>
-                                                Unreadable: {issue.brokenFields.join(', ')}
+                                                {t(language, 'unreadableLabel')} {issue.brokenFields.join(', ')}
                                             </Text>
                                         </View>
                                         {canWrite && (

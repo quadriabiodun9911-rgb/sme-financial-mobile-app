@@ -30,6 +30,7 @@ import InvoicesScreen from './src/screens/InvoicesScreen';
 import BillsScreen from './src/screens/BillsScreen';
 import MarginWatchScreen from './src/screens/MarginWatchScreen';
 import BusinessResilienceScreen from './src/screens/BusinessResilienceScreen';
+import FinancialSustainabilityScreen from './src/screens/FinancialSustainabilityScreen';
 import InternalFundingScreen from './src/screens/InternalFundingScreen';
 import GeneralLedgerScreen from './src/screens/GeneralLedgerScreen';
 import ProductionCycleScreen from './src/screens/ProductionCycleScreen';
@@ -262,6 +263,7 @@ function NavigatorContent() {
             {currentScreen === 'bills'           && <BillsScreen />}
             {currentScreen === 'margin-watch'    && <MarginWatchScreen />}
             {currentScreen === 'business-resilience' && <BusinessResilienceScreen />}
+            {currentScreen === 'financial-sustainability' && <FinancialSustainabilityScreen />}
             {currentScreen === 'internal-funding' && <InternalFundingScreen />}
             {currentScreen === 'general-ledger'  && <GeneralLedgerScreen />}
             {currentScreen === 'production-cycles' && <ProductionCycleScreen />}

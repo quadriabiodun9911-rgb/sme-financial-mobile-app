@@ -3,6 +3,7 @@ import {
     StrategyAction, FinanceData, Transaction, BusinessSettings, Loan,
 } from '../types';
 import { getTopCategories, getMonthlyExpenseAverage, computeCustomerConcentration, computeSupplierConcentration } from './finance';
+import { isOverdueIncomeTransaction } from './overdueTransactions';
 import { computeMonthlyBaseline } from './analysis';
 import { computeHistoricalMonthlyTrend } from './trendAnalysis';
 import { totalMonthlyLoanBurden } from './loanMath';
@@ -55,7 +56,11 @@ export function computeGoalCurrent(
         case 'cost_reduction': return finance.expense;
         case 'cash_reserve': return finance.cashBalance;
         case 'reduce_overdue_ar': {
-            const overdue = transactions.filter(t => t.type === 'income' && t.status === 'overdue');
+            // isOverdueIncomeTransaction, not a raw status check -- nothing
+            // ever writes status: 'overdue' onto a real transaction, so this
+            // goal's progress read 0 (and could never move) regardless of
+            // how much AR was genuinely overdue.
+            const overdue = transactions.filter(t => t.type === 'income' && isOverdueIncomeTransaction(t));
             return overdue.reduce((s, t) => s + (t.amount ?? 0), 0);
         }
         case 'customer_concentration': return computeCustomerConcentration(transactions)[0]?.percentage ?? 0;
@@ -200,7 +205,7 @@ export function generateStrategy(
     const actions: StrategyAction[] = [];
     const topExpenses = getTopCategories(transactions, 'expense', 3);
     const topIncome = getTopCategories(transactions, 'income', 3);
-    const overdueAR = transactions.filter(t => t.type === 'income' && t.status === 'overdue');
+    const overdueAR = transactions.filter(t => t.type === 'income' && isOverdueIncomeTransaction(t));
     const overdueARTotal = overdueAR.reduce((s, t) => s + (t.amount ?? 0), 0);
 
     switch (goal.type) {
@@ -661,7 +666,7 @@ export function goalDefaults(
         }
         case 'reduce_overdue_ar': {
             const overdueAR = transactions
-                .filter(t => t.type === 'income' && t.status === 'overdue')
+                .filter(t => t.type === 'income' && isOverdueIncomeTransaction(t))
                 .reduce((s, t) => s + (t.amount ?? 0), 0);
             return {
                 title: 'Eliminate Overdue Receivables',

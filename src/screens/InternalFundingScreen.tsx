@@ -21,6 +21,7 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, StyleSheet, TextInput, TouchableOpacity, Modal, Platform, useWindowDimensions } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t, Language } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
@@ -35,14 +36,16 @@ import { InsurancePolicy, InsurancePolicyType } from '../types';
 import { generateId } from '../utils/uuid';
 import { showAlert, confirmAction } from '../utils/webAlert';
 
-const POLICY_TYPE_LABEL: Record<InsurancePolicyType, string> = {
-    property: 'Property',
-    'inventory-stock': 'Inventory / Stock',
-    liability: 'Liability',
-    vehicle: 'Vehicle',
-    equipment: 'Equipment',
-    other: 'Other',
-};
+function getPolicyTypeLabel(language: Language): Record<InsurancePolicyType, string> {
+    return {
+        property: t(language, 'propertyPolicyType'),
+        'inventory-stock': t(language, 'inventoryStockPolicyType'),
+        liability: t(language, 'liabilityPolicyType'),
+        vehicle: t(language, 'vehiclePolicyType'),
+        equipment: t(language, 'equipmentPolicyType'),
+        other: t(language, 'otherPolicyType'),
+    };
+}
 
 function fmt(currency: string, value: number): string {
     const sign = value < 0 ? '-' : '';
@@ -52,11 +55,14 @@ function fmt(currency: string, value: number): string {
     return `${sign}${formatCurrency(abs, currency)}`;
 }
 
-const CONFIDENCE_LABEL: Record<InternalFundingSource['confidence'], string> = {
-    available: 'Available now',
-    identified: 'Needs collecting',
-    estimate: 'Needs selling',
-};
+function getConfidenceLabel(language: Language, confidence: InternalFundingSource['confidence']): string {
+    const labels: Record<InternalFundingSource['confidence'], string> = {
+        available: t(language, 'confidenceAvailableNow'),
+        identified: t(language, 'confidenceNeedsCollecting'),
+        estimate: t(language, 'confidenceNeedsSelling'),
+    };
+    return labels[confidence];
+}
 const CONFIDENCE_COLOR: Record<InternalFundingSource['confidence'], string> = {
     available: Colors.income,
     identified: Colors.warning,
@@ -91,7 +97,7 @@ function IndicatorRow({ label, value, hint, color }: { label: string; value: str
 }
 
 export default function InternalFundingScreen() {
-    const { inventory, transactions, finance, settings, updateSettings, loans, bills, invoices, cashPockets, readinessHistory, assets, navigate } = useApp();
+    const { inventory, transactions, finance, settings, updateSettings, loans, bills, invoices, cashPockets, readinessHistory, assets, navigate, language } = useApp();
     const cur = settings.currency || '';
 
     const { width: windowWidth } = useWindowDimensions();
@@ -114,11 +120,11 @@ export default function InternalFundingScreen() {
     );
 
     const handleAddPolicy = () => {
-        if (!policyInsurer.trim()) { showAlert('Error', 'Please enter the insurer name'); return; }
+        if (!policyInsurer.trim()) { showAlert(t(language, 'error'), 'Please enter the insurer name'); return; }
         const coverage = parseFloat(policyCoverage);
-        if (isNaN(coverage) || coverage <= 0) { showAlert('Error', 'Please enter a valid coverage amount'); return; }
+        if (isNaN(coverage) || coverage <= 0) { showAlert(t(language, 'error'), 'Please enter a valid coverage amount'); return; }
         const premium = parseFloat(policyPremium) || 0;
-        if (!policyRenewal.trim() || isNaN(new Date(policyRenewal).getTime())) { showAlert('Error', 'Please enter a valid renewal date (YYYY-MM-DD)'); return; }
+        if (!policyRenewal.trim() || isNaN(new Date(policyRenewal).getTime())) { showAlert(t(language, 'error'), 'Please enter a valid renewal date (YYYY-MM-DD)'); return; }
         const newPolicy: InsurancePolicy = {
             id: generateId(), insurer: policyInsurer.trim(), policyType: policyType,
             coverageAmount: coverage, premium, renewalDate: policyRenewal.trim(),
@@ -132,7 +138,7 @@ export default function InternalFundingScreen() {
 
     const handleRemovePolicy = (id: string) => {
         const policy = policies.find(p => p.id === id);
-        confirmAction('Remove Policy', `Remove the ${policy?.insurer ?? 'insurance'} policy? This cannot be undone.`, 'Remove', () => {
+        confirmAction(t(language, 'removePolicyTitle'), `Remove the ${policy?.insurer ?? 'insurance'} policy? This cannot be undone.`, t(language, 'removeBtn'), () => {
             updateSettings({ insurancePolicies: policies.filter(p => p.id !== id) });
         });
     };
@@ -169,20 +175,20 @@ export default function InternalFundingScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={{ paddingBottom: 48 }}>
                 <View style={s.pad}>
-                    <Text style={s.title}>Internal Funding & Financial Stability</Text>
+                    <Text style={s.title}>{t(language, 'internalFundingScreenTitle')}</Text>
                     <Text style={s.subtitle}>
-                        Before looking outside your business for money — understand how much value and financing potential already exist within it.
+                        {t(language, 'internalFundingScreenSubtitle')}
                     </Text>
 
                     {/* 1. Internal Funding Opportunities */}
                     <SectionCard
                         icon="unlock"
-                        title="Internal Funding Opportunities"
-                        subtitle="What your business could realistically release on its own, before borrowing"
+                        title={t(language, 'internalFundingOpportunitiesTitle')}
+                        subtitle={t(language, 'internalFundingOpportunitiesSubtitle')}
                     >
                         <View style={s.totalBox}>
                             <Text style={s.totalValue}>{fmt(cur, assessment.totalPotentialInternalFunding)}</Text>
-                            <Text style={s.totalLabel}>potential internal funding identified</Text>
+                            <Text style={s.totalLabel}>{t(language, 'potentialInternalFundingLabel')}</Text>
                         </View>
 
                         {assessment.sources.map(src => (
@@ -191,7 +197,7 @@ export default function InternalFundingScreen() {
                                     <View style={s.sourceHeadRow}>
                                         <Text style={s.sourceLabel}>{src.label}</Text>
                                         <View style={[s.confidenceBadge, { backgroundColor: CONFIDENCE_COLOR[src.confidence] + '22' }]}>
-                                            <Text style={[s.confidenceBadgeText, { color: CONFIDENCE_COLOR[src.confidence] }]}>{CONFIDENCE_LABEL[src.confidence]}</Text>
+                                            <Text style={[s.confidenceBadgeText, { color: CONFIDENCE_COLOR[src.confidence] }]}>{getConfidenceLabel(language, src.confidence)}</Text>
                                         </View>
                                     </View>
                                     <Text style={s.sourceNote}>{src.note}</Text>
@@ -230,39 +236,39 @@ export default function InternalFundingScreen() {
                     {/* 2. Protect Your Financial Stability */}
                     <SectionCard
                         icon="shield"
-                        title="Protect Your Financial Stability"
-                        subtitle="Whether using this money would weaken the business, not just whether it's available"
+                        title={t(language, 'protectFinancialStabilityTitle')}
+                        subtitle={t(language, 'protectFinancialStabilitySubtitle')}
                     >
                         <IndicatorRow
-                            label="Cash runway"
+                            label={t(language, 'cashRunwayLabel')}
                             value={Number.isFinite(runway.runwayDays) ? `${Math.round(runway.runwayDays)} days` : '∞'}
                             hint="How long available cash can support operations at the current burn rate"
                         />
                         <IndicatorRow
-                            label="Debt service coverage"
+                            label={t(language, 'debtServiceCoverageLabel')}
                             value={dscr.dscr > 100 ? '∞' : `${dscr.dscr.toFixed(2)}x`}
                             hint="Whether operating cash flow can support current loan repayments"
                             color={dscrColor}
                         />
                         <IndicatorRow
-                            label="Gross profit margin"
+                            label={t(language, 'grossProfitMarginLabel')}
                             value={`${marginPct.toFixed(1)}%`}
                             hint="Whether the business itself is profitable, not just busy"
                         />
                         <IndicatorRow
-                            label="Working capital"
+                            label={t(language, 'workingCapitalLabel')}
                             value={fmt(cur, workingCapital.netWorkingCapital)}
                             hint="Receivables minus payables — short-term resources against short-term obligations"
                             color={workingCapital.netWorkingCapital < 0 ? Colors.expense : undefined}
                         />
                         <IndicatorRow
-                            label="Inventory turnover"
-                            value={outcomeRollup.current.inventoryTurnoverRatio !== null ? `${outcomeRollup.current.inventoryTurnoverRatio.toFixed(1)}x / yr` : 'Not enough data'}
+                            label={t(language, 'inventoryTurnoverLabel')}
+                            value={outcomeRollup.current.inventoryTurnoverRatio !== null ? `${outcomeRollup.current.inventoryTurnoverRatio.toFixed(1)}x / yr` : t(language, 'notEnoughDataShort')}
                             hint="How efficiently stock converts into sales over the last 12 months"
                         />
                         <IndicatorRow
-                            label="Cash reserve coverage"
-                            value={reserveCoverage !== null ? `${reserveCoverage.toFixed(1)}x` : 'No reserve target set'}
+                            label={t(language, 'cashReserveCoverageLabel')}
+                            value={reserveCoverage !== null ? `${reserveCoverage.toFixed(1)}x` : t(language, 'noReserveTargetSetLabel')}
                             hint="Cash on hand against your own minimum reserve target (Settings)"
                             color={reserveCoverage !== null && reserveCoverage < 1 ? Colors.expense : undefined}
                         />
@@ -271,23 +277,23 @@ export default function InternalFundingScreen() {
                     {/* 3. Insurance Coverage */}
                     <SectionCard
                         icon="life-buoy"
-                        title="Insurance Coverage"
-                        subtitle="Whether an actual loss would be covered, not just whether a policy exists"
+                        title={t(language, 'insuranceCoverageTitle')}
+                        subtitle={t(language, 'insuranceCoverageSubtitle')}
                     >
                         <IndicatorRow
-                            label="Insurable value"
+                            label={t(language, 'insurableValueLabel')}
                             value={fmt(cur, insurance.totalInsurableValue)}
                             hint="Stock on hand plus owned equipment/property at current book value"
                         />
                         <IndicatorRow
-                            label="Active coverage"
+                            label={t(language, 'activeCoverageLabel')}
                             value={fmt(cur, insurance.totalActiveCoverage)}
                             hint="Sum of policies still in force today — lapsed policies don't count"
                             color={insurance.underinsured ? Colors.expense : undefined}
                         />
                         <IndicatorRow
-                            label="Coverage ratio"
-                            value={insurance.coverageRatio !== null ? `${Math.round(insurance.coverageRatio * 100)}%` : 'Nothing to insure yet'}
+                            label={t(language, 'coverageRatioLabel')}
+                            value={insurance.coverageRatio !== null ? `${Math.round(insurance.coverageRatio * 100)}%` : t(language, 'nothingToInsureYetLabel')}
                             hint="Active coverage against insurable value"
                             color={insurance.underinsured ? Colors.expense : undefined}
                         />
@@ -300,9 +306,9 @@ export default function InternalFundingScreen() {
                         )}
 
                         <View style={s.sectionHeaderRow}>
-                            <Text style={s.policiesHeading}>Policies</Text>
+                            <Text style={s.policiesHeading}>{t(language, 'policiesHeading')}</Text>
                             <TouchableOpacity style={s.addBtn} onPress={() => setShowPolicyModal(true)}>
-                                <Text style={s.addBtnText}>+ Add</Text>
+                                <Text style={s.addBtnText}>{t(language, 'addBtnShort')}</Text>
                             </TouchableOpacity>
                         </View>
 
@@ -316,19 +322,19 @@ export default function InternalFundingScreen() {
                                     <View key={p.id} style={s.policyRow}>
                                         <View style={{ flex: 1 }}>
                                             <View style={s.sourceHeadRow}>
-                                                <Text style={s.sourceLabel}>{p.insurer} — {POLICY_TYPE_LABEL[p.policyType]}</Text>
+                                                <Text style={s.sourceLabel}>{p.insurer} — {getPolicyTypeLabel(language)[p.policyType]}</Text>
                                                 {expired && (
                                                     <View style={[s.confidenceBadge, { backgroundColor: Colors.expense + '22' }]}>
-                                                        <Text style={[s.confidenceBadgeText, { color: Colors.expense }]}>Lapsed</Text>
+                                                        <Text style={[s.confidenceBadgeText, { color: Colors.expense }]}>{t(language, 'lapsedBadge')}</Text>
                                                     </View>
                                                 )}
                                                 {!expired && expiring && (
                                                     <View style={[s.confidenceBadge, { backgroundColor: Colors.warning + '22' }]}>
-                                                        <Text style={[s.confidenceBadgeText, { color: Colors.warning }]}>Renews soon</Text>
+                                                        <Text style={[s.confidenceBadgeText, { color: Colors.warning }]}>{t(language, 'renewsSoonBadge')}</Text>
                                                     </View>
                                                 )}
                                             </View>
-                                            <Text style={s.sourceNote}>Renews {p.renewalDate} · Premium {fmt(cur, p.premium)}</Text>
+                                            <Text style={s.sourceNote}>{t(language, 'renewsLabel')} {p.renewalDate} · {t(language, 'premiumLabel')} {fmt(cur, p.premium)}</Text>
                                         </View>
                                         <Text style={s.sourceValue}>{fmt(cur, p.coverageAmount)}</Text>
                                         <TouchableOpacity onPress={() => handleRemovePolicy(p.id)} style={{ padding: 4 }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -343,10 +349,10 @@ export default function InternalFundingScreen() {
                     {/* 4. Funding gap + verdict */}
                     <SectionCard
                         icon="target"
-                        title="Do You Actually Need External Financing?"
-                        subtitle="Size the remaining gap, if any, after internal funding"
+                        title={t(language, 'needExternalFinancingTitle')}
+                        subtitle={t(language, 'needExternalFinancingSubtitle')}
                     >
-                        <Text style={s.fieldLabel}>{`What do you need funding for? (optional, ${cur})`}</Text>
+                        <Text style={s.fieldLabel}>{`${t(language, 'fundingNeedFieldLabel')} (${t(language, 'optional')}, ${cur})`}</Text>
                         <TextInput
                             style={s.input}
                             value={fundingNeedInput}
@@ -361,17 +367,17 @@ export default function InternalFundingScreen() {
                         ) : (
                             <>
                                 <View style={s.gapRow}>
-                                    <Text style={s.gapLabel}>Funding need</Text>
+                                    <Text style={s.gapLabel}>{t(language, 'fundingNeedGapLabel')}</Text>
                                     <Text style={s.gapValue}>{fmt(cur, fundingNeed)}</Text>
                                 </View>
                                 <View style={s.gapRow}>
-                                    <Text style={s.gapLabel}>Covered internally</Text>
+                                    <Text style={s.gapLabel}>{t(language, 'coveredInternallyLabel')}</Text>
                                     <Text style={[s.gapValue, { color: Colors.income }]}>
                                         -{fmt(cur, Math.min(fundingNeed, assessment.totalPotentialInternalFunding))}
                                     </Text>
                                 </View>
                                 <View style={[s.gapRow, s.gapRowTotal]}>
-                                    <Text style={s.gapLabelTotal}>Remaining gap</Text>
+                                    <Text style={s.gapLabelTotal}>{t(language, 'remainingGapLabel')}</Text>
                                     <Text style={[s.gapValueTotal, { color: (assessment.fundingGap ?? 0) > 0 ? Colors.expense : Colors.income }]}>
                                         {fmt(cur, assessment.fundingGap ?? 0)}
                                     </Text>
@@ -395,7 +401,7 @@ export default function InternalFundingScreen() {
                                                     : 'Worth checking what financing actually fits before applying.'}
                                             </Text>
                                             <TouchableOpacity style={s.linkRow} onPress={() => navigate('financing-marketplace')}>
-                                                <Text style={s.linkText}>See financing options for the gap →</Text>
+                                                <Text style={s.linkText}>{t(language, 'seeFinancingOptionsGapLink')}</Text>
                                             </TouchableOpacity>
                                         </View>
                                     </View>
@@ -410,9 +416,9 @@ export default function InternalFundingScreen() {
             <Modal visible={showPolicyModal} animationType="slide" transparent>
                 <View style={s.modalOverlay}>
                     <View style={[s.modalContent, constrainSheetWidth && s.modalContentWide]}>
-                        <Text style={s.modalTitle}>Add Insurance Policy</Text>
+                        <Text style={s.modalTitle}>{t(language, 'addInsurancePolicyModalTitle')}</Text>
 
-                        <Text style={s.fieldLabel}>Insurer</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'insurerFieldLabel')}</Text>
                         <TextInput
                             style={s.input}
                             placeholder="e.g. AIICO, Leadway"
@@ -421,20 +427,20 @@ export default function InternalFundingScreen() {
                             placeholderTextColor={Colors.textMuted}
                         />
 
-                        <Text style={s.fieldLabel}>Policy Type</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'policyTypeFieldLabel')}</Text>
                         <View style={s.typeGrid}>
-                            {(Object.keys(POLICY_TYPE_LABEL) as InsurancePolicyType[]).map(t => (
+                            {(Object.keys(getPolicyTypeLabel(language)) as InsurancePolicyType[]).map(pt => (
                                 <TouchableOpacity
-                                    key={t}
-                                    style={[s.typeBtn, policyType === t && s.typeBtnActive]}
-                                    onPress={() => setPolicyType(t)}
+                                    key={pt}
+                                    style={[s.typeBtn, policyType === pt && s.typeBtnActive]}
+                                    onPress={() => setPolicyType(pt)}
                                 >
-                                    <Text style={[s.typeBtnText, policyType === t && s.typeBtnTextActive]}>{POLICY_TYPE_LABEL[t]}</Text>
+                                    <Text style={[s.typeBtnText, policyType === pt && s.typeBtnTextActive]}>{getPolicyTypeLabel(language)[pt]}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
 
-                        <Text style={s.fieldLabel}>{`Coverage Amount (${cur})`}</Text>
+                        <Text style={s.fieldLabel}>{`${t(language, 'coverageAmountFieldLabel')} (${cur})`}</Text>
                         <TextInput
                             style={s.input}
                             placeholder="0"
@@ -444,7 +450,7 @@ export default function InternalFundingScreen() {
                             placeholderTextColor={Colors.textMuted}
                         />
 
-                        <Text style={s.fieldLabel}>{`Premium (${cur})`}</Text>
+                        <Text style={s.fieldLabel}>{`${t(language, 'premiumLabel')} (${cur})`}</Text>
                         <TextInput
                             style={s.input}
                             placeholder="0"
@@ -454,7 +460,7 @@ export default function InternalFundingScreen() {
                             placeholderTextColor={Colors.textMuted}
                         />
 
-                        <Text style={s.fieldLabel}>Renewal Date (YYYY-MM-DD)</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'renewalDateFieldLabel')}</Text>
                         <TextInput
                             style={s.input}
                             placeholder="2027-01-01"
@@ -465,10 +471,10 @@ export default function InternalFundingScreen() {
 
                         <View style={s.modalButtons}>
                             <TouchableOpacity style={[s.btn, s.btnSecondary]} onPress={() => setShowPolicyModal(false)}>
-                                <Text style={s.btnSecondaryText}>Cancel</Text>
+                                <Text style={s.btnSecondaryText}>{t(language, 'cancel')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={handleAddPolicy}>
-                                <Text style={s.btnPrimaryText}>Add Policy</Text>
+                                <Text style={s.btnPrimaryText}>{t(language, 'addPolicyBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>

@@ -13,24 +13,25 @@ import { LoanPurpose, FinancingOutcomeInput } from '../types';
 import { computeDSCR, formatCurrency } from '../utils/finance';
 import { monthlyPayment } from '../utils/loanMath';
 import { localDateStr } from '../utils/localDate';
+import { t, TranslationKey, Language } from '../utils/i18n';
 
 // Shared between the purpose picker grid and the review step so the label
 // shown for a selection never disagrees with what's actually submitted.
-const PURPOSE_OPTIONS: { id: LoanPurpose; label: string; icon: IconName }[] = [
-    { id: 'inventory', label: 'Inventory Purchase', icon: 'package' },
-    { id: 'equipment', label: 'Equipment', icon: 'tool' },
-    { id: 'both', label: 'Inventory & Equipment', icon: 'package' },
-    { id: 'supplier_payment', label: 'Supplier Payment', icon: 'truck' },
-    { id: 'invoice_financing', label: 'Invoice Financing', icon: 'file-text' },
-    { id: 'expansion', label: 'Expansion', icon: 'trending-up' },
-    { id: 'emergency_working_capital', label: 'Emergency Working Capital', icon: 'alert-circle' },
-    { id: 'other', label: 'Other', icon: 'help-circle' },
+const PURPOSE_OPTIONS: { id: LoanPurpose; labelKey: TranslationKey; icon: IconName }[] = [
+    { id: 'inventory', labelKey: 'purposeInventoryLabel', icon: 'package' },
+    { id: 'equipment', labelKey: 'categoryEquipment', icon: 'tool' },
+    { id: 'both', labelKey: 'purposeBothLabel', icon: 'package' },
+    { id: 'supplier_payment', labelKey: 'purposeSupplierPaymentLabel', icon: 'truck' },
+    { id: 'invoice_financing', labelKey: 'financingTypeInvoiceFinancing', icon: 'file-text' },
+    { id: 'expansion', labelKey: 'purposeExpansionLabel', icon: 'trending-up' },
+    { id: 'emergency_working_capital', labelKey: 'purposeEmergencyWorkingCapitalLabel', icon: 'alert-circle' },
+    { id: 'other', labelKey: 'categoryOther', icon: 'help-circle' },
 ];
 
 // ── MAIN SECTION COMPONENT ────────────────────────────────────────────────────
 
 export default function MerchantFinancingSection() {
-    const { user, financing, applyForMerchantFinancing, recordFinancingOutcome, confirmMerchantFinancingFunded, settings, navigate, transactions, loans } = useApp();
+    const { user, financing, applyForMerchantFinancing, recordFinancingOutcome, confirmMerchantFinancingFunded, settings, navigate, transactions, loans, language } = useApp() as ReturnType<typeof useApp>;
     const { currency } = settings;
 
     const [showApplyModal, setShowApplyModal] = useState(false);
@@ -66,7 +67,7 @@ export default function MerchantFinancingSection() {
     if (!user) {
         return (
             <View style={[s.container, { justifyContent: 'center', alignItems: 'center', paddingVertical: 60 }]}>
-                <Text style={s.loadingText}>Loading financing information...</Text>
+                <Text style={s.loadingText}>{t(language, 'merchantFinancingLoadingText')}</Text>
             </View>
         );
     }
@@ -83,10 +84,11 @@ export default function MerchantFinancingSection() {
                 <ApplicationStatusCard
                     application={financing.application}
                     currency={currency}
+                    language={language}
                     onRecordOutcome={() => setShowOutcomeModal(true)}
                     onConfirmFunded={(fundingDate) => {
                         confirmMerchantFinancingFunded(fundingDate);
-                        showAlert('Added to Loans', 'This is now tracked as an active loan -- find it under Understand > Loans to record repayments.');
+                        showAlert(t(language, 'merchantFinancingFundedAlertTitle'), 'This is now tracked as an active loan -- find it under Understand > Loans to record repayments.');
                     }}
                     onReapply={() => setShowApplyModal(true)}
                 />
@@ -99,6 +101,7 @@ export default function MerchantFinancingSection() {
                     minLoan={financing?.minQualifiedAmount || 2000000}
                     readinessScore={user?.financialHealthScore || 0}
                     currency={currency}
+                    language={language}
                     onApply={() => setShowApplyModal(true)}
                 />
             ) : null}
@@ -106,12 +109,13 @@ export default function MerchantFinancingSection() {
             {/* SECTION 3: Application History */}
             {financing?.pastApplications && financing.pastApplications.length > 0 ? (
                 <View style={s.historySection}>
-                    <Text style={s.sectionTitle}>Previous Applications</Text>
+                    <Text style={s.sectionTitle}>{t(language, 'previousApplicationsTitle')}</Text>
                     {financing.pastApplications.map((app, idx) => (
                         <PastApplicationCard
                             key={idx}
                             application={app}
                             currency={currency}
+                            language={language}
                             onReapply={() => setShowApplyModal(true)}
                         />
                     ))}
@@ -127,12 +131,14 @@ export default function MerchantFinancingSection() {
                     dscr={dscr.dscr}
                     currency={currency}
                     revenueThreshold={revenueThreshold}
+                    language={language}
                 />
             ) : null}
 
             {/* EMPTY STATE: Qualified No Activity - Fallback */}
             {isQualified && !hasApplied && !isApproved ? (
                 <QualifiedEmptyState
+                    language={language}
                     onApply={() => setShowApplyModal(true)}
                 />
             ) : null}
@@ -140,8 +146,8 @@ export default function MerchantFinancingSection() {
             {/* ULTIMATE FALLBACK: If absolutely nothing rendered, show a message */}
             {hasApplied || isApproved || isQualified ? null : (
                 <View style={s.emptyStateContainer}>
-                    <Text style={s.emptyStateTitle}>Merchant Financing</Text>
-                    <Text style={s.emptyStateSubtitle}>Complete your profile to get started</Text>
+                    <Text style={s.emptyStateTitle}>{t(language, 'merchantFinancingTab')}</Text>
+                    <Text style={s.emptyStateSubtitle}>{t(language, 'completeProfileToStartSubtitle')}</Text>
                 </View>
             )}
 
@@ -153,13 +159,14 @@ export default function MerchantFinancingSection() {
                     minLoan={financing?.minQualifiedAmount || 2000000}
                     monthlyProfit={user?.avgMonthlyProfit || 0}
                     currency={currency}
+                    language={language}
                     onClose={() => setShowApplyModal(false)}
                     onSubmit={(amount, purpose) => {
                         return applyForMerchantFinancing(amount, purpose as any).then(() => {
                             setShowApplyModal(false);
-                            showAlert('Success', 'Your application has been submitted');
+                            showAlert(t(language, 'success'), 'Your application has been submitted');
                         }).catch(() => {
-                            showAlert('Error', 'Failed to submit application');
+                            showAlert(t(language, 'error'), 'Failed to submit application');
                         });
                     }}
                 />
@@ -171,12 +178,13 @@ export default function MerchantFinancingSection() {
                     visible={showOutcomeModal}
                     currency={currency}
                     requestedAmount={financing?.application?.requestedAmount || 0}
+                    language={language}
                     onClose={() => setShowOutcomeModal(false)}
                     onSubmit={(outcome) => {
                         recordFinancingOutcome(outcome);
                         setShowOutcomeModal(false);
                         showAlert(
-                            outcome.status === 'approved' ? 'Recorded' : 'Recorded',
+                            t(language, 'merchantFinancingRecordedAlertTitle'),
                             outcome.status === 'approved'
                                 ? 'Marked as approved. Once funds arrive, add it to your Loan Register to track repayment.'
                                 : 'Marked as declined. You can apply again whenever you\'re ready.'
@@ -196,15 +204,17 @@ export default function MerchantFinancingSection() {
  * PRE-QUALIFICATION WIDGET
  * Shows SME they're eligible and invites them to apply
  */
-function PreQualificationWidget({ maxLoan, minLoan, readinessScore, currency, onApply }: {
+function PreQualificationWidget({ maxLoan, minLoan, readinessScore, currency, language, onApply }: {
     maxLoan: number;
     minLoan: number;
     readinessScore: number;
     currency: string;
+    language: Language;
     onApply: () => void;
 }) {
     const scoreLevel = readinessScore >= 80 ? 'excellent' : readinessScore >= 60 ? 'good' : 'fair';
     const scoreColor = scoreLevel === 'excellent' ? Colors.income : scoreLevel === 'good' ? Colors.primary : Colors.warning;
+    const scoreLevelKey: TranslationKey = scoreLevel === 'excellent' ? 'scoreLevelExcellent' : scoreLevel === 'good' ? 'scoreLevelGood' : 'scoreLevelFair';
 
     return (
         <View style={s.preQualCard}>
@@ -213,9 +223,9 @@ function PreQualificationWidget({ maxLoan, minLoan, readinessScore, currency, on
                 <View>
                     <View style={[s.badgeRow, { marginBottom: Spacing.xs }]}>
                         <Icon name="check-circle" size={12} color={Colors.income} />
-                        <Text style={s.preQualBadge}>MEETS OUR CRITERIA</Text>
+                        <Text style={s.preQualBadge}>{t(language, 'meetsCriteriaBadge')}</Text>
                     </View>
-                    <Text style={s.preQualTitle}>Inventory Financing Available</Text>
+                    <Text style={s.preQualTitle}>{t(language, 'inventoryFinancingAvailableTitle')}</Text>
                 </View>
                 <Text style={[s.scoreCircle, { backgroundColor: scoreColor }]}>
                     {readinessScore}
@@ -224,7 +234,7 @@ function PreQualificationWidget({ maxLoan, minLoan, readinessScore, currency, on
 
             {/* Amount Range */}
             <View style={s.preQualRange}>
-                <Text style={s.rangeLabel}>Financing Range</Text>
+                <Text style={s.rangeLabel}>{t(language, 'financingRangeLabel')}</Text>
                 <Text style={s.rangeValue}>
                     {currency}{minLoan.toLocaleString()} – {currency}{maxLoan.toLocaleString()}
                 </Text>
@@ -235,14 +245,14 @@ function PreQualificationWidget({ maxLoan, minLoan, readinessScore, currency, on
 
             {/* Key Metrics */}
             <View style={s.preQualMetrics}>
-                <MetricPill label="Readiness" value={`${readinessScore}/100`} color={scoreColor} />
-                <MetricPill label="Status" value={scoreLevel} color={scoreColor} />
+                <MetricPill label={t(language, 'readinessLabel')} value={`${readinessScore}/100`} color={scoreColor} />
+                <MetricPill label={t(language, 'statusFieldLabel')} value={t(language, scoreLevelKey)} color={scoreColor} />
             </View>
 
             {/* CTA */}
             <TouchableOpacity style={s.preQualCTA} onPress={onApply}>
-                <Text style={s.preQualCTAText}>Start Application</Text>
-                <Text style={s.preQualCTASubtext}>~5 min · sent to a lender for review</Text>
+                <Text style={s.preQualCTAText}>{t(language, 'startApplicationBtn')}</Text>
+                <Text style={s.preQualCTASubtext}>{t(language, 'preQualCtaSubtext')}</Text>
             </TouchableOpacity>
 
             {/* Info Box */}
@@ -260,17 +270,18 @@ function PreQualificationWidget({ maxLoan, minLoan, readinessScore, currency, on
  * APPLICATION STATUS CARD
  * Shows status of pending or rejected applications
  */
-function ApplicationStatusCard({ application, currency, onRecordOutcome, onConfirmFunded, onReapply }: {
+function ApplicationStatusCard({ application, currency, language, onRecordOutcome, onConfirmFunded, onReapply }: {
     application: any;
     currency: string;
+    language: Language;
     onRecordOutcome: () => void;
     onConfirmFunded: (fundingDate: string) => void;
     onReapply: () => void;
 }) {
-    const statusDisplay = {
-        pending: { text: 'Under Review', icon: 'clock' as IconName, color: Colors.warning, bg: 'rgba(245,158,11,0.1)' },
-        approved: { text: 'Approved', icon: 'check-circle' as IconName, color: Colors.income, bg: 'rgba(34,197,94,0.1)' },
-        rejected: { text: 'Declined', icon: 'x-circle' as IconName, color: Colors.expense, bg: 'rgba(239,68,68,0.1)' },
+    const statusDisplay: Record<string, { textKey: TranslationKey; icon: IconName; color: string; bg: string }> = {
+        pending: { textKey: 'underReviewStatus', icon: 'clock', color: Colors.warning, bg: 'rgba(245,158,11,0.1)' },
+        approved: { textKey: 'approvedStatus', icon: 'check-circle', color: Colors.income, bg: 'rgba(34,197,94,0.1)' },
+        rejected: { textKey: 'declinedStatus', icon: 'x-circle', color: Colors.expense, bg: 'rgba(239,68,68,0.1)' },
     };
 
     const status = statusDisplay[application.status as keyof typeof statusDisplay] || statusDisplay.pending;
@@ -281,15 +292,15 @@ function ApplicationStatusCard({ application, currency, onRecordOutcome, onConfi
                 <View style={s.badgeRow}>
                     <Icon name={status.icon} size={14} color={status.color} />
                     <Text style={[s.statusText, { color: status.color, fontSize: 14, fontWeight: '600' }]}>
-                        {status.text}
+                        {t(language, status.textKey)}
                     </Text>
                 </View>
-                <Text style={s.dateText}>Applied {application.appliedDate}</Text>
+                <Text style={s.dateText}>{t(language, 'appliedLabel')} {application.appliedDate}</Text>
             </View>
 
             <View style={s.statusDetails}>
-                <DetailRow label="Requested Amount" value={formatCurrency(application.requestedAmount, currency)} />
-                <DetailRow label="Status" value={application.status} />
+                <DetailRow label={t(language, 'requestedAmountLabel')} value={formatCurrency(application.requestedAmount, currency)} />
+                <DetailRow label={t(language, 'statusFieldLabel')} value={application.status} />
             </View>
 
             {application.status === 'rejected' && application.rejectionReason && (
@@ -316,7 +327,7 @@ function ApplicationStatusCard({ application, currency, onRecordOutcome, onConfi
                         style={[s.reapplyBtn, { backgroundColor: Colors.income }]}
                         onPress={() => onConfirmFunded(localDateStr())}
                     >
-                        <Text style={s.reapplyBtnText}>Confirm Funds Received →</Text>
+                        <Text style={s.reapplyBtnText}>{t(language, 'confirmFundsReceivedBtn')}</Text>
                     </TouchableOpacity>
                 </>
             )}
@@ -327,7 +338,7 @@ function ApplicationStatusCard({ application, currency, onRecordOutcome, onConfi
                 while doing nothing when tapped. */}
             {application.status === 'rejected' && (
                 <TouchableOpacity style={s.reapplyBtn} onPress={onReapply}>
-                    <Text style={s.reapplyBtnText}>Reapply</Text>
+                    <Text style={s.reapplyBtnText}>{t(language, 'reapplyBtn')}</Text>
                 </TouchableOpacity>
             )}
 
@@ -338,7 +349,7 @@ function ApplicationStatusCard({ application, currency, onRecordOutcome, onConfi
                 already been recorded and has nothing left to report. */}
             {application.status === 'pending' && (
                 <TouchableOpacity style={[s.reapplyBtn, { marginTop: Spacing.sm }]} onPress={onRecordOutcome}>
-                    <Text style={s.reapplyBtnText}>Record What Happened →</Text>
+                    <Text style={s.reapplyBtnText}>{t(language, 'recordWhatHappenedBtn')}</Text>
                 </TouchableOpacity>
             )}
         </View>
@@ -349,13 +360,14 @@ function ApplicationStatusCard({ application, currency, onRecordOutcome, onConfi
  * PAST APPLICATION CARD
  * Shows history of previous financing applications
  */
-function PastApplicationCard({ application, currency, onReapply }: {
+function PastApplicationCard({ application, currency, language, onReapply }: {
     application: any;
     currency: string;
+    language: Language;
     onReapply: () => void;
 }) {
     const statusColor = application.status === 'rejected' ? Colors.expense : Colors.income;
-    const statusLabel = application.status === 'rejected' ? 'Declined' : application.status === 'funded' ? 'Funded' : 'Approved';
+    const statusLabelKey: TranslationKey = application.status === 'rejected' ? 'declinedStatus' : application.status === 'funded' ? 'fundedStatus' : 'approvedStatus';
 
     return (
         <View style={s.historyCard}>
@@ -366,11 +378,11 @@ function PastApplicationCard({ application, currency, onReapply }: {
                 </View>
                 <View style={s.badgeRow}>
                     <Icon name={application.status === 'rejected' ? 'x-circle' : 'check-circle'} size={12} color={statusColor} />
-                    <Text style={[s.historyStatus, { color: statusColor }]}>{statusLabel}</Text>
+                    <Text style={[s.historyStatus, { color: statusColor }]}>{t(language, statusLabelKey)}</Text>
                 </View>
             </View>
             {application.status === 'funded' && (
-                <Text style={s.historyDate}>Now tracked as an active loan under Understand &gt; Loans</Text>
+                <Text style={s.historyDate}>{t(language, 'trackedActiveLoanNote')}</Text>
             )}
         </View>
     );
@@ -380,13 +392,14 @@ function PastApplicationCard({ application, currency, onReapply }: {
  * NOT QUALIFIED STATE
  * Shows what SME needs to reach qualification
  */
-function NotQualifiedState({ daysActive, monthlyRevenue, healthScore, dscr, currency, revenueThreshold }: {
+function NotQualifiedState({ daysActive, monthlyRevenue, healthScore, dscr, currency, revenueThreshold, language }: {
     daysActive: number;
     monthlyRevenue: number;
     healthScore: number;
     dscr: number;
     currency: string;
     revenueThreshold: number;
+    language: Language;
 }) {
     const daysRemaining = Math.max(0, 90 - daysActive);
     const estimatedQualificationDate = useMemo(() => {
@@ -397,45 +410,49 @@ function NotQualifiedState({ daysActive, monthlyRevenue, healthScore, dscr, curr
         return qualifyDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     }, [daysActive, daysRemaining]);
 
+    const completeCheck = t(language, 'completeCheckLabel');
     const requirements = [
         {
             met: daysActive >= 90,
-            label: 'Account Age',
+            label: t(language, 'accountAgeLabel'),
             current: daysActive,
             needed: 90,
             type: 'days',
-            hint: daysActive >= 90 ? 'Complete ✅' : `${daysRemaining} days remaining`,
+            hint: daysActive >= 90 ? completeCheck : `${daysRemaining} ${t(language, 'daysRemainingSuffix')}`,
             progress: Math.min(100, (daysActive / 90) * 100),
         },
         {
             met: monthlyRevenue >= revenueThreshold,
-            label: 'Monthly Revenue',
+            label: t(language, 'monthlyRevenueReqLabel'),
             current: monthlyRevenue,
             needed: revenueThreshold,
             type: 'currency',
             currency,
-            hint: monthlyRevenue >= revenueThreshold ? 'Complete ✅' : `Need ${formatCurrency(revenueThreshold - monthlyRevenue, currency)} more`,
+            hint: monthlyRevenue >= revenueThreshold ? completeCheck : `${t(language, 'merchantFinancingNeedPrefix')} ${formatCurrency(revenueThreshold - monthlyRevenue, currency)} ${t(language, 'merchantFinancingMoreSuffix')}`,
             progress: Math.min(100, (monthlyRevenue / revenueThreshold) * 100),
         },
         {
             met: healthScore >= 50,
-            label: 'Financial Health Score',
+            label: t(language, 'navFinancialHealthScore'),
             current: healthScore,
             needed: 50,
             type: 'score',
-            hint: healthScore >= 50 ? 'Complete ✅' : `${50 - healthScore} points needed`,
+            hint: healthScore >= 50 ? completeCheck : `${50 - healthScore} ${t(language, 'pointsNeededSuffix')}`,
             progress: Math.min(100, (healthScore / 50) * 100),
         },
         {
             met: dscr >= 1,
-            label: 'Debt Coverage',
+            label: t(language, 'cashFlowDebtCoverageTitle'),
             // Stored x100 so the shared percent-bar math (current/needed) still
             // works unmodified; 'ratio' render divides back down to an "x" figure.
             current: Math.round(Math.min(dscr, 1) * 100),
             needed: 100,
             type: 'ratio',
+            // Judgment call: this hint mixes a fixed dscr number into the middle of a
+            // sentence twice over -- splitting it into prefix/suffix would produce
+            // broken grammar in several target languages, so it stays English.
             hint: dscr >= 1
-                ? 'Complete ✅'
+                ? completeCheck
                 : `Current income doesn't fully cover existing debt payments (${dscr.toFixed(2)}x — needs 1.00x)`,
             progress: Math.min(100, dscr * 100),
         },
@@ -449,16 +466,16 @@ function NotQualifiedState({ daysActive, monthlyRevenue, healthScore, dscr, curr
             <View style={s.emptyStateIcon}>
                 <Icon name="target" size={40} color={Colors.primary} />
             </View>
-            <Text style={s.emptyStateTitle}>Almost There!</Text>
+            <Text style={s.emptyStateTitle}>{t(language, 'almostThereTitle')}</Text>
             <Text style={s.emptyStateSubtitle}>
-                You're {completedCount}/{totalCount} steps away from qualifying for merchant financing.
+                {t(language, 'youreStepsAwayPrefix')} {completedCount}/{totalCount} {t(language, 'stepsAwayQualifyingSuffix')}
             </Text>
 
             {estimatedQualificationDate && (
                 <View style={[s.infoBox, { marginBottom: Spacing.lg, backgroundColor: Colors.primary + '15', borderLeftColor: Colors.primary }]}>
                     <Icon name="calendar" size={16} color={Colors.primary} />
                     <View>
-                        <Text style={[s.infoText, { fontWeight: '600', color: Colors.primary }]}>Estimated Qualification Date</Text>
+                        <Text style={[s.infoText, { fontWeight: '600', color: Colors.primary }]}>{t(language, 'estimatedQualificationDateTitle')}</Text>
                         <Text style={[s.infoText, { color: Colors.textPrimary, fontSize: 14, marginTop: 4 }]}>{estimatedQualificationDate}</Text>
                     </View>
                 </View>
@@ -476,10 +493,10 @@ function NotQualifiedState({ daysActive, monthlyRevenue, healthScore, dscr, curr
                                 </Text>
                             </View>
                             <Text style={s.requirementValue}>
-                                {req.type === 'days' && `${req.current}/${req.needed} days`}
+                                {req.type === 'days' && `${req.current}/${req.needed} ${t(language, 'daysSuffix')}`}
                                 {req.type === 'currency' && `${formatCurrency(req.current, currency)}/${req.needed.toLocaleString()}`}
                                 {req.type === 'score' && `${req.current}/${req.needed}`}
-                                {req.type === 'ratio' && (dscr >= 900 ? 'No existing debt' : `${(req.current / 100).toFixed(2)}x / ${(req.needed / 100).toFixed(2)}x`)}
+                                {req.type === 'ratio' && (dscr >= 900 ? t(language, 'noExistingDebtLabel') : `${(req.current / 100).toFixed(2)}x / ${(req.needed / 100).toFixed(2)}x`)}
                             </Text>
                         </View>
                         <View style={s.requirementBar}>
@@ -493,18 +510,18 @@ function NotQualifiedState({ daysActive, monthlyRevenue, healthScore, dscr, curr
             <View style={[s.infoBox, { marginTop: Spacing.lg, borderLeftColor: Colors.primary, borderLeftWidth: 4 }]}>
                 <Icon name="zap" size={16} color={Colors.primary} />
                 <View>
-                    <Text style={[s.infoText, { fontWeight: '600', marginBottom: 4 }]}>How to improve:</Text>
+                    <Text style={[s.infoText, { fontWeight: '600', marginBottom: 4 }]}>{t(language, 'howToImproveTitle')}</Text>
                     {daysActive < 90 && (
-                        <Text style={s.infoText}>• Log transactions consistently for {daysRemaining} more days</Text>
+                        <Text style={s.infoText}>• {t(language, 'logTransactionsConsistentlyForPrefix')} {daysRemaining} {t(language, 'merchantFinancingMoreDaysSuffix')}</Text>
                     )}
                     {monthlyRevenue < revenueThreshold && (
-                        <Text style={s.infoText}>• Increase sales and log all transactions (invoices, payments, transfers)</Text>
+                        <Text style={s.infoText}>• {t(language, 'increaseSalesHint')}</Text>
                     )}
                     {healthScore < 50 && (
-                        <Text style={s.infoText}>• Maintain healthy cash flow and settle due payments on time</Text>
+                        <Text style={s.infoText}>• {t(language, 'maintainCashFlowHint')}</Text>
                     )}
                     {dscr < 1 && (
-                        <Text style={s.infoText}>• Pay down existing debt or grow operating profit before taking on more</Text>
+                        <Text style={s.infoText}>• {t(language, 'payDownDebtHint')}</Text>
                     )}
                 </View>
             </View>
@@ -516,25 +533,25 @@ function NotQualifiedState({ daysActive, monthlyRevenue, healthScore, dscr, curr
  * QUALIFIED EMPTY STATE
  * Invites qualified SME to apply
  */
-function QualifiedEmptyState({ onApply }: { onApply: () => void }) {
+function QualifiedEmptyState({ language, onApply }: { language: Language; onApply: () => void }) {
     return (
         <View style={s.emptyStateContainer}>
             <View style={s.emptyStateIcon}>
                 <Icon name="zap" size={40} color={Colors.primary} />
             </View>
-            <Text style={s.emptyStateTitle}>Ready to Scale Your Business?</Text>
+            <Text style={s.emptyStateTitle}>{t(language, 'readyToScaleTitle')}</Text>
             <Text style={s.emptyStateSubtitle}>
-                Your business meets the criteria for merchant financing. Apply now for inventory or equipment capital.
+                {t(language, 'readyToScaleSubtitle')}
             </Text>
 
             <TouchableOpacity style={s.emptyStateCTA} onPress={onApply}>
-                <Text style={s.emptyStateCTAText}>Start Application</Text>
+                <Text style={s.emptyStateCTAText}>{t(language, 'startApplicationBtn')}</Text>
             </TouchableOpacity>
 
             <View style={[s.infoBox, { marginTop: Spacing.lg }]}>
                 <Icon name="star" size={16} color={Colors.income} />
                 <Text style={s.infoText}>
-                    A lender reviews every application -- this isn't a guaranteed approval. No collateral needed.
+                    {t(language, 'lenderReviewsApplicationNote')}
                 </Text>
             </View>
         </View>
@@ -545,12 +562,13 @@ function QualifiedEmptyState({ onApply }: { onApply: () => void }) {
  * APPLY FOR FINANCING MODAL
  * Main form for applying for merchant financing
  */
-function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, currency, onClose, onSubmit }: {
+function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, currency, language, onClose, onSubmit }: {
     visible: boolean;
     maxLoan: number;
     minLoan: number;
     monthlyProfit: number;
     currency: string;
+    language: Language;
     onClose: () => void;
     onSubmit: (amount: number, purpose: LoanPurpose) => void | Promise<void>;
 }) {
@@ -590,18 +608,18 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                             <TouchableOpacity onPress={onClose}>
                                 <Icon name="x" size={20} color={Colors.textMuted} />
                             </TouchableOpacity>
-                            <Text style={s.modalTitle}>Apply for Financing</Text>
+                            <Text style={s.modalTitle}>{t(language, 'applyForFinancingTitle')}</Text>
                             <Text style={s.modalStep}>
-                                {step === 'amount' ? 'Step 1/3' : step === 'purpose' ? 'Step 2/3' : 'Step 3/3'}
+                                {step === 'amount' ? t(language, 'step1Of3Label') : step === 'purpose' ? t(language, 'step2Of3Label') : t(language, 'step3Of3Label')}
                             </Text>
                         </View>
 
                         {/* STEP 1: Loan Amount */}
                         {step === 'amount' && (
                             <View style={s.modalContent}>
-                                <Text style={s.stepTitle}>How much do you need?</Text>
+                                <Text style={s.stepTitle}>{t(language, 'howMuchNeedTitle')}</Text>
                                 <Text style={s.stepSubtitle}>
-                                    Choose between {currency}{minLoan.toLocaleString()} and {currency}{maxLoan.toLocaleString()}
+                                    {t(language, 'chooseBetweenAmountsPrefix')} {currency}{minLoan.toLocaleString()} {t(language, 'amountsAndConnector')} {currency}{maxLoan.toLocaleString()}
                                 </Text>
 
                                 {/* Amount Display */}
@@ -649,17 +667,17 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
 
                                 {/* Repayment Preview */}
                                 <View style={s.previewBox}>
-                                    <Text style={s.previewTitle}>Monthly Repayment Estimate</Text>
+                                    <Text style={s.previewTitle}>{t(language, 'monthlyRepaymentEstimateTitle')}</Text>
                                     <View style={s.previewRow}>
-                                        <Text style={s.previewLabel}>Estimated Payment:</Text>
+                                        <Text style={s.previewLabel}>{t(language, 'estimatedPaymentLabel')}</Text>
                                         <Text style={s.previewValue}>{currency}{estimatedMonthlyPayment.toFixed(0)}</Text>
                                     </View>
                                     <View style={s.previewRow}>
-                                        <Text style={s.previewLabel}>Your Monthly Profit:</Text>
+                                        <Text style={s.previewLabel}>{t(language, 'yourMonthlyProfitLabel')}</Text>
                                         <Text style={s.previewValue}>{currency}{monthlyProfit.toFixed(0)}</Text>
                                     </View>
                                     <View style={s.previewRow}>
-                                        <Text style={s.previewLabel}>Coverage Ratio:</Text>
+                                        <Text style={s.previewLabel}>{t(language, 'financingCoverageRatioLabel')}</Text>
                                         <View style={s.badgeRow}>
                                             <Text style={[s.previewValue, { color: canAfford ? Colors.income : Colors.expense }]}>
                                                 {capacityRatio.toFixed(1)}x
@@ -673,7 +691,7 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                                     <View style={[s.infoBox, { backgroundColor: 'rgba(245,158,11,0.1)' }]}>
                                         <Icon name="alert-triangle" size={16} color={Colors.warning} />
                                         <Text style={[s.infoText, { color: Colors.warning }]}>
-                                            This amount exceeds recommended capacity. You can still apply, but consider a smaller amount.
+                                            {t(language, 'exceedsCapacityWarning')}
                                         </Text>
                                     </View>
                                 )}
@@ -683,9 +701,9 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                         {/* STEP 2: Purpose */}
                         {step === 'purpose' && (
                             <View style={s.modalContent}>
-                                <Text style={s.stepTitle}>What will you use this for?</Text>
+                                <Text style={s.stepTitle}>{t(language, 'whatUseThisForTitle')}</Text>
                                 <Text style={s.stepSubtitle}>
-                                    Tell us the primary purpose of this financing
+                                    {t(language, 'tellUsPurposeSubtitle')}
                                 </Text>
 
                                 <View style={s.purposeGrid}>
@@ -705,7 +723,7 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                                                 s.purposeLabel,
                                                 purpose === opt.id && s.purposeLabelActive,
                                             ]}>
-                                                {opt.label}
+                                                {t(language, opt.labelKey)}
                                             </Text>
                                         </TouchableOpacity>
                                     ))}
@@ -714,7 +732,7 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                                 <View style={[s.infoBox, { marginTop: Spacing.lg }]}>
                                     <Icon name="zap" size={16} color={Colors.primary} />
                                     <Text style={s.infoText}>
-                                        This helps us track how the loan impacts your business performance.
+                                        {t(language, 'tracksLoanImpactNote')}
                                     </Text>
                                 </View>
                             </View>
@@ -723,42 +741,42 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                         {/* STEP 3: Review */}
                         {step === 'review' && (
                             <View style={s.modalContent}>
-                                <Text style={s.stepTitle}>Confirm Your Application</Text>
+                                <Text style={s.stepTitle}>{t(language, 'confirmYourApplicationTitle')}</Text>
 
                                 <View style={s.reviewBox}>
                                     <ReviewItem
-                                        label="Loan Amount"
+                                        label={t(language, 'loanAmountLabel')}
                                         value={formatCurrency(amount, currency)}
                                     />
                                     <ReviewItem
-                                        label="Purpose"
-                                        value={purpose === 'both' ? 'Inventory & Equipment' : PURPOSE_OPTIONS.find(o => o.id === purpose)?.label ?? purpose}
+                                        label={t(language, 'purposeFieldLabel')}
+                                        value={purpose === 'both' ? t(language, 'purposeBothLabel') : (PURPOSE_OPTIONS.find(o => o.id === purpose)?.labelKey ? t(language, PURPOSE_OPTIONS.find(o => o.id === purpose)!.labelKey) : purpose)}
                                     />
                                     <ReviewItem
-                                        label="Estimated Rate"
-                                        value="18% per annum"
+                                        label={t(language, 'estimatedRateLabel')}
+                                        value={t(language, 'annualRate18PercentLabel')}
                                     />
                                     <ReviewItem
-                                        label="Monthly Payment"
+                                        label={t(language, 'monthlyPaymentReviewLabel')}
                                         value={`${currency}${estimatedMonthlyPayment.toFixed(0)}`}
                                     />
                                     <ReviewItem
-                                        label="Loan Term"
-                                        value="60 months (5 years)"
+                                        label={t(language, 'loanTermReviewLabel')}
+                                        value={t(language, 'termLengthLabel')}
                                     />
                                 </View>
 
                                 <View style={[s.infoBox, { backgroundColor: 'rgba(34,197,94,0.1)' }]}>
                                     <Icon name="star" size={16} color={Colors.income} />
                                     <Text style={[s.infoText, { color: Colors.textPrimary }]}>
-                                        By submitting this application, you authorize Quad360 to share your financial data with our lending partners for evaluation.
+                                        {t(language, 'authorizeDataShareNote')}
                                     </Text>
                                 </View>
 
                                 {/* Terms Checkbox */}
                                 <View style={s.termsBox}>
                                     <Text style={s.termsText}>
-                                        I agree to the <Text style={{ fontWeight: '700', color: Colors.primary }}>financing terms</Text> and <Text style={{ fontWeight: '700', color: Colors.primary }}>privacy policy</Text>
+                                        {t(language, 'agreeToThePrefix')} <Text style={{ fontWeight: '700', color: Colors.primary }}>{t(language, 'financingTermsLink')}</Text> {t(language, 'amountsAndConnector')} <Text style={{ fontWeight: '700', color: Colors.primary }}>{t(language, 'financingPrivacyPolicyInlineLabel')}</Text>
                                     </Text>
                                 </View>
                             </View>
@@ -774,7 +792,7 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                                         else if (step === 'review') setStep('purpose');
                                     }}
                                 >
-                                    <Text style={s.btnSecondaryText}>← Back</Text>
+                                    <Text style={s.btnSecondaryText}>{t(language, 'backArrow')}</Text>
                                 </TouchableOpacity>
                             )}
 
@@ -783,7 +801,7 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                                     style={[s.btn, { flex: step !== 'amount' ? 1 : 1 }]}
                                     onPress={handleNext}
                                 >
-                                    <Text style={s.btnText}>Next →</Text>
+                                    <Text style={s.btnText}>{t(language, 'nextArrowBtn')}</Text>
                                 </TouchableOpacity>
                             ) : (
                                 <TouchableOpacity
@@ -791,7 +809,7 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
                                     onPress={handleSubmit}
                                     disabled={submitting}
                                 >
-                                    {submitting ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Submit Application</Text>}
+                                    {submitting ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>{t(language, 'submitApplicationBtn')}</Text>}
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -809,10 +827,11 @@ function ApplyForFinancingModal({ visible, maxLoan, minLoan, monthlyProfit, curr
  * recordFinancingOutcome in OptimizedContexts.tsx. Deliberately simple: two
  * outcomes, then only the fields relevant to whichever one is picked.
  */
-function RecordOutcomeModal({ visible, currency, requestedAmount, onClose, onSubmit }: {
+function RecordOutcomeModal({ visible, currency, requestedAmount, language, onClose, onSubmit }: {
     visible: boolean;
     currency: string;
     requestedAmount: number;
+    language: Language;
     onClose: () => void;
     onSubmit: (outcome: FinancingOutcomeInput) => void;
 }) {
@@ -851,12 +870,12 @@ function RecordOutcomeModal({ visible, currency, requestedAmount, onClose, onSub
                             <TouchableOpacity onPress={onClose}>
                                 <Icon name="x" size={20} color={Colors.textMuted} />
                             </TouchableOpacity>
-                            <Text style={s.modalTitle}>Record What Happened</Text>
+                            <Text style={s.modalTitle}>{t(language, 'recordWhatHappenedTitle')}</Text>
                             <View style={{ width: 20 }} />
                         </View>
 
                         <View style={s.modalContent}>
-                            <Text style={s.stepTitle}>What did the lender decide?</Text>
+                            <Text style={s.stepTitle}>{t(language, 'whatDidLenderDecideTitle')}</Text>
                             <Text style={s.stepSubtitle}>
                                 Quad360 can't see a real lender's decision on its own -- tell us so this application's
                                 history is accurate, and so future recommendations reflect what actually happened.
@@ -868,20 +887,20 @@ function RecordOutcomeModal({ visible, currency, requestedAmount, onClose, onSub
                                     onPress={() => setOutcome('approved')}
                                 >
                                     <Icon name="check-circle" size={26} color={outcome === 'approved' ? Colors.primary : Colors.textSecondary} />
-                                    <Text style={[s.purposeLabel, outcome === 'approved' && s.purposeLabelActive]}>Approved</Text>
+                                    <Text style={[s.purposeLabel, outcome === 'approved' && s.purposeLabelActive]}>{t(language, 'approvedStatus')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     style={[s.purposeCard, outcome === 'rejected' && s.purposeCardActive]}
                                     onPress={() => setOutcome('rejected')}
                                 >
                                     <Icon name="x-circle" size={26} color={outcome === 'rejected' ? Colors.primary : Colors.textSecondary} />
-                                    <Text style={[s.purposeLabel, outcome === 'rejected' && s.purposeLabelActive]}>Rejected</Text>
+                                    <Text style={[s.purposeLabel, outcome === 'rejected' && s.purposeLabelActive]}>{t(language, 'rejectedStatus')}</Text>
                                 </TouchableOpacity>
                             </View>
 
                             {outcome === 'approved' ? (
                                 <>
-                                    <Text style={s.stepSubtitle}>Amount approved ({currency})</Text>
+                                    <Text style={s.stepSubtitle}>{t(language, 'amountApprovedLabelPrefix')} ({currency})</Text>
                                     <TextInput
                                         style={s.amountInput}
                                         placeholder={`e.g. ${requestedAmount.toLocaleString()}`}
@@ -890,7 +909,7 @@ function RecordOutcomeModal({ visible, currency, requestedAmount, onClose, onSub
                                         value={approvedAmount}
                                         onChangeText={setApprovedAmount}
                                     />
-                                    <Text style={s.stepSubtitle}>Lender name (optional)</Text>
+                                    <Text style={s.stepSubtitle}>{t(language, 'lenderNameOptionalLabel')}</Text>
                                     <TextInput
                                         style={s.amountInput}
                                         placeholder="e.g. Zenith Bank"
@@ -900,7 +919,7 @@ function RecordOutcomeModal({ visible, currency, requestedAmount, onClose, onSub
                                     />
                                     <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
                                         <View style={{ flex: 1 }}>
-                                            <Text style={s.stepSubtitle}>Interest rate % (optional)</Text>
+                                            <Text style={s.stepSubtitle}>{t(language, 'interestRateOptionalLabel')}</Text>
                                             <TextInput
                                                 style={s.amountInput}
                                                 placeholder="e.g. 18"
@@ -911,7 +930,7 @@ function RecordOutcomeModal({ visible, currency, requestedAmount, onClose, onSub
                                             />
                                         </View>
                                         <View style={{ flex: 1 }}>
-                                            <Text style={s.stepSubtitle}>Term (months, optional)</Text>
+                                            <Text style={s.stepSubtitle}>{t(language, 'termMonthsOptionalLabel')}</Text>
                                             <TextInput
                                                 style={s.amountInput}
                                                 placeholder="e.g. 12"
@@ -925,7 +944,7 @@ function RecordOutcomeModal({ visible, currency, requestedAmount, onClose, onSub
                                 </>
                             ) : (
                                 <>
-                                    <Text style={s.stepSubtitle}>Reason given (optional)</Text>
+                                    <Text style={s.stepSubtitle}>{t(language, 'reasonGivenOptionalLabel')}</Text>
                                     <TextInput
                                         style={[s.amountInput, { textAlign: 'left', fontSize: 14 }]}
                                         placeholder="e.g. Insufficient trading history"
@@ -944,7 +963,7 @@ function RecordOutcomeModal({ visible, currency, requestedAmount, onClose, onSub
                                 onPress={handleSubmit}
                                 disabled={!canSubmit}
                             >
-                                <Text style={s.btnText}>Save Outcome</Text>
+                                <Text style={s.btnText}>{t(language, 'saveOutcomeBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     </ScrollView>

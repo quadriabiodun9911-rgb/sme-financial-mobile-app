@@ -11,6 +11,7 @@ export type Screen =
     | 'bills'
     | 'margin-watch'
     | 'business-resilience'
+    | 'financial-sustainability'
     | 'internal-funding'
     | 'general-ledger'
     | 'production-cycles'
@@ -966,7 +967,12 @@ export interface Invoice {
 // a supplier's own invoice reaching the business, captured for intake and
 // review only -- no bill-pay/scheduling here, matching the "collect, review
 // and organize" scope this was built for, not a payables system.
-export type BillStatus = 'needs_review' | 'recorded' | 'dismissed';
+// 'pending_approval' is only ever entered by a 'staff'-role submission
+// that trips billIntelligence.ts's above_threshold flag (see BillsScreen.tsx's
+// handleSave) -- every other submission goes straight to 'needs_review' as
+// before. An owner/admin/accountant/manager then approves it (-> 'needs_review',
+// rejoining the normal queue) or rejects it (-> 'dismissed').
+export type BillStatus = 'needs_review' | 'pending_approval' | 'recorded' | 'dismissed';
 
 // Computed fresh from the bill + existing bills + the business's threshold
 // every time flags are needed (see billIntelligence.ts), never stored as a
@@ -1004,6 +1010,16 @@ export interface Bill {
     // vendor's invoice number can never collide with an unrelated
     // customer-facing invoiceNumber in the same reference namespace.
     linkedTransactionId?: string;
+    // Who submitted/entered this bill -- the same optional StaffMember
+    // attribution Transaction.staffId already carries for a Checkout sale
+    // (see that field's own comment for why it's never auto-derived from
+    // the logged-in session). staffNameLabel snapshots the name at entry
+    // time for the same reason Transaction.staffNameLabel does: a
+    // later-renamed or deleted staff member shouldn't blank out whose bill
+    // this was. Carried onto the resulting Transaction when reviewBill
+    // records this bill as an expense.
+    staffId?: string;
+    staffNameLabel?: string;
 }
 
 // ─── General Ledger (double-entry bookkeeping) ─────────────────────────────
@@ -1676,6 +1692,26 @@ export interface CapitalCommitment {
     decidedAt?: string; // ISO date
     createdAt: string;
     updatedAt: string;
+}
+
+// A logged "I set this aside" moment for the Financial Sustainability
+// screen's weekly savings nudge (see savingsDiscipline.ts) -- the one-tap
+// commitment device that turns the Rainy-Day Fund Planner's suggested
+// monthly set-aside from a number read once and forgotten into a recurring
+// habit with a streak. Deliberately NOT a record of money actually moving
+// to a separate account -- Quad360 has no such ledger split (see
+// cashReservePlanning.ts's own header on why "essential monthly expenses"
+// is read straight off the real transaction ledger, not a second pocket).
+// This is a behavioral log only: did the owner treat this week's suggested
+// amount as spoken-for. periodStart (the Monday of the week it covers,
+// e.g. "2026-12-21") uniquely identifies the week, so it doubles as both
+// the id of "which week" and the value every streak/milestone calculation
+// compares against.
+export interface SavingsCheckIn {
+    id: string;
+    periodStart: string; // ISO date (yyyy-mm-dd), Monday of the week this covers
+    amount: number;      // what the owner marked as set aside that week
+    committedAt: string; // ISO datetime
 }
 
 // ─── Readiness History ─────────────────────────────────────────────────────

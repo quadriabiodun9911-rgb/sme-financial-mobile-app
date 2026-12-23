@@ -8,12 +8,14 @@ import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
 import { ServiceItem } from '../types';
 import { canWriteBusinessData } from '../utils/rolePermissions';
+import { t } from '../utils/i18n';
 
 function AddEditForm({ initial, onSave, onCancel }: {
     initial?: ServiceItem;
     onSave: (name: string, description: string, price: number, category: string) => void;
     onCancel: () => void;
 }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const [name, setName] = useState(initial?.name ?? '');
     const [description, setDescription] = useState(initial?.description ?? '');
     const [price, setPrice] = useState(initial ? String(initial.price) : '');
@@ -22,7 +24,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
     const canSave = name.trim().length > 0 && !isNaN(priceValue) && priceValue >= 0;
     return (
         <View style={s.form}>
-            <Text style={s.formLabel}>Service name</Text>
+            <Text style={s.formLabel}>{t(language, 'serviceNameLabel')}</Text>
             <TextInput
                 style={s.input}
                 placeholder="e.g. Haircut"
@@ -31,7 +33,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
                 onChangeText={setName}
                 autoFocus
             />
-            <Text style={s.formLabel}>Price</Text>
+            <Text style={s.formLabel}>{t(language, 'priceLabel')}</Text>
             <TextInput
                 style={s.input}
                 placeholder="e.g. 5000"
@@ -40,7 +42,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
                 onChangeText={setPrice}
                 keyboardType="numeric"
             />
-            <Text style={s.formLabel}>Category</Text>
+            <Text style={s.formLabel}>{t(language, 'categoryLabel')}</Text>
             <TextInput
                 style={s.input}
                 placeholder="e.g. Grooming"
@@ -48,7 +50,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
                 value={category}
                 onChangeText={setCategory}
             />
-            <Text style={s.formLabel}>Description (optional)</Text>
+            <Text style={s.formLabel}>{t(language, 'descriptionOptionalLabel')}</Text>
             <TextInput
                 style={s.input}
                 placeholder="e.g. Wash, cut, and style"
@@ -58,14 +60,14 @@ function AddEditForm({ initial, onSave, onCancel }: {
             />
             <View style={s.formActions}>
                 <TouchableOpacity style={s.cancelBtn} onPress={onCancel}>
-                    <Text style={s.cancelBtnText}>Cancel</Text>
+                    <Text style={s.cancelBtnText}>{t(language, 'cancel')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[s.saveBtn, !canSave && { opacity: 0.5 }]}
                     onPress={() => canSave && onSave(name.trim(), description.trim(), priceValue, category.trim() || 'General')}
                     disabled={!canSave}
                 >
-                    <Text style={s.saveBtnText}>Save</Text>
+                    <Text style={s.saveBtnText}>{t(language, 'save')}</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -73,7 +75,7 @@ function AddEditForm({ initial, onSave, onCancel }: {
 }
 
 export default function ServicesScreen() {
-    const { services, addService, updateService, deleteService, navigate, userRole, settings } = useApp();
+    const { services, addService, updateService, deleteService, navigate, userRole, settings, language } = useApp() as ReturnType<typeof useApp>;
     const [adding, setAdding] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     // Same bar as Locations -- adding/editing/removing a service is an
@@ -87,12 +89,12 @@ export default function ServicesScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 <TouchableOpacity onPress={() => navigate('settings')}>
-                    <Text style={s.backLink}>← Settings</Text>
+                    <Text style={s.backLink}>{t(language, 'backToSettingsArrow')}</Text>
                 </TouchableOpacity>
 
                 <View style={s.titleRow}>
                     <Icon name="scissors" size={22} color={Colors.textPrimary} />
-                    <Text style={s.title}>Services</Text>
+                    <Text style={s.title}>{t(language, 'servicesTitle')}</Text>
                 </View>
                 <Text style={s.subtitle}>
                     Your service catalog. Add what you offer and its price so you can sell it from Checkout —
@@ -101,7 +103,7 @@ export default function ServicesScreen() {
 
                 {services.length === 0 && !adding && (
                     <View style={s.emptyCard}>
-                        <Text style={s.emptyTitle}>No services yet</Text>
+                        <Text style={s.emptyTitle}>{t(language, 'noServicesYetTitle')}</Text>
                         <Text style={s.emptyText}>
                             Add a service — like a haircut, a repair job, or a consultation — and it'll show up
                             in Checkout ready to sell.
@@ -133,13 +135,13 @@ export default function ServicesScreen() {
                                 {canManage && (
                                     <View style={s.cardActions}>
                                         <TouchableOpacity style={s.smallBtn} onPress={() => setEditingId(svc.id)}>
-                                            <Text style={s.smallBtnText}>Edit</Text>
+                                            <Text style={s.smallBtnText}>{t(language, 'edit')}</Text>
                                         </TouchableOpacity>
                                         <TouchableOpacity
                                             style={[s.smallBtn, s.deleteBtn]}
                                             onPress={() => deleteService(svc.id)}
                                         >
-                                            <Text style={[s.smallBtnText, s.deleteBtnText]}>Delete</Text>
+                                            <Text style={[s.smallBtnText, s.deleteBtnText]}>{t(language, 'delete')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 )}
@@ -162,7 +164,7 @@ export default function ServicesScreen() {
                     ) : (
                         <TouchableOpacity style={s.addBtn} onPress={() => setAdding(true)}>
                             <Icon name="plus" size={16} color={Colors.primary} />
-                            <Text style={s.addBtnText}>Add a service</Text>
+                            <Text style={s.addBtnText}>{t(language, 'addServiceBtn')}</Text>
                         </TouchableOpacity>
                     )
                 )}

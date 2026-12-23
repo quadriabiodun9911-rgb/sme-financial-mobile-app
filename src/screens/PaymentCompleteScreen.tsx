@@ -8,6 +8,7 @@ import { getWorkspaceOwnerId, loadTransactions } from '../utils/storage';
 import { claimIncomingPayments } from '../utils/incomingPayments';
 import { loadPendingPayment, clearPendingPayment, PendingPayment } from '../utils/pendingPayment';
 import { localDateStr } from '../utils/localDate';
+import { t } from '../utils/i18n';
 
 const POLL_INTERVAL_MS = 5000;
 const POLL_MAX_ATTEMPTS = 18; // ~90s total before offering the manual fallback
@@ -20,7 +21,7 @@ const POLL_MAX_ATTEMPTS = 18; // ~90s total before offering the manual fallback
 // webhook hasn't recorded it yet, keeps checking rather than leaving the
 // user to wonder or duplicate it themselves.
 export default function PaymentCompleteScreen() {
-    const { navParams, navigate, addTransaction, updateTransaction, markInvoiceStatus, transactions, invoices } = useApp() as any;
+    const { navParams, navigate, addTransaction, updateTransaction, markInvoiceStatus, transactions, invoices, language } = useApp() as any;
     const status = (navParams?.status || '').toLowerCase();
     const txRef = navParams?.txRef as string | undefined;
     const failed = status === 'cancelled' || status === 'failed';
@@ -191,32 +192,32 @@ export default function PaymentCompleteScreen() {
                 {(phase === 'checking' || phase === 'waiting') && (
                     <>
                         <ActivityIndicator size="large" color={Colors.primary} />
-                        <Text style={styles.title}>Confirming your payment…</Text>
+                        <Text style={styles.title}>{t(language, 'confirmingPaymentTitle')}</Text>
                         <Text style={styles.subtitle}>
                             {phase === 'waiting'
-                                ? 'Verifying with the payment provider — this can take up to a minute or two.'
-                                : 'This only takes a moment.'}
+                                ? t(language, 'verifyingWithProviderText')
+                                : t(language, 'onlyTakesAMomentText')}
                         </Text>
                     </>
                 )}
                 {phase === 'failed' && (
                     <>
                         <Icon name="x-circle" size={40} color={Colors.expense} />
-                        <Text style={styles.title}>Payment not completed</Text>
-                        <Text style={styles.subtitle}>The checkout was cancelled or didn’t go through. No charge was made.</Text>
+                        <Text style={styles.title}>{t(language, 'paymentNotCompletedTitle')}</Text>
+                        <Text style={styles.subtitle}>{t(language, 'paymentFailedText')}</Text>
                     </>
                 )}
                 {phase === 'recorded' && (
                     <>
                         <Icon name="check-circle" size={40} color={Colors.income} />
-                        <Text style={styles.title}>Payment successful</Text>
-                        <Text style={styles.subtitle}>It’s been recorded — taking you to Transactions…</Text>
+                        <Text style={styles.title}>{t(language, 'paymentSuccessfulTitle')}</Text>
+                        <Text style={styles.subtitle}>{t(language, 'paymentRecordedRedirectText')}</Text>
                     </>
                 )}
                 {phase === 'manual' && (
                     <>
                         <Icon name="clock" size={40} color={Colors.warning} />
-                        <Text style={styles.title}>Still confirming your payment</Text>
+                        <Text style={styles.title}>{t(language, 'stillConfirmingPaymentTitle')}</Text>
                         <Text style={styles.subtitle}>
                             {pending
                                 ? 'It’s taking longer than usual to confirm automatically — this isn’t a confirmed payment yet. You can record it yourself now; it won’t be double-counted if the automatic confirmation arrives afterward.'
@@ -224,7 +225,7 @@ export default function PaymentCompleteScreen() {
                         </Text>
                         {pending && (
                             <TouchableOpacity style={styles.button} onPress={recordManually}>
-                                <Text style={styles.buttonText}>Record It Myself</Text>
+                                <Text style={styles.buttonText}>{t(language, 'recordItMyselfBtn')}</Text>
                             </TouchableOpacity>
                         )}
                     </>
@@ -234,7 +235,7 @@ export default function PaymentCompleteScreen() {
                     onPress={() => navigate(phase === 'recorded' ? 'transactions' : 'dashboard')}
                 >
                     <Text style={[styles.buttonText, phase === 'manual' && pending ? styles.buttonTextSecondary : null]}>
-                        {phase === 'recorded' ? 'View Transactions Now' : 'Go to Dashboard'}
+                        {phase === 'recorded' ? t(language, 'viewTransactionsNowBtn') : t(language, 'goToDashboardBtn')}
                     </Text>
                 </TouchableOpacity>
             </View>

@@ -9,6 +9,7 @@ import Icon from '../components/ui/Icon';
 import { showAlert } from '../utils/webAlert';
 import { getWorkspaceOwnerId } from '../utils/storage';
 import { buildCatalogFromSelection, fetchStorefrontSettings, publishStorefrontSettings } from '../utils/storefront';
+import { t } from '../utils/i18n';
 
 // Lets an owner publish a public, no-login storefront page for their
 // business -- a curated catalog a customer picks from and an order form
@@ -17,9 +18,8 @@ import { buildCatalogFromSelection, fetchStorefrontSettings, publishStorefrontSe
 // "customers can browse and order online at all" gap, not a card-payment
 // integration, which is its own, much larger feature.
 export default function StorefrontSettingsScreen() {
-    const { inventory, services, user, settings, navigate, goBack } = useApp();
+    const { inventory, services, user, settings, navigate, goBack, language } = useApp() as ReturnType<typeof useApp>;
     const currency = settings?.currency || '';
-    const currencyCode = settings?.currencyCode || 'NGN';
     const businessName = user?.businessName || 'My Business';
 
     const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
@@ -62,25 +62,31 @@ export default function StorefrontSettingsScreen() {
 
     const handleSave = async (nextEnabled: boolean) => {
         if (!ownerUserId) {
-            showAlert('Cannot save right now', 'Could not verify your account. Please try again in a moment.');
+            showAlert(t(language, 'cannotSaveRightNowTitle'), 'Could not verify your account. Please try again in a moment.');
             return;
         }
         if (nextEnabled && selectedIds.size === 0) {
-            showAlert('Pick at least one item', 'Select at least one product or service to put on your storefront before enabling it.');
+            showAlert(t(language, 'pickAtLeastOneItemTitle'), 'Select at least one product or service to put on your storefront before enabling it.');
             return;
         }
         setSaving(true);
         try {
             const catalog = buildCatalogFromSelection(inventory, services, selectedIds);
+            // The real display symbol (e.g. 'R', 'KSh', '₦'), not
+            // currencyCode -- StorefrontScreen shows this straight to an
+            // anonymous customer with no settings of their own to resolve
+            // a code against. currencyCode is the ISO code used elsewhere
+            // for code-specific logic (e.g. vatCalculator.ts's NGN check),
+            // not what belongs in a user-facing price string.
             const result = await publishStorefrontSettings({
-                ownerUserId, enabled: nextEnabled, businessName, currency: currencyCode, catalog,
+                ownerUserId, enabled: nextEnabled, businessName, currency, catalog,
             });
             if (!result.ok) {
-                showAlert('Could not save', result.error || 'Something went wrong. Please try again.');
+                showAlert(t(language, 'couldNotSaveTitle'), result.error || 'Something went wrong. Please try again.');
                 return;
             }
             setEnabled(nextEnabled);
-            showAlert(nextEnabled ? 'Storefront published' : 'Storefront updated', nextEnabled ? 'Your storefront is live -- share the link below.' : undefined);
+            showAlert(nextEnabled ? t(language, 'storefrontPublishedTitle') : t(language, 'storefrontUpdatedTitle'), nextEnabled ? 'Your storefront is live -- share the link below.' : undefined);
         } finally {
             setSaving(false);
         }
@@ -103,7 +109,7 @@ export default function StorefrontSettingsScreen() {
         return (
             <SafeAreaView style={s.safe}>
                 <Header />
-                <View style={s.center}><Text style={s.emptyText}>Loading…</Text></View>
+                <View style={s.center}><Text style={s.emptyText}>{t(language, 'loading')}</Text></View>
             </SafeAreaView>
         );
     }
@@ -113,11 +119,11 @@ export default function StorefrontSettingsScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 <TouchableOpacity onPress={() => { if (!goBack()) navigate('settings'); }}>
-                    <Text style={s.backLink}>← Settings</Text>
+                    <Text style={s.backLink}>← {t(language, 'settings')}</Text>
                 </TouchableOpacity>
                 <View style={s.titleRow}>
                     <Icon name="globe" size={22} color={Colors.textPrimary} />
-                    <Text style={s.title}>Online Storefront</Text>
+                    <Text style={s.title}>{t(language, 'onlineStorefrontLabel')}</Text>
                 </View>
                 <Text style={s.subtitle}>
                     A public page where customers browse your catalog and place an order -- no login, no app install needed on their end. Orders land in Online Orders for you to fulfil. This doesn't take payments online yet -- settle each order however you normally would (cash, bank transfer, Pay Online link).
@@ -126,15 +132,15 @@ export default function StorefrontSettingsScreen() {
                 <View style={s.card}>
                     <View style={s.toggleRow}>
                         <View style={{ flex: 1 }}>
-                            <Text style={s.cardTitle}>{enabled ? 'Storefront is live' : 'Storefront is off'}</Text>
-                            <Text style={s.cardHint}>{enabled ? 'Customers can view your catalog and order.' : 'Enable it once you\'ve picked what to list below.'}</Text>
+                            <Text style={s.cardTitle}>{enabled ? t(language, 'storefrontIsLiveTitle') : t(language, 'storefrontIsOffTitle')}</Text>
+                            <Text style={s.cardHint}>{enabled ? t(language, 'customersCanViewCatalogText') : t(language, 'enableOnceYouPickedText')}</Text>
                         </View>
                         <TouchableOpacity
                             style={[s.toggleBtn, enabled && s.toggleBtnOn, saving && { opacity: 0.6 }]}
                             onPress={() => handleSave(!enabled)}
                             disabled={saving}
                         >
-                            <Text style={[s.toggleBtnText, enabled && s.toggleBtnTextOn]}>{saving ? '…' : enabled ? 'ON' : 'OFF'}</Text>
+                            <Text style={[s.toggleBtnText, enabled && s.toggleBtnTextOn]}>{saving ? '…' : enabled ? t(language, 'onLabel') : t(language, 'offLabel')}</Text>
                         </TouchableOpacity>
                     </View>
 
@@ -142,7 +148,7 @@ export default function StorefrontSettingsScreen() {
                         <View style={s.linkBox}>
                             <Text style={s.linkText} numberOfLines={1}>{storeLink}</Text>
                             <TouchableOpacity onPress={handleShare}>
-                                <Text style={s.shareLink}>Share →</Text>
+                                <Text style={s.shareLink}>{t(language, 'shareArrow')}</Text>
                             </TouchableOpacity>
                         </View>
                     )}
@@ -152,15 +158,15 @@ export default function StorefrontSettingsScreen() {
                             <View style={s.qrWrap}>
                                 <QRCode value={storeLink} size={140} backgroundColor="#ffffff" color="#000000" />
                             </View>
-                            <Text style={s.qrHint}>Customers can scan this to open your storefront directly.</Text>
+                            <Text style={s.qrHint}>{t(language, 'qrScanHintText')}</Text>
                         </View>
                     )}
                 </View>
 
-                <Text style={s.sectionLabel}>WHAT'S ON YOUR STOREFRONT ({selectedIds.size} selected)</Text>
+                <Text style={s.sectionLabel}>{t(language, 'whatsOnYourStorefrontLabel')} ({selectedIds.size} {t(language, 'selectedSuffix')})</Text>
                 <View style={s.card}>
                     {sellableInventory.length === 0 && services.length === 0 ? (
-                        <Text style={s.emptyText}>Add products (with a selling price) or services first.</Text>
+                        <Text style={s.emptyText}>{t(language, 'addProductsOrServicesFirstText')}</Text>
                     ) : (
                         <>
                             {sellableInventory.map(i => (
@@ -186,11 +192,11 @@ export default function StorefrontSettingsScreen() {
                 </View>
 
                 <TouchableOpacity style={[s.saveBtn, saving && { opacity: 0.6 }]} onPress={() => handleSave(enabled)} disabled={saving}>
-                    <Text style={s.saveBtnText}>{saving ? 'Saving…' : 'Save Catalog'}</Text>
+                    <Text style={s.saveBtnText}>{saving ? t(language, 'savingText') : t(language, 'saveCatalogBtn')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity onPress={() => navigate('online-orders')}>
-                    <Text style={s.ordersLink}>View Online Orders →</Text>
+                    <Text style={s.ordersLink}>{t(language, 'viewOnlineOrdersArrow')}</Text>
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>

@@ -9,6 +9,7 @@ import { Invoice } from '../types';
 import { localDateStr } from '../utils/localDate';
 import { computeDailyGoalTargets } from '../utils/dailyGoalTarget';
 import { computeCashReconciliation } from '../utils/cashReconciliation';
+import { isOverdueIncomeTransaction } from '../utils/overdueTransactions';
 
 interface Props {
     visible: boolean;
@@ -114,8 +115,11 @@ export default function DailyReportModal({ visible, onClose, transactions, goals
     const actions: string[] = [];
 
     // Overdue invoices / transactions
-    const overdueInvoiceCount = transactions.filter(t => t.type === 'income' && t.status === 'overdue').length;
-    const overdueInvoiceTotal = transactions.filter(t => t.type === 'income' && t.status === 'overdue').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    // isOverdueIncomeTransaction, not a raw status check -- nothing ever
+    // writes status: 'overdue' onto a real transaction, so these always
+    // read 0 regardless of how much AR was genuinely overdue.
+    const overdueInvoiceCount = transactions.filter(t => t.type === 'income' && isOverdueIncomeTransaction(t)).length;
+    const overdueInvoiceTotal = transactions.filter(t => t.type === 'income' && isOverdueIncomeTransaction(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
     if (todaySales === 0) {
         actions.push('Log all your sales tomorrow — it only takes 30 seconds per sale');

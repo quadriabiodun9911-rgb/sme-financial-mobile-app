@@ -17,13 +17,32 @@ export interface OverdueTransactionInfo {
 // actually elapsed -- see localDate.ts's startOfLocalDay (the same fix
 // invoiceReminders.ts's getInvoicesDueForReminder already applies) for why
 // both sides need to anchor to local midnight, not just the due date's own.
-export function isOverdueIncomeTransaction(t: Transaction, now: Date = new Date()): boolean {
-    if (t.type !== 'income') return false;
+// Shared by isOverdueIncomeTransaction below (receivables only) and
+// isOverdueTransaction (either direction -- a receivable or a payable/bill)
+// -- same rule either way, so both read it instead of each repeating it
+// with their own type filter bolted on.
+function isPastDueByStatusOrDueDate(t: Pick<Transaction, 'status' | 'dueDate'>, now: Date): boolean {
     if (t.status === 'overdue') return true;
     if (t.status === 'pending' && t.dueDate) {
         return new Date(t.dueDate + 'T00:00:00') < startOfLocalDay(now);
     }
     return false;
+}
+
+export function isOverdueIncomeTransaction(t: Transaction, now: Date = new Date()): boolean {
+    if (t.type !== 'income') return false;
+    return isPastDueByStatusOrDueDate(t, now);
+}
+
+// Same rule as isOverdueIncomeTransaction, but for either direction -- a
+// receivable (type: 'income') or a payable/bill (type: 'expense'). Use
+// this for anything genuinely meant to cover "overdue, full stop"
+// (a generic per-row highlight, an aging report that also has an AP tab,
+// a risk tally meant to include unpaid bills, not just unpaid invoices);
+// use isOverdueIncomeTransaction specifically where the scope really is
+// AR-only (a "reduce overdue AR" goal, an overdue-invoice count).
+export function isOverdueTransaction(t: Transaction, now: Date = new Date()): boolean {
+    return isPastDueByStatusOrDueDate(t, now);
 }
 
 function daysOverdueFor(t: Transaction, now: Date): number {

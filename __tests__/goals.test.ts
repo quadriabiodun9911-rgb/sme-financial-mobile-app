@@ -1,4 +1,4 @@
-import { computeGoalProgress, computeGoalStatus, refreshGoal, generateStrategy, goalDefaults, buildNewGoal, sanitizeStoredGoals } from '../src/utils/goals';
+import { computeGoalProgress, computeGoalStatus, computeGoalCurrent, refreshGoal, generateStrategy, goalDefaults, buildNewGoal, sanitizeStoredGoals } from '../src/utils/goals';
 import { FinancialGoal, FinanceData, Transaction } from '../src/types';
 
 const makeFinance = (overrides: Partial<FinanceData> = {}): FinanceData => ({
@@ -56,6 +56,34 @@ describe('computeGoalProgress', () => {
     it('cost_reduction returns 100 when target is met', () => {
         const goal = makeGoal({ type: 'cost_reduction', baselineValue: 60000, targetValue: 50000, currentValue: 50000 });
         expect(computeGoalProgress(goal)).toBe(100);
+    });
+});
+
+// ─── computeGoalCurrent — reduce_overdue_ar ──────────────────────────────────
+
+describe('computeGoalCurrent — reduce_overdue_ar', () => {
+    const makeTx = (overrides: Partial<Transaction> = {}): Transaction => ({
+        id: 't1', date: '2020-01-01', description: 'Sale', type: 'income',
+        category: 'Sales', amount: 10000, ...overrides,
+    });
+
+    it('sums pending income transactions whose due date has already passed, not just ones explicitly flagged status overdue', () => {
+        // Regression: this used to filter on t.status === 'overdue' directly
+        // -- nothing in the app ever writes that status onto a real
+        // transaction, so this goal's progress read 0 no matter how much AR
+        // was genuinely overdue, and could never move.
+        const goal = makeGoal({ type: 'reduce_overdue_ar' });
+        const overdue = makeTx({ id: 'o1', status: 'pending', dueDate: '2020-02-01', amount: 15000 });
+        const notYetDue = makeTx({ id: 'nd1', status: 'pending', dueDate: '2099-01-01', amount: 5000 });
+        const paid = makeTx({ id: 'p1', status: 'paid', dueDate: '2020-02-01', amount: 7000 });
+        const current = computeGoalCurrent(goal, makeFinance(), [overdue, notYetDue, paid]);
+        expect(current).toBe(15000);
+    });
+
+    it('still counts a transaction explicitly flagged status overdue', () => {
+        const goal = makeGoal({ type: 'reduce_overdue_ar' });
+        const current = computeGoalCurrent(goal, makeFinance(), [makeTx({ status: 'overdue', amount: 8000 })]);
+        expect(current).toBe(8000);
     });
 });
 

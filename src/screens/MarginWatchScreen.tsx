@@ -46,6 +46,7 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
@@ -90,7 +91,7 @@ function SectionCard({ icon, title, subtitle, children }: { icon: string; title:
 }
 
 export default function MarginWatchScreen() {
-    const { inventory, transactions, finance, settings, updateSettings, loans, bills, invoices, cashPockets } = useApp();
+    const { inventory, transactions, finance, settings, updateSettings, loans, bills, invoices, cashPockets, language } = useApp() as ReturnType<typeof useApp>;
     const cur = settings.currency || '';
     const [sortBy, setSortBy] = useState<'efficiency' | 'revenue' | 'tiedUp' | 'profit'>('efficiency');
     const [fxAmount, setFxAmount] = useState('');
@@ -229,8 +230,8 @@ export default function MarginWatchScreen() {
     const last30 = new Date();
     last30.setDate(last30.getDate() - 30);
     const income30 = transactions
-        .filter(t => t.type === 'income' && t.status === 'paid' && t.date >= localDateStr(last30) && t.date <= localDateStr())
-        .reduce((s, t) => s + (t.amount ?? 0), 0);
+        .filter(tx => tx.type === 'income' && tx.status === 'paid' && tx.date >= localDateStr(last30) && tx.date <= localDateStr())
+        .reduce((s, tx) => s + (tx.amount ?? 0), 0);
     const monthlyProfit = income30 - monthlyBurn;
     const existingMonthlyDebtService = (loans ?? [])
         .filter(l => l.status === 'active')
@@ -268,7 +269,7 @@ export default function MarginWatchScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={{ paddingBottom: 48 }}>
                 <View style={s.pad}>
-                    <Text style={s.title}>Margin Watch</Text>
+                    <Text style={s.title}>{t(language, 'navMarginWatch')}</Text>
                     <Text style={s.subtitle}>
                         Where rising costs are quietly eating into your business, and how much room you actually have to respond.
                     </Text>
@@ -277,7 +278,7 @@ export default function MarginWatchScreen() {
                         <View style={s.riskBanner}>
                             <Icon name="alert-triangle" size={18} color="#92400E" />
                             <View style={{ flex: 1 }}>
-                                <Text style={s.riskBannerTitle}>Hidden risk behind your growth</Text>
+                                <Text style={s.riskBannerTitle}>{t(language, 'marginWatchHiddenRiskTitle')}</Text>
                                 <Text style={s.riskBannerText}>{hiddenRisk.headline}</Text>
                                 <Text style={s.riskBannerDetail}>
                                     Revenue is up {hiddenRisk.revenueGrowthPct!.toFixed(0)}%, but {hiddenRisk.flaggedSignals.map(sig =>
@@ -293,8 +294,8 @@ export default function MarginWatchScreen() {
                     {/* 1. Supplier Price Pressure */}
                     <SectionCard
                         icon="trending-up"
-                        title="Supplier Price Pressure"
-                        subtitle="Items whose real purchase cost has outrun what you charge for them"
+                        title={t(language, 'marginWatchSupplierPressureTitle')}
+                        subtitle={t(language, 'marginWatchSupplierPressureSubtitle')}
                     >
                         {pressureFlags.length === 0 ? (
                             <View style={s.emptyBox}>
@@ -329,8 +330,8 @@ export default function MarginWatchScreen() {
                     {/* 2. Affordable Stock Level */}
                     <SectionCard
                         icon="shield"
-                        title="Affordable Stock Level"
-                        subtitle="How much you can put into new inventory right now without risking your runway"
+                        title={t(language, 'marginWatchAffordableStockTitle')}
+                        subtitle={t(language, 'marginWatchAffordableStockSubtitle')}
                     >
                         {affordable.alreadyTightRunway ? (
                             <View style={s.warnBox}>
@@ -343,22 +344,22 @@ export default function MarginWatchScreen() {
                             <View style={s.affordRow}>
                                 <View style={s.affordFigure}>
                                     <Text style={s.affordValue}>{fmt(cur, affordable.maxAffordableSpend)}</Text>
-                                    <Text style={s.affordLabel}>can go into new stock and still keep {affordable.safeRunwayDays}+ days of runway</Text>
+                                    <Text style={s.affordLabel}>{t(language, 'marginWatchAffordLabelPrefix')} {affordable.safeRunwayDays}+ {t(language, 'marginWatchAffordLabelSuffix')}</Text>
                                 </View>
                             </View>
                         )}
                         <View style={s.affordMetaRow}>
                             <View style={s.affordMetaItem}>
                                 <Text style={s.affordMetaValue}>{Number.isFinite(affordable.currentRunwayDays) ? `${affordable.currentRunwayDays}d` : '∞'}</Text>
-                                <Text style={s.affordMetaLabel}>current runway</Text>
+                                <Text style={s.affordMetaLabel}>{t(language, 'marginWatchCurrentRunwayLabel')}</Text>
                             </View>
                             <View style={s.affordMetaItem}>
                                 <Text style={s.affordMetaValue}>{fmt(cur, affordable.currentInventoryValue)}</Text>
-                                <Text style={s.affordMetaLabel}>stock on hand (cost)</Text>
+                                <Text style={s.affordMetaLabel}>{t(language, 'marginWatchStockOnHandLabel')}</Text>
                             </View>
                             <View style={s.affordMetaItem}>
                                 <Text style={[s.affordMetaValue, affordable.slowMovingValue > 0 && { color: Colors.warning }]}>{fmt(cur, affordable.slowMovingValue)}</Text>
-                                <Text style={s.affordMetaLabel}>already trapped in slow stock</Text>
+                                <Text style={s.affordMetaLabel}>{t(language, 'marginWatchTrappedSlowStockLabel')}</Text>
                             </View>
                         </View>
                     </SectionCard>
@@ -366,27 +367,27 @@ export default function MarginWatchScreen() {
                     {/* 2b. Supplier Credit Offer */}
                     <SectionCard
                         icon="truck"
-                        title="Supplier Credit Offer"
-                        subtitle="Can you afford to take this specific stock, on these specific payment terms"
+                        title={t(language, 'marginWatchSupplierCreditOfferTitle')}
+                        subtitle={t(language, 'marginWatchSupplierCreditOfferSubtitle')}
                     >
                         <View style={s.fxInputRow}>
                             <View style={{ flex: 1 }}>
-                                <Text style={s.fieldLabel}>Offer amount</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'marginWatchOfferAmountLabel')}</Text>
                                 <TextInput style={s.input} value={offerAmount} onChangeText={setOfferAmount} keyboardType="numeric" placeholder="e.g. 500000" placeholderTextColor={Colors.textMuted} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={s.fieldLabel}>Days to pay</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'marginWatchDaysToPayLabel')}</Text>
                                 <TextInput style={s.input} value={offerDueDays} onChangeText={setOfferDueDays} keyboardType="numeric" placeholder="e.g. 30" placeholderTextColor={Colors.textMuted} />
                             </View>
                         </View>
 
                         {inventory.length > 0 && (
                             <>
-                                <Text style={s.fieldLabel}>Which item is this restocking? (optional)</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'marginWatchWhichItemLabel')}</Text>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.sm }}>
                                     <View style={s.sortRow}>
                                         <TouchableOpacity onPress={() => setOfferItemId(null)} style={[s.sortChip, offerItemId === null && s.sortChipActive]}>
-                                            <Text style={[s.sortChipText, offerItemId === null && s.sortChipTextActive]}>Not sure / new item</Text>
+                                            <Text style={[s.sortChipText, offerItemId === null && s.sortChipTextActive]}>{t(language, 'marginWatchNotSureNewItemChip')}</Text>
                                         </TouchableOpacity>
                                         {inventory.map(i => (
                                             <TouchableOpacity key={i.id} onPress={() => setOfferItemId(i.id)} style={[s.sortChip, offerItemId === i.id && s.sortChipActive]}>
@@ -419,7 +420,7 @@ export default function MarginWatchScreen() {
                                         s.verdictText,
                                         { color: creditOfferAssessment.verdict === 'safe' ? Colors.income : creditOfferAssessment.verdict === 'tight' ? '#92400E' : Colors.danger },
                                     ]}>
-                                        {creditOfferAssessment.verdict === 'safe' ? 'Looks safe to take' : creditOfferAssessment.verdict === 'tight' ? 'Workable, but tight' : 'Risky to take as-is'}
+                                        {creditOfferAssessment.verdict === 'safe' ? t(language, 'marginWatchVerdictSafe') : creditOfferAssessment.verdict === 'tight' ? t(language, 'marginWatchVerdictTight') : t(language, 'marginWatchVerdictRisky')}
                                     </Text>
                                 </View>
                                 {creditOfferAssessment.reasons.map((r, idx) => (
@@ -432,15 +433,15 @@ export default function MarginWatchScreen() {
                     {/* 3. Discretionary Cash */}
                     <SectionCard
                         icon="unlock"
-                        title="Discretionary Cash"
-                        subtitle="Your real balance minus what's already spoken for"
+                        title={t(language, 'marginWatchDiscretionaryCashTitle')}
+                        subtitle={t(language, 'marginWatchDiscretionaryCashSubtitle')}
                     >
                         <View style={s.affordRow}>
                             <View style={s.affordFigure}>
                                 <Text style={[s.affordValue, discretionary.discretionaryCash <= 0 && { color: Colors.danger }]}>
                                     {fmt(cur, discretionary.discretionaryCash)}
                                 </Text>
-                                <Text style={s.affordLabel}>actually free to spend, of {fmt(cur, discretionary.cashBalance)} in the bank</Text>
+                                <Text style={s.affordLabel}>{t(language, 'marginWatchDiscretionaryAffordLabelPrefix')} {fmt(cur, discretionary.cashBalance)} {t(language, 'marginWatchDiscretionaryAffordLabelSuffix')}</Text>
                             </View>
                         </View>
                         {discretionary.discretionaryCash <= 0 && (
@@ -454,31 +455,31 @@ export default function MarginWatchScreen() {
                         <View style={s.commitList}>
                             {discretionary.expectedNearTermReceivables > 0 && (
                                 <View style={s.commitRow}>
-                                    <Text style={s.commitLabel}>+ Owed by customers, not seriously overdue</Text>
+                                    <Text style={s.commitLabel}>{t(language, 'marginWatchCommitReceivables')}</Text>
                                     <Text style={[s.commitValue, { color: Colors.income }]}>{fmt(cur, discretionary.expectedNearTermReceivables)}</Text>
                                 </View>
                             )}
                             <View style={s.commitRow}>
-                                <Text style={s.commitLabel}>− Near-term operating costs (30 days)</Text>
+                                <Text style={s.commitLabel}>{t(language, 'marginWatchCommitOperatingCosts')}</Text>
                                 <Text style={s.commitValue}>{fmt(cur, discretionary.operatingCommitment)}</Text>
                             </View>
                             <View style={s.commitRow}>
-                                <Text style={s.commitLabel}>− Loan repayments due this cycle</Text>
+                                <Text style={s.commitLabel}>{t(language, 'marginWatchCommitLoanRepayments')}</Text>
                                 <Text style={s.commitValue}>{fmt(cur, discretionary.debtServiceCommitment)}</Text>
                             </View>
                             <View style={s.commitRow}>
-                                <Text style={s.commitLabel}>− Vendor bills awaiting your review</Text>
+                                <Text style={s.commitLabel}>{t(language, 'marginWatchCommitVendorBills')}</Text>
                                 <Text style={s.commitValue}>{fmt(cur, discretionary.pendingBillsCommitment)}</Text>
                             </View>
                             {discretionary.plannedPurchasesCommitment > 0 && (
                                 <View style={s.commitRow}>
-                                    <Text style={s.commitLabel}>− Planned purchase (from FX calculator below)</Text>
+                                    <Text style={s.commitLabel}>{t(language, 'marginWatchCommitPlannedPurchase')}</Text>
                                     <Text style={s.commitValue}>{fmt(cur, discretionary.plannedPurchasesCommitment)}</Text>
                                 </View>
                             )}
                             {discretionary.emergencyBufferCommitment > 0 && (
                                 <View style={s.commitRow}>
-                                    <Text style={s.commitLabel}>− Emergency buffer (your reserve target)</Text>
+                                    <Text style={s.commitLabel}>{t(language, 'marginWatchCommitEmergencyBuffer')}</Text>
                                     <Text style={s.commitValue}>{fmt(cur, discretionary.emergencyBufferCommitment)}</Text>
                                 </View>
                             )}
@@ -493,27 +494,27 @@ export default function MarginWatchScreen() {
                     {/* 4. FX Purchase Impact */}
                     <SectionCard
                         icon="repeat"
-                        title="FX Purchase Impact"
-                        subtitle="What an upcoming foreign-currency purchase actually costs if the rate moves"
+                        title={t(language, 'marginWatchFxPurchaseImpactTitle')}
+                        subtitle={t(language, 'marginWatchFxPurchaseImpactSubtitle')}
                     >
                         <View style={s.fxInputRow}>
                             <View style={{ flex: 1 }}>
-                                <Text style={s.fieldLabel}>Purchase amount (foreign currency)</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'marginWatchPurchaseAmountForeignLabel')}</Text>
                                 <TextInput style={s.input} value={fxAmount} onChangeText={setFxAmount} keyboardType="numeric" placeholder="e.g. 10000" placeholderTextColor={Colors.textMuted} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={s.fieldLabel}>Current rate (1 unit = ? {cur})</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'marginWatchCurrentRateLabelPrefix')} {cur})</Text>
                                 <TextInput style={s.input} value={fxRate} onChangeText={setFxRate} keyboardType="numeric" placeholder="e.g. 1330" placeholderTextColor={Colors.textMuted} />
                             </View>
                         </View>
 
                         {activeFxHedges.length > 0 && (
                             <>
-                                <Text style={s.fieldLabel}>Compare against a locked-in hedge (optional)</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'marginWatchCompareHedgeLabel')}</Text>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.sm }}>
                                     <View style={s.sortRow}>
                                         <TouchableOpacity onPress={() => setSelectedHedgeId(null)} style={[s.sortChip, selectedHedgeId === null && s.sortChipActive]}>
-                                            <Text style={[s.sortChipText, selectedHedgeId === null && s.sortChipTextActive]}>None</Text>
+                                            <Text style={[s.sortChipText, selectedHedgeId === null && s.sortChipTextActive]}>{t(language, 'marginWatchNoHedgeChip')}</Text>
                                         </TouchableOpacity>
                                         {activeFxHedges.map(h => (
                                             <TouchableOpacity key={h.id} onPress={() => setSelectedHedgeId(h.id)} style={[s.sortChip, selectedHedgeId === h.id && s.sortChipActive]}>
@@ -544,11 +545,11 @@ export default function MarginWatchScreen() {
                                     <View key={sc.ratePct} style={s.fxScenarioRow}>
                                         <View style={{ flex: 1 }}>
                                             <Text style={s.fxScenarioLabel}>
-                                                {sc.ratePct === 0 ? 'At your current rate' : `${sc.ratePct > 0 ? '+' : ''}${sc.ratePct}% (${fmt(cur, sc.rate)})`}
+                                                {sc.ratePct === 0 ? t(language, 'marginWatchAtCurrentRateLabel') : `${sc.ratePct > 0 ? '+' : ''}${sc.ratePct}% (${fmt(cur, sc.rate)})`}
                                             </Text>
                                             {sc.runwayDaysAfter != null && (
                                                 <Text style={s.fxScenarioDetail}>
-                                                    Runway after: {Number.isFinite(sc.runwayDaysAfter) ? `${sc.runwayDaysAfter}d` : '∞'}
+                                                    {t(language, 'marginWatchRunwayAfterLabel')} {Number.isFinite(sc.runwayDaysAfter) ? `${sc.runwayDaysAfter}d` : '∞'}
                                                 </Text>
                                             )}
                                         </View>
@@ -569,8 +570,8 @@ export default function MarginWatchScreen() {
                     {/* 4a. FX Hedges */}
                     <SectionCard
                         icon="lock"
-                        title="FX Hedges"
-                        subtitle="Rates you've already locked in elsewhere (a bank forward or rate guarantee) — Quad360 only tracks these, it never executes FX trades"
+                        title={t(language, 'marginWatchFxHedgesTitle')}
+                        subtitle={t(language, 'marginWatchFxHedgesSubtitle')}
                     >
                         {fxHedges.length === 0 && !showHedgeForm ? (
                             <View style={s.emptyBox}>
@@ -587,7 +588,7 @@ export default function MarginWatchScreen() {
                                         </Text>
                                     </View>
                                     <TouchableOpacity onPress={() => toggleHedgeSettled(h.id)} style={s.hedgeActionBtn}>
-                                        <Text style={s.hedgeActionText}>{h.settled ? 'Reopen' : 'Settle'}</Text>
+                                        <Text style={s.hedgeActionText}>{h.settled ? t(language, 'marginWatchReopenBtn') : t(language, 'marginWatchSettleBtn')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity onPress={() => deleteHedge(h.id)} style={s.hedgeActionBtn}>
                                         <Icon name="trash-2" size={14} color={Colors.danger} />
@@ -599,14 +600,14 @@ export default function MarginWatchScreen() {
                         {!showHedgeForm ? (
                             <TouchableOpacity style={s.addHedgeBtn} onPress={() => setShowHedgeForm(true)}>
                                 <Icon name="plus" size={14} color={Colors.primary} />
-                                <Text style={s.addHedgeBtnText}>Log a hedge</Text>
+                                <Text style={s.addHedgeBtnText}>{t(language, 'marginWatchLogHedgeBtn')}</Text>
                             </TouchableOpacity>
                         ) : (
                             <View style={{ marginTop: Spacing.sm }}>
-                                <Text style={s.fieldLabel}>Label</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'marginWatchHedgeLabelField')}</Text>
                                 <TextInput style={[s.input, { marginBottom: Spacing.sm }]} value={hedgeLabel} onChangeText={setHedgeLabel} placeholder="e.g. Q1 fabric import" placeholderTextColor={Colors.textMuted} />
 
-                                <Text style={s.fieldLabel}>Currency</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'currency')}</Text>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.sm }}>
                                     <View style={s.sortRow}>
                                         {FOREIGN_CURRENCY_CODES.map(code => (
@@ -619,24 +620,24 @@ export default function MarginWatchScreen() {
 
                                 <View style={s.fxInputRow}>
                                     <View style={{ flex: 1 }}>
-                                        <Text style={s.fieldLabel}>Amount ({hedgeCurrency})</Text>
+                                        <Text style={s.fieldLabel}>{t(language, 'amountLabel')} ({hedgeCurrency})</Text>
                                         <TextInput style={s.input} value={hedgeAmount} onChangeText={setHedgeAmount} keyboardType="numeric" placeholder="e.g. 10000" placeholderTextColor={Colors.textMuted} />
                                     </View>
                                     <View style={{ flex: 1 }}>
-                                        <Text style={s.fieldLabel}>Locked rate (1 {hedgeCurrency} = ? {cur})</Text>
+                                        <Text style={s.fieldLabel}>{t(language, 'marginWatchLockedRateLabelPrefix')}{hedgeCurrency} = ? {cur})</Text>
                                         <TextInput style={s.input} value={hedgeRateInput} onChangeText={setHedgeRateInput} keyboardType="numeric" placeholder="e.g. 1250" placeholderTextColor={Colors.textMuted} />
                                     </View>
                                 </View>
                                 <View style={{ marginTop: Spacing.sm }}>
-                                    <Text style={s.fieldLabel}>Maturity date (YYYY-MM-DD)</Text>
+                                    <Text style={s.fieldLabel}>{t(language, 'marginWatchMaturityDateLabel')}</Text>
                                     <TextInput style={s.input} value={hedgeMaturity} onChangeText={setHedgeMaturity} placeholder="e.g. 2026-12-31" placeholderTextColor={Colors.textMuted} />
                                 </View>
                                 <View style={{ flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.md }}>
                                     <TouchableOpacity style={s.hedgeCancelBtn} onPress={() => setShowHedgeForm(false)}>
-                                        <Text style={s.hedgeCancelText}>Cancel</Text>
+                                        <Text style={s.hedgeCancelText}>{t(language, 'cancel')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity style={s.hedgeSaveBtn} onPress={addHedge}>
-                                        <Text style={s.hedgeSaveText}>Save hedge</Text>
+                                        <Text style={s.hedgeSaveText}>{t(language, 'marginWatchSaveHedgeBtn')}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -646,21 +647,21 @@ export default function MarginWatchScreen() {
                     {/* 4b. Tariff / Import Duty Impact */}
                     <SectionCard
                         icon="flag"
-                        title="Tariff / Import Duty Impact"
-                        subtitle="What one shipment costs landed if import duty rises, and whether you can still sell it at a profit"
+                        title={t(language, 'marginWatchTariffImpactTitle')}
+                        subtitle={t(language, 'marginWatchTariffImpactSubtitle')}
                     >
                         <View style={s.fxInputRow}>
                             <View style={{ flex: 1 }}>
-                                <Text style={s.fieldLabel}>Pre-duty cost ({cur})</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'marginWatchPreDutyCostLabelPrefix')}{cur})</Text>
                                 <TextInput style={s.input} value={tariffCost} onChangeText={setTariffCost} keyboardType="numeric" placeholder="e.g. 1000000" placeholderTextColor={Colors.textMuted} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={s.fieldLabel}>Current duty rate (%)</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'marginWatchCurrentDutyRateLabel')}</Text>
                                 <TextInput style={s.input} value={tariffRate} onChangeText={setTariffRate} keyboardType="numeric" placeholder="e.g. 10" placeholderTextColor={Colors.textMuted} />
                             </View>
                         </View>
                         <View style={{ marginTop: Spacing.sm }}>
-                            <Text style={s.fieldLabel}>Expected sale price ({cur}) — optional, shows margin impact</Text>
+                            <Text style={s.fieldLabel}>{t(language, 'marginWatchExpectedSalePriceLabelPrefix')}{cur}{t(language, 'marginWatchExpectedSalePriceLabelSuffix')}</Text>
                             <TextInput style={s.input} value={tariffSalePrice} onChangeText={setTariffSalePrice} keyboardType="numeric" placeholder="e.g. 1300000" placeholderTextColor={Colors.textMuted} />
                         </View>
 
@@ -675,16 +676,16 @@ export default function MarginWatchScreen() {
                                     <View key={sc.dutyRatePct} style={s.fxScenarioRow}>
                                         <View style={{ flex: 1 }}>
                                             <Text style={s.fxScenarioLabel}>
-                                                {sc.dutyRatePct === tariffImpact.baseDutyRatePct ? 'At today\'s duty rate' : `${sc.dutyRatePct}% duty`}
+                                                {sc.dutyRatePct === tariffImpact.baseDutyRatePct ? t(language, 'marginWatchAtTodayDutyRateLabel') : `${sc.dutyRatePct}% duty`}
                                             </Text>
                                             {sc.marginPctAfter != null && (
                                                 <Text style={[s.fxScenarioDetail, sc.marginPctAfter < 0 && { color: Colors.danger }]}>
-                                                    Margin: {sc.marginPctAfter.toFixed(0)}%
+                                                    {t(language, 'marginLabel')}: {sc.marginPctAfter.toFixed(0)}%
                                                 </Text>
                                             )}
                                             {sc.runwayDaysAfter != null && (
                                                 <Text style={s.fxScenarioDetail}>
-                                                    Runway after: {Number.isFinite(sc.runwayDaysAfter) ? `${sc.runwayDaysAfter}d` : '∞'}
+                                                    {t(language, 'marginWatchRunwayAfterLabel')} {Number.isFinite(sc.runwayDaysAfter) ? `${sc.runwayDaysAfter}d` : '∞'}
                                                 </Text>
                                             )}
                                         </View>
@@ -705,14 +706,14 @@ export default function MarginWatchScreen() {
                     {/* 5. Product Cash Contribution */}
                     <SectionCard
                         icon="bar-chart-2"
-                        title="Product Cash Contribution"
-                        subtitle="Revenue is only half the story — which products convert to real cash fastest"
+                        title={t(language, 'marginWatchProductCashContributionTitle')}
+                        subtitle={t(language, 'marginWatchProductCashContributionSubtitle')}
                     >
                         <View style={s.sortRow}>
                             {(['efficiency', 'profit', 'revenue', 'tiedUp'] as const).map(key => (
                                 <TouchableOpacity key={key} onPress={() => setSortBy(key)} style={[s.sortChip, sortBy === key && s.sortChipActive]}>
                                     <Text style={[s.sortChipText, sortBy === key && s.sortChipTextActive]}>
-                                        {key === 'efficiency' ? 'Cash efficiency' : key === 'profit' ? 'Profit' : key === 'revenue' ? 'Revenue' : 'Cash tied up'}
+                                        {key === 'efficiency' ? t(language, 'marginWatchSortCashEfficiency') : key === 'profit' ? t(language, 'statProfit') : key === 'revenue' ? t(language, 'revenueLabel') : t(language, 'marginWatchSortCashTiedUp')}
                                     </Text>
                                 </TouchableOpacity>
                             ))}
@@ -755,8 +756,8 @@ export default function MarginWatchScreen() {
                     {/* 6. Stock Investment Planner */}
                     <SectionCard
                         icon="trending-up"
-                        title="Stock Investment Planner"
-                        subtitle="Which products justify new stock, how much capital it needs, and whether cash flow can carry the loan"
+                        title={t(language, 'marginWatchStockInvestmentPlannerTitle')}
+                        subtitle={t(language, 'marginWatchStockInvestmentPlannerSubtitle')}
                     >
                         <StockInvestmentPlanner
                             currency={cur}

@@ -35,33 +35,34 @@ import { loadFinancingProductsForLenderOrg, saveFinancingProduct, deleteFinancin
 import { FinancingProductForm, emptyFinancingProduct } from '../components/FinancingProductForm';
 import { showAlert, confirmAction } from '../utils/webAlert';
 import { generateId } from '../utils/uuid';
+import { t, TranslationKey } from '../utils/i18n';
 
-const TIER_LABEL: Record<'strong' | 'moderate' | 'caution', string> = {
-    strong: 'Strong candidate',
-    moderate: 'Worth reviewing',
-    caution: 'Proceed with caution',
+const TIER_LABEL_KEY: Record<'strong' | 'moderate' | 'caution', TranslationKey> = {
+    strong: 'lenderFitStrongLabel',
+    moderate: 'lenderFitModerateLabel',
+    caution: 'lenderFitCautionLabel',
 };
 const TIER_COLOR: Record<'strong' | 'moderate' | 'caution', string> = {
     strong: Colors.income, moderate: Colors.warning, caution: Colors.expense,
 };
 
-const TYPE_LABEL: Record<FinancingProductType, string> = {
-    working_capital: 'Working Capital',
-    asset_financing: 'Asset Financing',
-    invoice_financing: 'Invoice Financing',
-    trade_finance: 'Trade Finance',
-    term_loan: 'Term Loan',
-    overdraft: 'Overdraft',
+const TYPE_LABEL_KEY: Record<FinancingProductType, TranslationKey> = {
+    working_capital: 'financingTypeWorkingCapital',
+    asset_financing: 'financingTypeAssetFinancing',
+    invoice_financing: 'financingTypeInvoiceFinancing',
+    trade_finance: 'financingTypeTradeFinance',
+    term_loan: 'financingTypeTermLoan',
+    overdraft: 'financingTypeOverdraft',
 };
 
 const GRADE_COLOR: Record<string, string> = {
     A: Colors.income, B: Colors.income, C: Colors.warning, D: Colors.expense, F: Colors.expense,
 };
 
-const DSCR_LABEL: Record<string, string> = { healthy: 'Healthy', warning: 'Watch', danger: 'Weak' };
+const DSCR_LABEL_KEY: Record<string, TranslationKey> = { healthy: 'healthyLabel', warning: 'watchLabel', danger: 'weakLabel' };
 const DSCR_COLOR: Record<string, string> = { healthy: Colors.income, warning: Colors.warning, danger: Colors.expense };
 
-const STATUS_LABEL: Record<string, string> = { active: 'Ready to match', matched: 'Matched' };
+const STATUS_LABEL_KEY: Record<string, TranslationKey> = { active: 'lenderStatusReadyToMatch', matched: 'lenderStatusMatched' };
 
 function fmtAmt(n: number): string {
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -70,7 +71,7 @@ function fmtAmt(n: number): string {
 }
 
 export default function LenderPipelineScreen() {
-    const { logout, lenderOrgName, lenderOrgId, user, isLenderDemo, exitDemo } = useApp();
+    const { logout, lenderOrgName, lenderOrgId, user, isLenderDemo, exitDemo, language } = useApp();
 
     const [tab, setTab] = useState<'pipeline' | 'portfolio' | 'listings'>('pipeline');
 
@@ -160,12 +161,12 @@ export default function LenderPipelineScreen() {
                 <View style={s.brandRow}>
                     <View style={s.brandMark}><Text style={s.brandMarkText}>Q</Text></View>
                     <View>
-                        <Text style={s.brandTitle}>Quad360 for Lenders</Text>
-                        <Text style={s.brandSubtitle}>{lenderOrgName || 'Financing pipeline'}</Text>
+                        <Text style={s.brandTitle}>{t(language, 'lenderPipelineBrandTitle')}</Text>
+                        <Text style={s.brandSubtitle}>{lenderOrgName || t(language, 'lenderPipelineFallbackSubtitle')}</Text>
                     </View>
                 </View>
                 <TouchableOpacity onPress={() => logout()}>
-                    <Text style={s.signOut}>Sign Out</Text>
+                    <Text style={s.signOut}>{t(language, 'signOut')}</Text>
                 </TouchableOpacity>
             </View>
 
@@ -173,10 +174,10 @@ export default function LenderPipelineScreen() {
                 <View style={s.demoBanner}>
                     <View style={s.demoBannerLeft}>
                         <Icon name="eye" size={14} color="#fef3c7" />
-                        <Text style={s.demoBannerText}>Demo Mode — sample data, nothing here is a real business</Text>
+                        <Text style={s.demoBannerText}>{t(language, 'lenderDemoModeBannerText')}</Text>
                     </View>
                     <TouchableOpacity onPress={() => exitDemo()} style={s.demoBannerBtn}>
-                        <Text style={s.demoBannerBtnText}>Exit Demo</Text>
+                        <Text style={s.demoBannerBtnText}>{t(language, 'exitDemoBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -187,14 +188,14 @@ export default function LenderPipelineScreen() {
 
             <View style={s.tabBar}>
                 <TouchableOpacity style={[s.tabBtn, tab === 'pipeline' && s.tabBtnActive]} onPress={() => setTab('pipeline')}>
-                    <Text style={[s.tabBtnText, tab === 'pipeline' && s.tabBtnTextActive]}>Prospecting Pipeline</Text>
+                    <Text style={[s.tabBtnText, tab === 'pipeline' && s.tabBtnTextActive]}>{t(language, 'lenderTabProspecting')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[s.tabBtn, tab === 'portfolio' && s.tabBtnActive]} onPress={() => setTab('portfolio')}>
-                    <Text style={[s.tabBtnText, tab === 'portfolio' && s.tabBtnTextActive]}>Funded Portfolio</Text>
+                    <Text style={[s.tabBtnText, tab === 'portfolio' && s.tabBtnTextActive]}>{t(language, 'lenderTabFundedPortfolio')}</Text>
                 </TouchableOpacity>
                 {!isLenderDemo && (
                     <TouchableOpacity style={[s.tabBtn, tab === 'listings' && s.tabBtnActive]} onPress={() => setTab('listings')}>
-                        <Text style={[s.tabBtnText, tab === 'listings' && s.tabBtnTextActive]}>My Listings</Text>
+                        <Text style={[s.tabBtnText, tab === 'listings' && s.tabBtnTextActive]}>{t(language, 'lenderTabMyListings')}</Text>
                     </TouchableOpacity>
                 )}
             </View>
@@ -205,7 +206,7 @@ export default function LenderPipelineScreen() {
                 <ListingsTab lenderOrgId={lenderOrgId} createdByEmail={user?.email ?? 'unknown'} />
             ) : (
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
-                <Text style={s.title}>Financing Pipeline</Text>
+                <Text style={s.title}>{t(language, 'lenderPipelineScreenTitle')}</Text>
                 <Text style={s.subtitle}>
                     Quad360 helps financial institutions discover, match, assess, and monitor SMEs using structured
                     financial intelligence — a more informed pipeline from business activity to financing, not a
@@ -218,7 +219,7 @@ export default function LenderPipelineScreen() {
                         {Array.from(byType.entries()).map(([type, items]) => (
                             <View key={type} style={s.summaryCard}>
                                 <Text style={s.summaryCount}>{items.length}</Text>
-                                <Text style={s.summaryLabel}>{TYPE_LABEL[type]}</Text>
+                                <Text style={s.summaryLabel}>{t(language, TYPE_LABEL_KEY[type])}</Text>
                             </View>
                         ))}
                     </View>
@@ -226,7 +227,7 @@ export default function LenderPipelineScreen() {
 
                 {bySector.length > 0 && (
                     <>
-                        <Text style={s.sectorHeading}>Types of businesses in this pipeline</Text>
+                        <Text style={s.sectorHeading}>{t(language, 'lenderSectorHeading')}</Text>
                         <View style={s.sectorRow}>
                             {bySector.map(([sector, count]) => (
                                 <View key={sector} style={s.sectorChip}>
@@ -239,10 +240,10 @@ export default function LenderPipelineScreen() {
 
                 <View style={s.filterBox}>
                     <ChipGroup
-                        label="Financing type"
+                        label={t(language, 'lenderFinancingTypeFilterLabel')}
                         options={[
-                            { value: 'all' as const, label: 'All' },
-                            ...(Object.keys(TYPE_LABEL) as FinancingProductType[]).map(t => ({ value: t, label: TYPE_LABEL[t] })),
+                            { value: 'all' as const, label: t(language, 'all') },
+                            ...(Object.keys(TYPE_LABEL_KEY) as FinancingProductType[]).map(ft => ({ value: ft, label: t(language, TYPE_LABEL_KEY[ft]) })),
                         ]}
                         value={typeFilter ?? 'all'}
                         onChange={v => setTypeFilter(v === 'all' || v === null ? null : v)}
@@ -250,13 +251,13 @@ export default function LenderPipelineScreen() {
                     />
 
                     <ChipGroup
-                        label="Debt-service capacity"
+                        label={t(language, 'lenderDscrFilterLabel')}
                         style={{ marginTop: 12 }}
                         options={[
-                            { value: 'any' as const, label: 'Any' },
-                            { value: 'healthy' as const, label: DSCR_LABEL.healthy },
-                            { value: 'warning' as const, label: DSCR_LABEL.warning },
-                            { value: 'danger' as const, label: DSCR_LABEL.danger },
+                            { value: 'any' as const, label: t(language, 'lenderDscrAnyOption') },
+                            { value: 'healthy' as const, label: t(language, DSCR_LABEL_KEY.healthy) },
+                            { value: 'warning' as const, label: t(language, DSCR_LABEL_KEY.warning) },
+                            { value: 'danger' as const, label: t(language, DSCR_LABEL_KEY.danger) },
                         ]}
                         value={dscrFilter ?? 'any'}
                         onChange={v => setDscrFilter(v === 'any' || v === null ? null : v)}
@@ -265,22 +266,22 @@ export default function LenderPipelineScreen() {
 
                     <View style={s.amountRow}>
                         <View style={{ flex: 1 }}>
-                            <Text style={s.filterLabel}>Requested (min)</Text>
+                            <Text style={s.filterLabel}>{t(language, 'lenderRequestedMinLabel')}</Text>
                             <TextInput style={s.amountInput} keyboardType="numeric" placeholder="0" placeholderTextColor={Colors.textMuted} value={minAmtText} onChangeText={setMinAmtText} />
                         </View>
                         <View style={{ flex: 1 }}>
-                            <Text style={s.filterLabel}>Requested (max)</Text>
+                            <Text style={s.filterLabel}>{t(language, 'lenderRequestedMaxLabel')}</Text>
                             <TextInput style={s.amountInput} keyboardType="numeric" placeholder="No max" placeholderTextColor={Colors.textMuted} value={maxAmtText} onChangeText={setMaxAmtText} />
                         </View>
                     </View>
                 </View>
 
-                <Text style={s.resultCount}>{loading ? 'Loading…' : `${listings.length} business${listings.length === 1 ? '' : 'es'} match these filters`}</Text>
+                <Text style={s.resultCount}>{loading ? t(language, 'loading') : `${listings.length} ${listings.length === 1 ? t(language, 'lenderBusinessWord') : t(language, 'lenderBusinessesWord')} ${t(language, 'lenderMatchFiltersSuffix')}`}</Text>
 
                 {!loading && listings.length === 0 && (
                     <View style={s.emptyState}>
                         <Icon name="search" size={28} color={Colors.textMuted} />
-                        <Text style={s.emptyText}>No opted-in businesses match these filters yet.</Text>
+                        <Text style={s.emptyText}>{t(language, 'lenderNoMatchesEmptyText')}</Text>
                     </View>
                 )}
 
@@ -294,17 +295,17 @@ export default function LenderPipelineScreen() {
                             <>
                                 <View style={s.rowHeader}>
                                     <View style={{ flex: 1 }}>
-                                        <Text style={s.rowType}>{TYPE_LABEL[l.financingType]}</Text>
-                                        <Text style={s.rowMeta}>{l.sector || 'Sector unknown'}{l.revenueBand ? ` · ${l.revenueBand}` : ''}</Text>
+                                        <Text style={s.rowType}>{t(language, TYPE_LABEL_KEY[l.financingType])}</Text>
+                                        <Text style={s.rowMeta}>{l.sector || t(language, 'lenderSectorUnknownLabel')}{l.revenueBand ? ` · ${l.revenueBand}` : ''}</Text>
                                     </View>
                                     <View style={[s.gradeBadge, { backgroundColor: (GRADE_COLOR[l.grade] || Colors.textMuted) + '22' }]}>
                                         <Text style={[s.gradeBadgeText, { color: GRADE_COLOR[l.grade] || Colors.textMuted }]}>{l.grade || '—'}</Text>
                                     </View>
                                 </View>
                                 <View style={s.rowMetrics}>
-                                    <Text style={[s.rowMetric, { color: DSCR_COLOR[l.dscrStatus] }]}>{l.dscr.toFixed(1)}x · {DSCR_LABEL[l.dscrStatus]}</Text>
+                                    <Text style={[s.rowMetric, { color: DSCR_COLOR[l.dscrStatus] }]}>{l.dscr.toFixed(1)}x · {t(language, DSCR_LABEL_KEY[l.dscrStatus])}</Text>
                                     {l.requestedAmount !== undefined && <Text style={s.rowMetric}>Requested {fmtAmt(l.requestedAmount)}</Text>}
-                                    <Text style={[s.rowMetric, { color: Colors.textMuted }]}>{STATUS_LABEL[l.status] || l.status}</Text>
+                                    <Text style={[s.rowMetric, { color: Colors.textMuted }]}>{(STATUS_LABEL_KEY[l.status] && t(language, STATUS_LABEL_KEY[l.status])) || l.status}</Text>
                                 </View>
                             </>
                         }
@@ -314,9 +315,9 @@ export default function LenderPipelineScreen() {
                             return (
                                 <>
                                     <View style={s.fitHeader}>
-                                        <Text style={s.fitTitle}>Why this is a good fit</Text>
+                                        <Text style={s.fitTitle}>{t(language, 'lenderFitSectionTitle')}</Text>
                                         <View style={[s.tierBadge, { backgroundColor: TIER_COLOR[fit.tier] + '22' }]}>
-                                            <Text style={[s.tierBadgeText, { color: TIER_COLOR[fit.tier] }]}>{TIER_LABEL[fit.tier]}</Text>
+                                            <Text style={[s.tierBadgeText, { color: TIER_COLOR[fit.tier] }]}>{t(language, TIER_LABEL_KEY[fit.tier])}</Text>
                                         </View>
                                     </View>
                                     {fit.reasons.map((reason, i) => (
@@ -344,26 +345,27 @@ export default function LenderPipelineScreen() {
 // so no additional filtering happens here. Unlike the prospecting pipeline,
 // business names are shown -- these are businesses this lender org already
 // funded and KYC'd, not anonymous prospects.
-const MONITOR_STATUS_STYLE: Record<PostFinancingStatus, { label: string; color: string }> = {
-    healthy: { label: 'Healthy', color: Colors.income },
-    watch: { label: 'Watch', color: Colors.warning },
-    'at-risk': { label: 'At Risk', color: Colors.expense },
+const MONITOR_STATUS_STYLE: Record<PostFinancingStatus, { labelKey: TranslationKey; color: string }> = {
+    healthy: { labelKey: 'healthyLabel', color: Colors.income },
+    watch: { labelKey: 'watchLabel', color: Colors.warning },
+    'at-risk': { labelKey: 'atRiskLabel', color: Colors.expense },
 };
 const STATUS_ORDER: PostFinancingStatus[] = ['at-risk', 'watch', 'healthy'];
-const TREND_LABEL: Record<string, string> = { improving: 'Improving', declining: 'Declining', stable: 'Stable' };
+const TREND_LABEL_KEY: Record<string, TranslationKey> = { improving: 'improvingLabel', declining: 'lenderTrendDecliningLabel', stable: 'lenderTrendStableLabel' };
 
-const FLAG_LABEL: Record<'dscrFlag' | 'revenueDeclineFlag' | 'repaymentPaceFlag', string> = {
-    dscrFlag: 'Debt-service coverage',
-    revenueDeclineFlag: 'Revenue declining',
-    repaymentPaceFlag: 'Behind on repayment pace',
+const FLAG_LABEL_KEY: Record<'dscrFlag' | 'revenueDeclineFlag' | 'repaymentPaceFlag', TranslationKey> = {
+    dscrFlag: 'lenderFlagDscrLabel',
+    revenueDeclineFlag: 'lenderFlagRevenueDeclineLabel',
+    repaymentPaceFlag: 'lenderFlagRepaymentPaceLabel',
 };
 
-const LOAN_STATUS_LABEL: Record<string, string> = { active: 'Active', paid_off: 'Paid Off', defaulted: 'Defaulted' };
+const LOAN_STATUS_LABEL_KEY: Record<string, TranslationKey> = { active: 'statusActive', paid_off: 'statusPaidOff', defaulted: 'statusDefaulted' };
 const CONCENTRATION_RISK_COLOR: Record<'low' | 'medium' | 'high', string> = {
     low: Colors.income, medium: Colors.warning, high: Colors.expense,
 };
 
 function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
+    const { language } = useApp();
     const [shares, setShares] = useState<LoanMonitoringShareRow[]>([]);
     const [loading, setLoading] = useState(true);
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -437,7 +439,7 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
 
     return (
         <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
-            <Text style={s.title}>Funded Portfolio</Text>
+            <Text style={s.title}>{t(language, 'lenderTabFundedPortfolio')}</Text>
             <Text style={s.subtitle}>
                 Ongoing status for businesses you've funded who chose to keep sharing it with you — not a full
                 picture of your book, only what's been opted in below. Never raw transactions, only a status,
@@ -448,7 +450,7 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
                 <View style={s.worsenedBanner}>
                     <View style={{ flex: 1 }}>
                         <Text style={s.worsenedBannerTitle}>
-                            {worsened.length} borrower{worsened.length === 1 ? '' : 's'} newly flagged since your last visit
+                            {worsened.length} {worsened.length === 1 ? t(language, 'lenderBorrowerWord') : t(language, 'lenderBorrowersWord')} {t(language, 'lenderNewlyFlaggedSuffix')}
                         </Text>
                         <Text style={s.worsenedBannerText}>
                             {worsened.map(w => w.businessName).join(', ')}
@@ -463,8 +465,8 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
             {shares.length > 0 && (
                 <>
                     <Text style={s.dashboardHeadline}>
-                        {shares.length} business{shares.length === 1 ? '' : 'es'} financed
-                        {estimatedByCurrency.length > 0 && ' · ~' + estimatedByCurrency.map(e => `${e.currency}${fmtAmt(e.total)}`).join(' + ') + ' outstanding (estimated)'}
+                        {shares.length} {shares.length === 1 ? t(language, 'lenderBusinessWord') : t(language, 'lenderBusinessesWord')} {t(language, 'lenderFinancedSuffix')}
+                        {estimatedByCurrency.length > 0 && ' · ~' + estimatedByCurrency.map(e => `${e.currency}${fmtAmt(e.total)}`).join(' + ') + ' ' + t(language, 'lenderOutstandingEstimatedSuffix')}
                     </Text>
                     <Text style={s.dashboardCaption}>
                         Estimated from coarse principal bands, not exact figures — Quad360 never shares a business's real
@@ -473,15 +475,15 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
                     <View style={s.summaryRow}>
                         <View style={s.summaryCard}>
                             <Text style={[s.summaryCount, { color: Colors.expense }]}>{counts['at-risk']}</Text>
-                            <Text style={s.summaryLabel}>At Risk · {pct(counts['at-risk'])}%</Text>
+                            <Text style={s.summaryLabel}>{t(language, 'atRiskLabel')} · {pct(counts['at-risk'])}%</Text>
                         </View>
                         <View style={s.summaryCard}>
                             <Text style={[s.summaryCount, { color: Colors.warning }]}>{counts.watch}</Text>
-                            <Text style={s.summaryLabel}>Watch · {pct(counts.watch)}%</Text>
+                            <Text style={s.summaryLabel}>{t(language, 'watchLabel')} · {pct(counts.watch)}%</Text>
                         </View>
                         <View style={s.summaryCard}>
                             <Text style={[s.summaryCount, { color: Colors.income }]}>{counts.healthy}</Text>
-                            <Text style={s.summaryLabel}>Healthy · {pct(counts.healthy)}%</Text>
+                            <Text style={s.summaryLabel}>{t(language, 'healthyLabel')} · {pct(counts.healthy)}%</Text>
                         </View>
                     </View>
                 </>
@@ -493,19 +495,19 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
                 money actually help" answer this feature exists to produce. */}
             {shares.length > 0 && (
                 <View style={s.outcomesCard}>
-                    <Text style={s.outcomesTitle}>Portfolio Outcomes</Text>
+                    <Text style={s.outcomesTitle}>{t(language, 'lenderPortfolioOutcomesTitle')}</Text>
                     <View style={s.outcomesRow}>
                         <View style={s.outcomeStat}>
                             <Text style={s.outcomeStatValue}>{outcomes.activeCount}</Text>
-                            <Text style={s.outcomeStatLabel}>{LOAN_STATUS_LABEL.active}</Text>
+                            <Text style={s.outcomeStatLabel}>{t(language, LOAN_STATUS_LABEL_KEY.active)}</Text>
                         </View>
                         <View style={s.outcomeStat}>
                             <Text style={[s.outcomeStatValue, { color: Colors.income }]}>{outcomes.paidOffCount}</Text>
-                            <Text style={s.outcomeStatLabel}>{LOAN_STATUS_LABEL.paid_off}</Text>
+                            <Text style={s.outcomeStatLabel}>{t(language, LOAN_STATUS_LABEL_KEY.paid_off)}</Text>
                         </View>
                         <View style={s.outcomeStat}>
                             <Text style={[s.outcomeStatValue, { color: Colors.expense }]}>{outcomes.defaultedCount}</Text>
-                            <Text style={s.outcomeStatLabel}>{LOAN_STATUS_LABEL.defaulted}</Text>
+                            <Text style={s.outcomeStatLabel}>{t(language, LOAN_STATUS_LABEL_KEY.defaulted)}</Text>
                         </View>
                     </View>
                     <Text style={s.outcomesCaption}>
@@ -529,7 +531,7 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
                 history, versus how much is still too data-thin to trust. */}
             {infoQuality.sampleSize > 0 && (
                 <View style={s.outcomesCard}>
-                    <Text style={s.outcomesTitle}>Information Quality</Text>
+                    <Text style={s.outcomesTitle}>{t(language, 'lenderInfoQualityTitle')}</Text>
                     <Text style={s.outcomesCaption}>
                         {infoQuality.confidentSignalPct !== null
                             ? `${infoQuality.confidentSignalPct.toFixed(0)}% of this book (${infoQuality.strongCount + infoQuality.partialCount} of ${infoQuality.sampleSize}) has enough recorded transaction history for Quad360's signals to be a confident read.`
@@ -538,15 +540,15 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
                     <View style={s.outcomesRow}>
                         <View style={s.outcomeStat}>
                             <Text style={[s.outcomeStatValue, { color: Colors.income }]}>{infoQuality.strongCount}</Text>
-                            <Text style={s.outcomeStatLabel}>Strong Data</Text>
+                            <Text style={s.outcomeStatLabel}>{t(language, 'lenderStrongDataLabel')}</Text>
                         </View>
                         <View style={s.outcomeStat}>
                             <Text style={[s.outcomeStatValue, { color: Colors.warning }]}>{infoQuality.partialCount}</Text>
-                            <Text style={s.outcomeStatLabel}>Partial Data</Text>
+                            <Text style={s.outcomeStatLabel}>{t(language, 'lenderPartialDataLabel')}</Text>
                         </View>
                         <View style={s.outcomeStat}>
                             <Text style={[s.outcomeStatValue, { color: Colors.expense }]}>{infoQuality.limitedCount + infoQuality.noneCount}</Text>
-                            <Text style={s.outcomeStatLabel}>Limited/No Data</Text>
+                            <Text style={s.outcomeStatLabel}>{t(language, 'lenderLimitedNoDataLabel')}</Text>
                         </View>
                     </View>
                     <Text style={s.outcomesCaption}>
@@ -562,13 +564,13 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
                 customer exposure. Needs 2+ loans to mean anything. */}
             {(businessConcentration.length > 0 || purposeConcentration.length > 0) && (
                 <View style={s.outcomesCard}>
-                    <Text style={s.outcomesTitle}>Concentration Risk</Text>
+                    <Text style={s.outcomesTitle}>{t(language, 'lenderConcentrationRiskTitle')}</Text>
                     <Text style={s.outcomesCaption}>
                         Weighted by each loan's estimated exposure (coarse principal band), grouped by currency.
                     </Text>
                     {businessConcentration.length > 0 && (
                         <>
-                            <Text style={s.concentrationSubhead}>By business</Text>
+                            <Text style={s.concentrationSubhead}>{t(language, 'lenderByBusinessLabel')}</Text>
                             {businessConcentration.map(g => (
                                 <ConcentrationRow key={`biz-${g.currency}-${g.label}`} group={g} />
                             ))}
@@ -576,7 +578,7 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
                     )}
                     {purposeConcentration.length > 0 && (
                         <>
-                            <Text style={s.concentrationSubhead}>By loan purpose</Text>
+                            <Text style={s.concentrationSubhead}>{t(language, 'lenderByLoanPurposeLabel')}</Text>
                             {purposeConcentration.map(g => (
                                 <ConcentrationRow key={`purpose-${g.currency}-${g.label}`} group={g} />
                             ))}
@@ -586,13 +588,13 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
             )}
 
             {shares.length > 0 && (
-                <Text style={s.resultCount}>Of {shares.length} loan{shares.length === 1 ? '' : 's'} currently sharing status with you</Text>
+                <Text style={s.resultCount}>{t(language, 'lenderOfPrefix')} {shares.length} {shares.length === 1 ? t(language, 'lenderLoanWord') : t(language, 'lenderLoansWord')} {t(language, 'lenderSharingStatusSuffix')}</Text>
             )}
 
             {!loading && shares.length === 0 && (
                 <View style={s.emptyState}>
                     <Icon name="shield" size={28} color={Colors.textMuted} />
-                    <Text style={s.emptyText}>No funded businesses are sharing ongoing status with you yet.</Text>
+                    <Text style={s.emptyText}>{t(language, 'lenderNoFundedBusinessesEmptyText')}</Text>
                 </View>
             )}
 
@@ -608,19 +610,19 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
                                 <View style={{ flex: 1 }}>
                                     <Text style={s.rowType}>{sh.businessName}</Text>
                                     <Text style={s.rowMeta}>
-                                        {sh.loanPurpose || 'Purpose unspecified'}{sh.principalBand ? ` · ${sh.principalBand}` : ''}
+                                        {sh.loanPurpose || t(language, 'lenderPurposeUnspecifiedLabel')}{sh.principalBand ? ` · ${sh.principalBand}` : ''}
                                     </Text>
                                 </View>
                                 <View style={[s.statusPill, { backgroundColor: MONITOR_STATUS_STYLE[sh.status].color + '22' }]}>
-                                    <Text style={[s.statusPillText, { color: MONITOR_STATUS_STYLE[sh.status].color }]}>{MONITOR_STATUS_STYLE[sh.status].label}</Text>
+                                    <Text style={[s.statusPillText, { color: MONITOR_STATUS_STYLE[sh.status].color }]}>{t(language, MONITOR_STATUS_STYLE[sh.status].labelKey)}</Text>
                                 </View>
                             </View>
                             <View style={s.rowMetrics}>
-                                <Text style={[s.rowMetric, { color: Colors.textMuted }]}>Funded {sh.fundedAt}</Text>
-                                {sh.readinessTrend && <Text style={s.rowMetric}>Trend: {TREND_LABEL[sh.readinessTrend]}</Text>}
+                                <Text style={[s.rowMetric, { color: Colors.textMuted }]}>{t(language, 'lenderFundedPrefixLabel')} {sh.fundedAt}</Text>
+                                {sh.readinessTrend && <Text style={s.rowMetric}>{t(language, 'lenderTrendPrefixLabel')} {t(language, TREND_LABEL_KEY[sh.readinessTrend])}</Text>}
                                 {sh.loanStatus && sh.loanStatus !== 'active' && (
                                     <Text style={[s.rowMetric, { color: sh.loanStatus === 'paid_off' ? Colors.income : Colors.expense }]}>
-                                        {LOAN_STATUS_LABEL[sh.loanStatus]}
+                                        {t(language, LOAN_STATUS_LABEL_KEY[sh.loanStatus])}
                                     </Text>
                                 )}
                                 {typeof sh.revenueGrowthPct === 'number' && (
@@ -633,12 +635,12 @@ function PortfolioTab({ isLenderDemo }: { isLenderDemo: boolean }) {
                     }
                 >
                     {(['dscrFlag', 'revenueDeclineFlag', 'repaymentPaceFlag'] as const).filter(k => sh[k]).length === 0 ? (
-                        <Text style={s.detailLine}>No flagged categories — this loan is tracking as expected.</Text>
+                        <Text style={s.detailLine}>{t(language, 'lenderNoFlagsText')}</Text>
                     ) : (
                         (['dscrFlag', 'revenueDeclineFlag', 'repaymentPaceFlag'] as const).filter(k => sh[k]).map(k => (
                             <View key={k} style={s.flagRow}>
                                 <Icon name="alert-triangle" size={13} color={Colors.warning} />
-                                <Text style={s.detailLine}>{FLAG_LABEL[k]}</Text>
+                                <Text style={s.detailLine}>{t(language, FLAG_LABEL_KEY[k])}</Text>
                             </View>
                         ))
                     )}
@@ -674,6 +676,7 @@ function ConcentrationRow({ group }: { group: LenderConcentrationGroup }) {
 // migration 011 are what actually scope writes to this org, not anything
 // enforced here.
 function ListingsTab({ lenderOrgId, createdByEmail }: { lenderOrgId: string | null; createdByEmail: string }) {
+    const { language } = useApp();
     // Modal renders via a portal on web, outside App.tsx's width constraint --
     // see FooterNav.tsx for the reference fix. Applied here to the bottom sheet
     // so it doesn't stretch full-bleed on desktop.
@@ -715,32 +718,32 @@ function ListingsTab({ lenderOrgId, createdByEmail }: { lenderOrgId: string | nu
 
     const handleSave = async () => {
         if (!form.lenderName.trim() || !form.productName.trim()) {
-            showAlert('Missing fields', 'Lender name and product name are required.');
+            showAlert(t(language, 'missingFields'), 'Lender name and product name are required.');
             return;
         }
         setSaving(true);
         const toSave: FinancingProduct = { ...form, id: form.id || generateId(), lenderOrgId: lenderOrgId ?? undefined };
         const { error } = await saveFinancingProduct(toSave, createdByEmail);
         setSaving(false);
-        if (error) { showAlert('Save failed', error); return; }
+        if (error) { showAlert(t(language, 'saveFailedAlertTitle'), error); return; }
         setShowForm(false);
         await reload();
     };
 
     const handleToggleStatus = async (p: FinancingProduct) => {
         const { error } = await saveFinancingProduct({ ...p, status: p.status === 'active' ? 'inactive' : 'active' }, createdByEmail);
-        if (error) { showAlert('Update failed', error); return; }
+        if (error) { showAlert(t(language, 'updateFailedAlertTitle'), error); return; }
         await reload();
     };
 
     const handleDelete = (p: FinancingProduct) => {
         confirmAction(
-            'Delete listing?',
+            t(language, 'deleteListingConfirmTitle'),
             `This permanently removes "${p.productName}". This can't be undone.`,
-            'Delete',
+            t(language, 'delete'),
             async () => {
                 const { error } = await deleteFinancingProduct(p.id);
-                if (error) { showAlert('Delete failed', error); return; }
+                if (error) { showAlert(t(language, 'deleteFailedAlertTitle'), error); return; }
                 await reload();
             },
         );
@@ -748,22 +751,22 @@ function ListingsTab({ lenderOrgId, createdByEmail }: { lenderOrgId: string | nu
 
     return (
         <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
-            <Text style={s.title}>My Listings</Text>
+            <Text style={s.title}>{t(language, 'lenderTabMyListings')}</Text>
             <Text style={s.subtitle}>
                 Products your org publishes directly to the Quad360 Financing Marketplace — SMEs see these
                 alongside listings Quad360 staff manage. Only your org can edit or remove them.
             </Text>
 
             <TouchableOpacity onPress={openNew} style={s.addBtn}>
-                <Text style={s.addBtnText}>+ Add Listing</Text>
+                <Text style={s.addBtnText}>+ {t(language, 'addListingBtn')}</Text>
             </TouchableOpacity>
 
-            {loading && <Text style={s.resultCount}>Loading your listings…</Text>}
+            {loading && <Text style={s.resultCount}>{t(language, 'lenderLoadingListingsText')}</Text>}
             {!loading && loadError && <Text style={[s.resultCount, { color: Colors.expense }]}>{loadError}</Text>}
             {!loading && !loadError && products.length === 0 && (
                 <View style={s.emptyState}>
                     <Icon name="search" size={28} color={Colors.textMuted} />
-                    <Text style={s.emptyText}>No listings yet — add one above to publish it to the Marketplace.</Text>
+                    <Text style={s.emptyText}>{t(language, 'lenderNoListingsEmptyText')}</Text>
                 </View>
             )}
 
@@ -780,17 +783,17 @@ function ListingsTab({ lenderOrgId, createdByEmail }: { lenderOrgId: string | nu
                     </View>
                     <Text style={s.detailLine}>
                         {p.minAmount.toLocaleString()}–{p.maxAmount.toLocaleString()} · {p.minTermMonths}–{p.maxTermMonths}mo · {p.interestRateMinPct}–{p.interestRateMaxPct}%
-                        {p.arrangementFeePct !== undefined ? ` · ${p.arrangementFeePct}% fee` : ' · no fee entered'}
+                        {p.arrangementFeePct !== undefined ? ` · ${p.arrangementFeePct}% fee` : ` · ${t(language, 'lenderNoFeeEnteredLabel')}`}
                     </Text>
                     <View style={s.listingActions}>
                         <TouchableOpacity onPress={() => openEdit(p)} style={s.listingActionBtn}>
-                            <Text style={s.listingActionText}>Edit</Text>
+                            <Text style={s.listingActionText}>{t(language, 'edit')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={() => handleToggleStatus(p)} style={s.listingActionBtn}>
-                            <Text style={s.listingActionText}>{p.status === 'active' ? 'Deactivate' : 'Activate'}</Text>
+                            <Text style={s.listingActionText}>{p.status === 'active' ? t(language, 'deactivateBtn') : t(language, 'activateBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={() => handleDelete(p)} style={s.listingActionBtn}>
-                            <Text style={[s.listingActionText, { color: Colors.expense }]}>Delete</Text>
+                            <Text style={[s.listingActionText, { color: Colors.expense }]}>{t(language, 'delete')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -801,14 +804,14 @@ function ListingsTab({ lenderOrgId, createdByEmail }: { lenderOrgId: string | nu
                     <View style={[s.sheet, constrainSheetWidth && s.sheetWide]}>
                         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: Spacing.xl, paddingBottom: 60 }}>
                             <TouchableOpacity onPress={() => setShowForm(false)}>
-                                <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>✕ Close</Text>
+                                <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>✕ {t(language, 'close')}</Text>
                             </TouchableOpacity>
-                            <Text style={s.formTitle}>{form.id ? 'Edit Listing' : 'New Listing'}</Text>
+                            <Text style={s.formTitle}>{form.id ? t(language, 'editListingModalTitle') : t(language, 'newListingModalTitle')}</Text>
 
                             <FinancingProductForm form={form} setForm={setForm} hideStatusForNew />
 
                             <TouchableOpacity onPress={handleSave} disabled={saving} style={[s.saveBtn, saving && { opacity: 0.6 }]}>
-                                <Text style={s.saveBtnText}>{saving ? 'Saving…' : (form.id ? 'Save Changes' : 'Publish Listing')}</Text>
+                                <Text style={s.saveBtnText}>{saving ? t(language, 'savingText') : (form.id ? t(language, 'saveChanges') : t(language, 'lenderPublishListingBtn'))}</Text>
                             </TouchableOpacity>
                         </ScrollView>
                     </View>

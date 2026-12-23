@@ -6,7 +6,7 @@ import { computeStockVelocity } from './stockVelocity';
 import { activeBudgetsForPeriod } from './budgetPeriod';
 import { entityKey, entityDisplayName } from './entityName';
 import { localDateStr, addMonthsClamped } from './localDate';
-import { effectiveInvoiceStatus } from './overdueTransactions';
+import { effectiveInvoiceStatus, isOverdueTransaction } from './overdueTransactions';
 import { computeDataQuality } from './dataQuality';
 
 // ─── Currency formatting ───────────────────────────────────────────────────
@@ -17,7 +17,13 @@ import { computeDataQuality } from './dataQuality';
 // formatCurrencyAbbreviated below is: several callers pass fields that can
 // be undefined for legacy or imported records.
 export function formatCurrency(amount: number | undefined | null, currencySymbol: string): string {
-    return `${currencySymbol}${Math.round(amount ?? 0).toLocaleString()}`;
+    const rounded = Math.round(amount ?? 0);
+    // The minus sign belongs before the currency symbol ("-₦500"), not
+    // after it -- toLocaleString() puts it on the number itself, which
+    // would otherwise land between the symbol and the digits ("₦-500").
+    return rounded < 0
+        ? `-${currencySymbol}${Math.abs(rounded).toLocaleString()}`
+        : `${currencySymbol}${rounded.toLocaleString()}`;
 }
 
 // Abbreviates large amounts (₦1.2M / ₦450K) for space-constrained copy like
@@ -2803,7 +2809,15 @@ export function computeWeeklyCFOSummary(
     const topRisks: string[] = [];
     if (finance.profit < 0) topRisks.push('Business is running at a loss');
     if (cashRunwayDays < 30) topRisks.push(`Only ${cashRunwayDays} days of cash runway remaining`);
-    const overdueCount = transactions.filter(t => t.status === 'overdue').length;
+    // isOverdueTransaction, not a raw status check -- nothing in this app
+    // ever writes status: 'overdue' onto a real transaction (see
+    // overdueTransactions.ts's own comment); a pending transaction becomes
+    // overdue the moment its due date passes, without its stored status
+    // ever changing. A raw check here always read 0, so this risk line
+    // never fired for a real business no matter how overdue its AR/AP was.
+    // General (receivable or payable), matching this risk line's own
+    // "transactions," not "invoices," framing.
+    const overdueCount = transactions.filter(t => isOverdueTransaction(t)).length;
     if (overdueCount > 0) topRisks.push(`${overdueCount} overdue transactions need attention`);
     const dscr = computeDSCR(transactions, loans);
     if (dscr.status === 'danger') topRisks.push('Debt service coverage ratio is critical');

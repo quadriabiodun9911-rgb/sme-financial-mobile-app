@@ -4,6 +4,7 @@ import {
     StyleSheet, TextInput,
 } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FocusTaskBanner from '../components/FocusTaskBanner';
@@ -68,28 +69,28 @@ function fmtRunway(days: number): string {
 
 // ─── Scenario input forms ──────────────────────────────────────────────────────
 function HireForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; currency: string }) {
-    const { finance, transactions } = useApp();
+    const { finance, transactions, language } = useApp();
     const monthly = useMemo(() => computeMonthlyBaseline(transactions, finance), [transactions, finance]);
     const [salary, setSalary] = useState('');
     return (
         <View>
-            <Text style={s.formLabel}>Monthly salary ({currency})</Text>
+            <Text style={s.formLabel}>{t(language, 'hireMonthlySalaryLabel')} ({currency})</Text>
             <TextInput style={s.input} placeholder="e.g. 3000" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" value={salary} onChangeText={setSalary} />
             <TouchableOpacity style={[s.runBtn, !salary && s.runBtnDisabled]} disabled={!salary} onPress={() => onRun(modelHireStaff(monthly, parseFloat(salary) || 0, currency))}>
-                <Text style={s.runBtnText}>Run Scenario →</Text>
+                <Text style={s.runBtnText}>{t(language, 'analysisRunScenarioButton')}</Text>
             </TouchableOpacity>
         </View>
     );
 }
 
 function RevenueForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; currency: string }) {
-    const { finance, transactions } = useApp();
+    const { finance, transactions, language } = useApp();
     const monthly = useMemo(() => computeMonthlyBaseline(transactions, finance), [transactions, finance]);
     const [pct, setPct] = useState('');
     const presets = [-30, -20, -10, 10, 20, 30];
     return (
         <View>
-            <Text style={s.formLabel}>Revenue change (%)</Text>
+            <Text style={s.formLabel}>{t(language, 'revenueChangePercentLabel')}</Text>
             <View style={s.presetRow}>
                 {presets.map(p => (
                     <TouchableOpacity key={p} style={[s.preset, pct === String(p) && s.presetActive]} onPress={() => setPct(String(p))}>
@@ -99,14 +100,14 @@ function RevenueForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; 
             </View>
             <TextInput style={s.input} placeholder="or type a custom %" placeholderTextColor={Colors.textMuted} keyboardType="numeric" value={pct} onChangeText={setPct} />
             <TouchableOpacity style={[s.runBtn, !pct && s.runBtnDisabled]} disabled={!pct} onPress={() => onRun(modelRevenueChange(monthly, parseFloat(pct) || 0, currency))}>
-                <Text style={s.runBtnText}>Run Scenario →</Text>
+                <Text style={s.runBtnText}>{t(language, 'analysisRunScenarioButton')}</Text>
             </TouchableOpacity>
         </View>
     );
 }
 
 function LoanForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; currency: string }) {
-    const { finance, transactions, loans } = useApp();
+    const { finance, transactions, loans, language } = useApp();
     const monthly = useMemo(() => computeMonthlyBaseline(transactions, finance), [transactions, finance]);
     const existingDebtNote = useMemo(() => describeExistingDebtLoad(computeLiveLoanBalance(loans), currency), [loans, currency]);
     const [principal, setPrincipal] = useState('');
@@ -116,27 +117,27 @@ function LoanForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; cur
     return (
         <View>
             {existingDebtNote && <Text style={s.existingDebtNote}>{existingDebtNote}</Text>}
-            <Text style={s.formLabel}>Loan amount ({currency})</Text>
+            <Text style={s.formLabel}>{t(language, 'loanAmountLabel')} ({currency})</Text>
             <TextInput style={s.input} placeholder="e.g. 50000" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" value={principal} onChangeText={setPrincipal} />
-            <Text style={s.formLabel}>Annual interest rate (%)</Text>
+            <Text style={s.formLabel}>{t(language, 'annualInterestRateLabel')}</Text>
             <TextInput style={s.input} placeholder="e.g. 15" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" value={rate} onChangeText={setRate} />
-            <Text style={s.formLabel}>Term (months)</Text>
+            <Text style={s.formLabel}>{t(language, 'termMonthsLabel')}</Text>
             <TextInput style={s.input} placeholder="e.g. 24" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" value={term} onChangeText={setTerm} />
             <TouchableOpacity style={[s.runBtn, !ready && s.runBtnDisabled]} disabled={!ready} onPress={() => onRun(modelNewLoan(monthly, parseFloat(principal) || 0, parseFloat(rate) || 0, parseInt(term) || 1, currency))}>
-                <Text style={s.runBtnText}>Run Scenario →</Text>
+                <Text style={s.runBtnText}>{t(language, 'analysisRunScenarioButton')}</Text>
             </TouchableOpacity>
         </View>
     );
 }
 
 function PriceForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; currency: string }) {
-    const { finance, transactions } = useApp();
+    const { finance, transactions, language } = useApp();
     const monthly = useMemo(() => computeMonthlyBaseline(transactions, finance), [transactions, finance]);
     const [pct, setPct] = useState('');
     const presets = [5, 10, 15, 20, 25];
     return (
         <View>
-            <Text style={s.formLabel}>Price increase (%)</Text>
+            <Text style={s.formLabel}>{t(language, 'priceIncreaseLabel')}</Text>
             <View style={s.presetRow}>
                 {presets.map(p => (
                     <TouchableOpacity key={p} style={[s.preset, pct === String(p) && s.presetActive]} onPress={() => setPct(String(p))}>
@@ -146,14 +147,14 @@ function PriceForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; cu
             </View>
             <TextInput style={s.input} placeholder="or type a custom %" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" value={pct} onChangeText={setPct} />
             <TouchableOpacity style={[s.runBtn, !pct && s.runBtnDisabled]} disabled={!pct} onPress={() => onRun(modelPriceIncrease(monthly, parseFloat(pct) || 0, currency))}>
-                <Text style={s.runBtnText}>Run Scenario →</Text>
+                <Text style={s.runBtnText}>{t(language, 'analysisRunScenarioButton')}</Text>
             </TouchableOpacity>
         </View>
     );
 }
 
 function CostForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; currency: string }) {
-    const { finance, transactions } = useApp();
+    const { finance, transactions, language } = useApp();
     const monthly = useMemo(() => computeMonthlyBaseline(transactions, finance), [transactions, finance]);
     const [cat, setCat]     = useState('');
     const [amount, setAmount] = useState('');
@@ -169,18 +170,18 @@ function CostForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; cur
         // Loan principal isn't a cuttable operating cost (only interest is)
         // -- excluded so "Category to cut" never suggests trimming 20% off
         // a loan repayment, same exclusion as computePeriodMetrics below.
-        transactions.filter(t => t.type === 'expense').forEach(t => {
-            const c = t.category || 'Uncategorized';
-            m.set(c, (m.get(c) ?? 0) + (t.amount ?? 0) - (t.principalPortion || 0));
+        transactions.filter(tx => tx.type === 'expense').forEach(tx => {
+            const c = tx.category || 'Uncategorized';
+            m.set(c, (m.get(c) ?? 0) + (tx.amount ?? 0) - (tx.principalPortion || 0));
         });
-        const monthsSet = new Set(transactions.map(t => (t.date || '').slice(0, 7)).filter(Boolean));
+        const monthsSet = new Set(transactions.map(tx => (tx.date || '').slice(0, 7)).filter(Boolean));
         const monthCount = Math.max(1, monthsSet.size);
         return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([c, total]) => [c, total / monthCount] as [string, number]);
     }, [transactions]);
 
     return (
         <View>
-            <Text style={s.formLabel}>Category to cut</Text>
+            <Text style={s.formLabel}>{t(language, 'categoryToCutLabel')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
                 {topCats.map(([c, a]) => (
                     <TouchableOpacity key={c} style={[s.preset, cat === c && s.presetActive]} onPress={() => { setCat(c); setAmount(String(Math.round(a * 0.2))); }}>
@@ -189,17 +190,17 @@ function CostForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; cur
                 ))}
             </ScrollView>
             <TextInput style={s.input} placeholder="Category name" placeholderTextColor={Colors.textMuted} value={cat} onChangeText={setCat} />
-            <Text style={s.formLabel}>Amount to cut per month ({currency})</Text>
+            <Text style={s.formLabel}>{t(language, 'amountToCutPerMonthLabel')} ({currency})</Text>
             <TextInput style={s.input} placeholder="e.g. 500" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
             <TouchableOpacity style={[s.runBtn, (!cat || !amount) && s.runBtnDisabled]} disabled={!cat || !amount} onPress={() => onRun(modelCostCut(monthly, cat, parseFloat(amount) || 0, currency))}>
-                <Text style={s.runBtnText}>Run Scenario →</Text>
+                <Text style={s.runBtnText}>{t(language, 'analysisRunScenarioButton')}</Text>
             </TouchableOpacity>
         </View>
     );
 }
 
 function ProductForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; currency: string }) {
-    const { finance, transactions } = useApp();
+    const { finance, transactions, language } = useApp();
     const monthly = useMemo(() => computeMonthlyBaseline(transactions, finance), [transactions, finance]);
     const [name, setName]       = useState('');
     const [price, setPrice]     = useState('');
@@ -208,16 +209,16 @@ function ProductForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; 
     const ready = name && price && unitsSold;
     return (
         <View>
-            <Text style={s.formLabel}>Product / service name</Text>
+            <Text style={s.formLabel}>{t(language, 'productServiceNameLabel')}</Text>
             <TextInput style={s.input} placeholder="e.g. Premium Plan" placeholderTextColor={Colors.textMuted} value={name} onChangeText={setName} />
-            <Text style={s.formLabel}>Selling price per unit ({currency})</Text>
+            <Text style={s.formLabel}>{t(language, 'sellingPricePerUnitLabel')} ({currency})</Text>
             <TextInput style={s.input} placeholder="e.g. 150" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
-            <Text style={s.formLabel}>Cost per unit ({currency}) — optional</Text>
+            <Text style={s.formLabel}>{t(language, 'costPerUnitLabel')} ({currency}) — {t(language, 'optional')}</Text>
             <TextInput style={s.input} placeholder="e.g. 60" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" value={unitCost} onChangeText={setUnitCost} />
-            <Text style={s.formLabel}>Units sold per month</Text>
+            <Text style={s.formLabel}>{t(language, 'unitsSoldPerMonthLabel')}</Text>
             <TextInput style={s.input} placeholder="e.g. 20" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" value={unitsSold} onChangeText={setUnitsSold} />
             <TouchableOpacity style={[s.runBtn, !ready && s.runBtnDisabled]} disabled={!ready} onPress={() => onRun(modelNewProduct(monthly, name, parseFloat(price) || 0, parseFloat(unitCost) || 0, parseInt(unitsSold) || 0, currency))}>
-                <Text style={s.runBtnText}>Run Scenario →</Text>
+                <Text style={s.runBtnText}>{t(language, 'analysisRunScenarioButton')}</Text>
             </TouchableOpacity>
         </View>
     );
@@ -228,7 +229,7 @@ function ProductForm({ onRun, currency }: { onRun: (r: ScenarioResult) => void; 
 // time. Each lever is a checkbox that reveals its own inputs; only enabled
 // levers with valid values are included when the scenario runs.
 function CombineForm({ onRun, currency }: { onRun: (r: CombinedScenarioResult) => void; currency: string }) {
-    const { finance, transactions, loans } = useApp();
+    const { finance, transactions, loans, language } = useApp();
     const monthly = useMemo(() => computeMonthlyBaseline(transactions, finance), [transactions, finance]);
     const existingDebtNote = useMemo(() => describeExistingDebtLoad(computeLiveLoanBalance(loans), currency), [loans, currency]);
 
@@ -274,13 +275,13 @@ function CombineForm({ onRun, currency }: { onRun: (r: CombinedScenarioResult) =
 
     return (
         <View>
-            <Text style={s.combineHint}>Turn on any combination of levers below and run them together.</Text>
+            <Text style={s.combineHint}>{t(language, 'combineHintText')}</Text>
 
             {/* Revenue / price lever */}
             <TouchableOpacity style={s.leverToggle} onPress={() => setRevenueOn(v => !v)}>
                 <Icon name={revenueOn ? 'check-square' : 'square'} size={16} color={Colors.primary} />
                 <Icon name="trending-up" size={14} color={Colors.textPrimary} />
-                <Text style={s.leverLabel}>Change Revenue / Prices (%)</Text>
+                <Text style={s.leverLabel}>{t(language, 'changeRevenuePricesLabel')}</Text>
             </TouchableOpacity>
             {revenueOn && (
                 <TextInput style={s.input} placeholder="e.g. 20 for +20%, -10 for -10%" placeholderTextColor={Colors.textMuted} keyboardType="numeric" value={revenuePct} onChangeText={setRevenuePct} />
@@ -290,7 +291,7 @@ function CombineForm({ onRun, currency }: { onRun: (r: CombinedScenarioResult) =
             <TouchableOpacity style={s.leverToggle} onPress={() => setCostOn(v => !v)}>
                 <Icon name={costOn ? 'check-square' : 'square'} size={16} color={Colors.primary} />
                 <Icon name="scissors" size={14} color={Colors.textPrimary} />
-                <Text style={s.leverLabel}>Change a Cost (e.g. salary)</Text>
+                <Text style={s.leverLabel}>{t(language, 'changeCostLabel')}</Text>
             </TouchableOpacity>
             {costOn && (
                 <>
@@ -303,7 +304,7 @@ function CombineForm({ onRun, currency }: { onRun: (r: CombinedScenarioResult) =
             <TouchableOpacity style={s.leverToggle} onPress={() => setLoanOn(v => !v)}>
                 <Icon name={loanOn ? 'check-square' : 'square'} size={16} color={Colors.primary} />
                 <Icon name="briefcase" size={14} color={Colors.textPrimary} />
-                <Text style={s.leverLabel}>Take a Loan</Text>
+                <Text style={s.leverLabel}>{t(language, 'analysisTakeALoanLabel')}</Text>
             </TouchableOpacity>
             {loanOn && (
                 <>
@@ -315,7 +316,7 @@ function CombineForm({ onRun, currency }: { onRun: (r: CombinedScenarioResult) =
             )}
 
             <TouchableOpacity style={[s.runBtn, !anyValid && s.runBtnDisabled]} disabled={!anyValid} onPress={runCombined}>
-                <Text style={s.runBtnText}>Run Combined Scenario →</Text>
+                <Text style={s.runBtnText}>{t(language, 'analysisRunCombinedScenarioButton')}</Text>
             </TouchableOpacity>
         </View>
     );
@@ -330,6 +331,7 @@ const RISK_FLAG_COLOR: Record<ScenarioRiskFlag['severity'], string> = {
 const PROJECTION_CHECKPOINTS = [1, 3, 6, 12];
 
 function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: { result: ScenarioResult | CombinedScenarioResult; currency: string; currentCashBalance: number; navigate: (screen: Screen, params?: any) => void }) {
+    const { language } = useApp();
     const breakdown = (result as CombinedScenarioResult).breakdown;
     const good = result.profitImpact >= 0;
     const recommend = result.newProfit >= 0 && result.profitImpact >= 0;
@@ -347,11 +349,11 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
                 <View style={s.yesNoRow}>
                     <Icon name={recommend ? 'check-circle' : 'alert-triangle'} size={16} color={recommend ? Colors.income : Colors.expense} />
                     <Text style={[s.yesNoText, { color: recommend ? Colors.income : Colors.expense }]}>
-                        {recommend ? 'GO FOR IT' : 'THINK TWICE'}
+                        {recommend ? t(language, 'goForItLabel') : t(language, 'thinkTwiceLabel')}
                     </Text>
                 </View>
                 <Text style={[s.yesNoSub, { color: recommend ? Colors.income : Colors.expense }]}>
-                    {recommend ? 'This looks like a good move for your business.' : 'This could hurt your profitability — review the risks.'}
+                    {recommend ? t(language, 'goodMoveSubtext') : t(language, 'reviewRisksSubtext')}
                 </Text>
                 {/* Only offered once the model actually says GO FOR IT --
                     turning a "THINK TWICE" result into a goal would be
@@ -373,7 +375,7 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
                             goalDeadline: localDateStr(new Date(Date.now() + 90 * 86400000)),
                         })}
                     >
-                        <Text style={[s.setGoalBtnText, { color: recommend ? Colors.income : Colors.expense }]}>Set this as a goal →</Text>
+                        <Text style={[s.setGoalBtnText, { color: recommend ? Colors.income : Colors.expense }]}>{t(language, 'setGoalButton')}</Text>
                     </TouchableOpacity>
                 )}
             </View>
@@ -396,7 +398,7 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
             {/* Per-lever breakdown — only present for combined scenarios */}
             {breakdown && breakdown.length > 0 && (
                 <View style={s.breakdownBox}>
-                    <Text style={s.breakdownHeader}>How each factor contributed</Text>
+                    <Text style={s.breakdownHeader}>{t(language, 'howEachFactorContributedHeading')}</Text>
                     {breakdown.map((b, i) => (
                         <View key={i} style={s.breakdownRow}>
                             <Text style={s.breakdownLabel} numberOfLines={1}>{b.label}</Text>
@@ -411,19 +413,19 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
             {/* Impact summary */}
             <View style={s.impactRow}>
                 <View style={s.impactBox}>
-                    <Text style={s.impactLbl}>Profit Change</Text>
+                    <Text style={s.impactLbl}>{t(language, 'profitChangeLabel')}</Text>
                     <Text style={[s.impactVal, { color: good ? Colors.income : Colors.expense }]}>
                         {good ? '+' : ''}{formatCurrency(result.profitImpact, currency)}
                     </Text>
                 </View>
                 <View style={s.impactBox}>
-                    <Text style={s.impactLbl}>New Margin</Text>
+                    <Text style={s.impactLbl}>{t(language, 'newMarginLabel')}</Text>
                     <Text style={[s.impactVal, { color: result.newMargin >= 0 ? Colors.income : Colors.expense }]}>
                         {result.newMargin.toFixed(1)}%
                     </Text>
                 </View>
                 <View style={s.impactBox}>
-                    <Text style={s.impactLbl}>Money Lasts</Text>
+                    <Text style={s.impactLbl}>{t(language, 'moneyLastsLabel')}</Text>
                     <Text style={[s.impactVal, { color: result.newCashRunway < 30 ? Colors.expense : Colors.income }]}>
                         {fmtRunway(result.newCashRunway)}
                     </Text>
@@ -433,19 +435,19 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
             {/* Before vs after */}
             <View style={s.compareRow}>
                 <View style={s.compareCol}>
-                    <Text style={s.compareLbl}>Before</Text>
+                    <Text style={s.compareLbl}>{t(language, 'analysisBeforeLabel')}</Text>
                     <Text style={[s.compareVal, { color: result.baseProfit >= 0 ? Colors.income : Colors.expense }]}>
                         {formatCurrency(result.baseProfit, currency)}
                     </Text>
-                    <Text style={s.compareMargin}>{result.baseMargin.toFixed(1)}% margin</Text>
+                    <Text style={s.compareMargin}>{result.baseMargin.toFixed(1)}% {t(language, 'marginLabel')}</Text>
                 </View>
                 <Text style={s.compareArrow}>→</Text>
                 <View style={s.compareCol}>
-                    <Text style={s.compareLbl}>After</Text>
+                    <Text style={s.compareLbl}>{t(language, 'analysisAfterLabel')}</Text>
                     <Text style={[s.compareVal, { color: result.newProfit >= 0 ? Colors.income : Colors.expense }]}>
                         {formatCurrency(result.newProfit, currency)}
                     </Text>
-                    <Text style={s.compareMargin}>{result.newMargin.toFixed(1)}% margin</Text>
+                    <Text style={s.compareMargin}>{result.newMargin.toFixed(1)}% {t(language, 'marginLabel')}</Text>
                 </View>
             </View>
 
@@ -456,11 +458,11 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
                 to it. Linear on purpose (see scenarioProjection.ts) — not a
                 growth forecast, just this decision's number held constant. */}
             <View style={s.trajectoryBox}>
-                <Text style={s.trajectoryTitle}>12-Month Cash Trajectory</Text>
+                <Text style={s.trajectoryTitle}>{t(language, 'twelveMonthCashTrajectoryTitle')}</Text>
                 <View style={s.trajectoryHeaderRow}>
-                    <Text style={[s.trajectoryCell, s.trajectoryHeaderText, { flex: 0.8 }]}>Month</Text>
-                    <Text style={[s.trajectoryCell, s.trajectoryHeaderText]}>Without this</Text>
-                    <Text style={[s.trajectoryCell, s.trajectoryHeaderText]}>With this</Text>
+                    <Text style={[s.trajectoryCell, s.trajectoryHeaderText, { flex: 0.8 }]}>{t(language, 'monthTableHeader')}</Text>
+                    <Text style={[s.trajectoryCell, s.trajectoryHeaderText]}>{t(language, 'withoutThisColumnHeader')}</Text>
+                    <Text style={[s.trajectoryCell, s.trajectoryHeaderText]}>{t(language, 'withThisColumnHeader')}</Text>
                 </View>
                 {PROJECTION_CHECKPOINTS.map(m => {
                     const point = projection[m - 1];
@@ -492,7 +494,7 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
             {/* Risks */}
             {result.risks.length > 0 && (
                 <View style={{ marginTop: 10 }}>
-                    <Text style={s.riskHeader}>Risks to consider</Text>
+                    <Text style={s.riskHeader}>{t(language, 'risksToConsiderHeading')}</Text>
                     {result.risks.map((r, i) => <Text key={i} style={s.riskItem}>• {r}</Text>)}
                 </View>
             )}
@@ -500,7 +502,7 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
             {/* Opportunities */}
             {result.opportunities.length > 0 && (
                 <View style={{ marginTop: 10 }}>
-                    <Text style={s.oppHeader}>Opportunities</Text>
+                    <Text style={s.oppHeader}>{t(language, 'opportunitiesHeading')}</Text>
                     {result.opportunities.map((o, i) => <Text key={i} style={s.oppItem}>→ {o}</Text>)}
                 </View>
             )}
@@ -510,7 +512,7 @@ function ScenarioResultCard({ result, currency, currentCashBalance, navigate }: 
 
 // ─── Main screen ───────────────────────────────────────────────────────────────
 export default function AnalysisScreen() {
-    const { transactions, finance, settings, navigate, navParams, invoices, loans, inventory, assets } = useApp();
+    const { transactions, finance, settings, navigate, navParams, invoices, loans, inventory, assets, language } = useApp();
     const { currency } = settings;
 
     // Lets a deep link (e.g. "I want to grow" → What if?, or "Test an idea"
@@ -548,25 +550,25 @@ export default function AnalysisScreen() {
         : 'info';
 
     const PERIODS: { key: ReportPeriod; label: string }[] = [
-        { key: 'month', label: 'Monthly' },
-        { key: 'quarter', label: 'Quarterly' },
-        { key: 'year', label: 'Yearly' },
+        { key: 'month', label: t(language, 'analysisPeriodMonthlyLabel') },
+        { key: 'quarter', label: t(language, 'analysisPeriodQuarterlyLabel') },
+        { key: 'year', label: t(language, 'analysisPeriodYearlyLabel') },
     ];
 
     const TABS: { key: Tab; label: string; icon: IconName }[] = [
-        { key: 'diagnosis', label: 'Why?', icon: 'search' },
-        { key: 'scenarios', label: 'What if?', icon: 'help-circle' },
-        { key: 'decide', label: 'Decide', icon: 'check-circle' },
+        { key: 'diagnosis', label: t(language, 'analysisWhyTabLabel'), icon: 'search' },
+        { key: 'scenarios', label: t(language, 'analysisWhatIfTabLabel'), icon: 'help-circle' },
+        { key: 'decide', label: t(language, 'sectionDecide'), icon: 'check-circle' },
     ];
 
     const SCENARIOS: { key: ScenarioType; label: string; icon: IconName }[] = [
-        { key: 'combine', label: 'Combine Factors',  icon: 'sliders' },
-        { key: 'hire',    label: 'Hire Staff',       icon: 'user' },
-        { key: 'revenue', label: 'Revenue Change',   icon: 'trending-up' },
-        { key: 'loan',    label: 'Take a Loan',      icon: 'briefcase' },
-        { key: 'price',   label: 'Raise Prices',     icon: 'dollar-sign' },
-        { key: 'cost',    label: 'Cut Costs',        icon: 'scissors' },
-        { key: 'product', label: 'New Product',      icon: 'plus-circle' },
+        { key: 'combine', label: t(language, 'combineFactorsLabel'),  icon: 'sliders' },
+        { key: 'hire',    label: t(language, 'hireStaffLabel'),       icon: 'user' },
+        { key: 'revenue', label: t(language, 'revenueChangeLabel'),   icon: 'trending-up' },
+        { key: 'loan',    label: t(language, 'analysisTakeALoanLabel'), icon: 'briefcase' },
+        { key: 'price',   label: t(language, 'raisePricesLabel'),     icon: 'dollar-sign' },
+        { key: 'cost',    label: t(language, 'cutCostsLabel'),        icon: 'scissors' },
+        { key: 'product', label: t(language, 'newProductLabel'),      icon: 'plus-circle' },
     ];
 
     return (
@@ -574,9 +576,9 @@ export default function AnalysisScreen() {
             <Header />
             <View style={s.headerRow}>
                 <TouchableOpacity onPress={() => navigate('dashboard')}>
-                    <Text style={s.backBtn}>← Dashboard</Text>
+                    <Text style={s.backBtn}>← {t(language, 'dashboard')}</Text>
                 </TouchableOpacity>
-                <Text style={s.screenTitle}>Analysis & Decisions</Text>
+                <Text style={s.screenTitle}>{t(language, 'analysisScreenTitle')}</Text>
             </View>
             {navParams?.focusTask && (
                 <View style={{ paddingHorizontal: 16 }}>
@@ -586,11 +588,11 @@ export default function AnalysisScreen() {
 
             {/* Tab bar */}
             <View style={s.tabBar}>
-                {TABS.map(t => (
-                    <TouchableOpacity key={t.key} style={[s.tab, tab === t.key && s.tabActive]} onPress={() => setTab(t.key)}>
+                {TABS.map(tb => (
+                    <TouchableOpacity key={tb.key} style={[s.tab, tab === tb.key && s.tabActive]} onPress={() => setTab(tb.key)}>
                         <View style={s.tabInner}>
-                            <Icon name={t.icon} size={14} color={tab === t.key ? Colors.primary : Colors.textMuted} />
-                            <Text style={[s.tabText, tab === t.key && s.tabTextActive]}>{t.label}</Text>
+                            <Icon name={tb.icon} size={14} color={tab === tb.key ? Colors.primary : Colors.textMuted} />
+                            <Text style={[s.tabText, tab === tb.key && s.tabTextActive]}>{tb.label}</Text>
                         </View>
                     </TouchableOpacity>
                 ))}
@@ -606,7 +608,7 @@ export default function AnalysisScreen() {
                                 <View style={s.emptyIcon}>
                                     <Icon name="search" size={48} color={Colors.textMuted} />
                                 </View>
-                                <Text style={s.emptyTitle}>Add transactions to unlock diagnosis</Text>
+                                <Text style={s.emptyTitle}>{t(language, 'addTransactionsToUnlockDiagnosisTitle')}</Text>
                                 <Text style={s.emptyBody}>Once you have at least 2 months of data, Quad360 will automatically explain why your profit, revenue, and costs are changing.</Text>
                             </View>
                         ) : (
@@ -624,19 +626,19 @@ export default function AnalysisScreen() {
                                 <View style={[s.causeBanner, { borderColor: severityColor }]}>
                                     <View style={s.causeLabelRow}>
                                         <Icon name={severityIcon} size={14} color={severityColor} />
-                                        <Text style={[s.causeLabel, { color: severityColor }]}>Why is your profit changing?</Text>
+                                        <Text style={[s.causeLabel, { color: severityColor }]}>{t(language, 'whyProfitChangingLabel')}</Text>
                                     </View>
                                     <Text style={[s.causeText, { color: severityColor }]}>{analysis.primaryCause}</Text>
                                 </View>
 
                                 {/* Numbers: current vs previous */}
                                 <View style={s.compareCard}>
-                                    <Text style={s.cardTitle}>This period vs last period</Text>
+                                    <Text style={s.cardTitle}>{t(language, 'thisPeriodVsLastPeriodTitle')}</Text>
                                     <View style={s.metricsGrid}>
                                         {[
-                                            { label: 'Revenue', cur: analysis.currentIncome, prv: analysis.previousIncome, good: true },
-                                            { label: 'Costs',   cur: analysis.currentExpense, prv: analysis.previousExpense, good: false },
-                                            { label: 'Profit',  cur: analysis.currentProfit,  prv: analysis.previousProfit,  good: true },
+                                            { label: t(language, 'revenueLabel'), cur: analysis.currentIncome, prv: analysis.previousIncome, good: true },
+                                            { label: t(language, 'costsTableHeader'),   cur: analysis.currentExpense, prv: analysis.previousExpense, good: false },
+                                            { label: t(language, 'statProfit'),  cur: analysis.currentProfit,  prv: analysis.previousProfit,  good: true },
                                         ].map(m => {
                                             const change = m.cur - m.prv;
                                             const isGood = m.good ? change >= 0 : change <= 0;
@@ -649,7 +651,7 @@ export default function AnalysisScreen() {
                                                     <Text style={[s.metricCellChange, { color: isGood ? Colors.income : Colors.expense }]}>
                                                         {change >= 0 ? '▲' : '▼'} {formatCurrency(Math.abs(change), currency)}
                                                     </Text>
-                                                    <Text style={s.metricCellPrv}>was {formatCurrency(m.prv, currency)}</Text>
+                                                    <Text style={s.metricCellPrv}>{t(language, 'wasPrefixLabel')} {formatCurrency(m.prv, currency)}</Text>
                                                 </View>
                                             );
                                         })}
@@ -660,7 +662,7 @@ export default function AnalysisScreen() {
                                 <View style={s.diagCard}>
                                     <View style={s.cardTitleRow}>
                                         <Icon name="clipboard" size={13} color={Colors.textSecondary} />
-                                        <Text style={[s.cardTitle, s.cardTitleInRow]}>What's happening in your business</Text>
+                                        <Text style={[s.cardTitle, s.cardTitleInRow]}>{t(language, 'whatsHappeningInBusinessTitle')}</Text>
                                     </View>
                                     {analysis.diagnosis.map((d, i) => (
                                         <Text key={i} style={s.diagLine}>{d}</Text>
@@ -670,12 +672,12 @@ export default function AnalysisScreen() {
                                 {/* Income drivers */}
                                 {analysis.incomeDrivers.length > 0 && (
                                     <View style={s.driverCard}>
-                                        <Text style={s.cardTitle}>What's bringing money in</Text>
+                                        <Text style={s.cardTitle}>{t(language, 'whatsBringingMoneyInTitle')}</Text>
                                         {analysis.incomeDrivers.slice(0, 5).map((d, i) => (
                                             <View key={i} style={s.driverRow}>
                                                 <View style={{ flex: 1 }}>
                                                     <Text style={s.driverCat}>{d.category}</Text>
-                                                    <Text style={s.driverCur}>{formatCurrency(d.current, currency)} <Text style={s.driverPrv}>was {formatCurrency(d.previous, currency)}</Text></Text>
+                                                    <Text style={s.driverCur}>{formatCurrency(d.current, currency)} <Text style={s.driverPrv}>{t(language, 'wasPrefixLabel')} {formatCurrency(d.previous, currency)}</Text></Text>
                                                 </View>
                                                 <Text style={[s.driverChange, { color: d.impact === 'positive' ? Colors.income : Colors.expense }]}>
                                                     {d.change >= 0 ? '+' : ''}{formatCurrency(d.change, currency)}
@@ -688,12 +690,12 @@ export default function AnalysisScreen() {
                                 {/* Expense drivers */}
                                 {analysis.expenseDrivers.length > 0 && (
                                     <View style={s.driverCard}>
-                                        <Text style={s.cardTitle}>What's costing you most</Text>
+                                        <Text style={s.cardTitle}>{t(language, 'whatsCostingYouMostTitle')}</Text>
                                         {analysis.expenseDrivers.slice(0, 5).map((d, i) => (
                                             <View key={i} style={s.driverRow}>
                                                 <View style={{ flex: 1 }}>
                                                     <Text style={s.driverCat}>{d.category}</Text>
-                                                    <Text style={s.driverCur}>{formatCurrency(d.current, currency)} <Text style={s.driverPrv}>was {formatCurrency(d.previous, currency)}</Text></Text>
+                                                    <Text style={s.driverCur}>{formatCurrency(d.current, currency)} <Text style={s.driverPrv}>{t(language, 'wasPrefixLabel')} {formatCurrency(d.previous, currency)}</Text></Text>
                                                 </View>
                                                 <Text style={[s.driverChange, { color: d.impact === 'positive' ? Colors.income : Colors.expense }]}>
                                                     {d.change >= 0 ? '+' : ''}{formatCurrency(d.change, currency)}
@@ -707,7 +709,7 @@ export default function AnalysisScreen() {
                                 <View style={s.recsCard}>
                                     <View style={s.cardTitleRow}>
                                         <Icon name="check-circle" size={13} color={Colors.textSecondary} />
-                                        <Text style={[s.cardTitle, s.cardTitleInRow]}>What you should do</Text>
+                                        <Text style={[s.cardTitle, s.cardTitleInRow]}>{t(language, 'whatYouShouldDoTitle')}</Text>
                                     </View>
                                     {analysis.recommendations.map((r, i) => (
                                         <View key={i} style={s.recRow}>
@@ -724,7 +726,7 @@ export default function AnalysisScreen() {
                 {/* ── SCENARIOS TAB ─────────────────────────────────────────── */}
                 {tab === 'scenarios' && (
                     <>
-                        <Text style={s.sectionTitle}>What if...?</Text>
+                        <Text style={s.sectionTitle}>{t(language, 'whatIfSectionTitle')}</Text>
                         <Text style={s.sectionSub}>Model a decision before you make it. See the exact profit, margin, and cash runway impact.</Text>
 
                         {/* These levers are deliberately generic (a hypothetical
@@ -742,11 +744,11 @@ export default function AnalysisScreen() {
                         <View style={s.crossLinkRow}>
                             <TouchableOpacity style={s.crossLinkChip} onPress={() => navigate('inventory', { tab: 'pricing' })}>
                                 <Icon name="tag" size={12} color={Colors.primary} />
-                                <Text style={s.crossLinkText}>Real per-product pricing → Pricing (Inventory)</Text>
+                                <Text style={s.crossLinkText}>{t(language, 'realPerProductPricingLink')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={s.crossLinkChip} onPress={() => navigate('reports', { reportSection: 'growth', reportTab: 'growth' })}>
                                 <Icon name="trending-up" size={12} color={Colors.primary} />
-                                <Text style={s.crossLinkText}>Multi-month trajectory → Growth Trends & Scenarios</Text>
+                                <Text style={s.crossLinkText}>{t(language, 'multiMonthTrajectoryLink')}</Text>
                             </TouchableOpacity>
                             {/* These levers give an instant, one-off result;
                                 Forecast's own What If? instead adjusts an
@@ -759,7 +761,7 @@ export default function AnalysisScreen() {
                                 different "what if a loan" tools on their own. */}
                             <TouchableOpacity style={s.crossLinkChip} onPress={() => navigate('future-statements', { tab: 'whatIf' })}>
                                 <Icon name="trending-up" size={12} color={Colors.primary} />
-                                <Text style={s.crossLinkText}>How this plays out over months → Forecast's What If?</Text>
+                                <Text style={s.crossLinkText}>{t(language, 'howThisPlaysOutLink')}</Text>
                             </TouchableOpacity>
                         </View>
 
@@ -810,14 +812,14 @@ export default function AnalysisScreen() {
                                                 const result = scenarioResults[scenarioType]!;
                                                 setSavedScenarios(prev => [...prev, {
                                                     id: `${Date.now()}`,
-                                                    name: saveNameDraft.trim() || SCENARIOS.find(sc => sc.key === scenarioType)?.label || 'Scenario',
+                                                    name: saveNameDraft.trim() || SCENARIOS.find(sc => sc.key === scenarioType)?.label || t(language, 'analysisScenarioFallbackLabel'),
                                                     scenarioType,
                                                     result,
                                                 }]);
                                                 setSaveNameDraft('');
                                             }}
                                         >
-                                            <Text style={s.saveBtnText}>Save & Compare</Text>
+                                            <Text style={s.saveBtnText}>{t(language, 'analysisSaveAndCompareButton')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 )}
@@ -830,13 +832,13 @@ export default function AnalysisScreen() {
                             only ever seen one at a time. */}
                         {savedScenarios.length > 0 && (
                             <View style={s.compareSection}>
-                                <Text style={s.compareTitle}>Your Saved Decisions</Text>
+                                <Text style={s.compareTitle}>{t(language, 'yourSavedDecisionsHeading')}</Text>
                                 {savedScenarios.map(sc => (
                                     <View key={sc.id} style={[s.savedCompareCard, { borderLeftColor: sc.result.newProfit >= sc.result.baseProfit ? Colors.income : Colors.expense }]}>
                                         <View style={s.compareHeader}>
                                             <View style={{ flex: 1 }}>
                                                 <Text style={s.compareName}>{sc.name}</Text>
-                                                <Text style={s.compareKind}>{SCENARIOS.find(t => t.key === sc.scenarioType)?.label ?? sc.scenarioType}</Text>
+                                                <Text style={s.compareKind}>{SCENARIOS.find(tb => tb.key === sc.scenarioType)?.label ?? sc.scenarioType}</Text>
                                             </View>
                                             <TouchableOpacity onPress={() => setSavedScenarios(prev => prev.filter(x => x.id !== sc.id))}>
                                                 <Text style={s.compareRemove}>✕</Text>
@@ -844,17 +846,17 @@ export default function AnalysisScreen() {
                                         </View>
                                         <View style={s.compareStatRow}>
                                             <View style={s.compareStatCol}>
-                                                <Text style={s.compareStatLabel}>Profit</Text>
+                                                <Text style={s.compareStatLabel}>{t(language, 'statProfit')}</Text>
                                                 <Text style={[s.compareStatVal, { color: sc.result.profitImpact >= 0 ? Colors.income : Colors.expense }]}>
                                                     {sc.result.profitImpact >= 0 ? '+' : ''}{formatCurrency(sc.result.profitImpact, currency)}
                                                 </Text>
                                             </View>
                                             <View style={s.compareStatCol}>
-                                                <Text style={s.compareStatLabel}>Margin</Text>
+                                                <Text style={s.compareStatLabel}>{t(language, 'marginLabel')}</Text>
                                                 <Text style={s.compareStatVal}>{sc.result.newMargin.toFixed(1)}%</Text>
                                             </View>
                                             <View style={s.compareStatCol}>
-                                                <Text style={s.compareStatLabel}>Runway</Text>
+                                                <Text style={s.compareStatLabel}>{t(language, 'runwayLabel')}</Text>
                                                 <Text style={[s.compareStatVal, { color: sc.result.newCashRunway < 30 ? Colors.expense : Colors.textPrimary }]}>{fmtRunway(sc.result.newCashRunway)}</Text>
                                             </View>
                                         </View>

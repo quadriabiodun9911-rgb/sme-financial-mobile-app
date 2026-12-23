@@ -441,7 +441,7 @@ export default function LoginScreen() {
         buttons?: { text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }[],
     ) => {
         if (Platform.OS === 'web') {
-            pushWebAlert({ title, message, buttons: buttons ?? [{ text: 'OK' }] });
+            pushWebAlert({ title, message, buttons: buttons ?? [{ text: t(language, 'okBtn') }] });
             return;
         }
         Alert.alert(title, message, buttons);
@@ -562,14 +562,14 @@ export default function LoginScreen() {
                     if (goSignIn) { setMode('owner-login'); setLoginMethod('email'); setEmailLoginEmail(effectiveEmail); }
                     else if (useUsername) window.alert(already + '\n\nPlease pick a different username.');
                 } else if (useUsername) {
-                    Alert.alert('Username Taken', already + ' Please pick a different one.');
+                    Alert.alert(t(setupLang, 'usernameTakenTitle'), already + ' Please pick a different one.');
                 } else {
                     Alert.alert(
-                        'Email Already Registered',
+                        t(setupLang, 'emailAlreadyRegisteredTitle'),
                         'An account with this email already exists. Please sign in instead, or use a different email address.',
                         [
-                            { text: 'Sign In', onPress: () => { setMode('owner-login'); setLoginMethod('email'); setEmailLoginEmail(effectiveEmail); } },
-                            { text: 'Use Different Email', style: 'cancel' },
+                            { text: t(setupLang, 'signInBtn'), onPress: () => { setMode('owner-login'); setLoginMethod('email'); setEmailLoginEmail(effectiveEmail); } },
+                            { text: t(setupLang, 'useDifferentEmailBtn'), style: 'cancel' },
                         ]
                     );
                 }
@@ -584,7 +584,7 @@ export default function LoginScreen() {
         if (submitting) return;
         if (isLockedOut && timeRemaining !== null && timeRemaining > 0) {
             showAlert(
-                'Account Locked',
+                t(language, 'accountLockedTitle'),
                 `Too many failed login attempts. Please try again in ${Math.ceil(timeRemaining / 60)} minute${Math.ceil(timeRemaining / 60) !== 1 ? 's' : ''}.`,
             );
             return;
@@ -620,11 +620,11 @@ export default function LoginScreen() {
         if (!(await shouldOfferBiometricLogin().catch(() => false))) return;
         await markBiometricLoginPromptShown();
         showAlert(
-            'Sign In Faster Next Time',
+            t(language, 'signInFasterTitle'),
             'Use Face ID or your fingerprint to sign in instead of typing your PIN?',
             [
-                { text: 'Not Now', style: 'cancel' },
-                { text: 'Enable', onPress: async () => {
+                { text: t(language, 'notNowBtn'), style: 'cancel' },
+                { text: t(language, 'enableBtn'), onPress: async () => {
                     const enabled = await enableBiometricLogin(typedPin);
                     if (enabled) { setBiometricEnabled(true); }
                     else { showAlert(t(language, 'error'), "Couldn't enable this on your device. Make sure Face ID, fingerprint, or a device passcode is set up."); }
@@ -636,7 +636,7 @@ export default function LoginScreen() {
     const handleBiometricLogin = async () => {
         if (isLockedOut && timeRemaining !== null && timeRemaining > 0) {
             showAlert(
-                'Account Locked',
+                t(language, 'accountLockedTitle'),
                 `Too many failed login attempts. Please try again in ${Math.ceil(timeRemaining / 60)} minute${Math.ceil(timeRemaining / 60) !== 1 ? 's' : ''}.`,
             );
             return;
@@ -663,7 +663,7 @@ export default function LoginScreen() {
         if (submitting) return;
         if (isLockedOut && timeRemaining !== null && timeRemaining > 0) {
             showAlert(
-                'Account Locked',
+                t(language, 'accountLockedTitle'),
                 `Too many failed login attempts. Please try again in ${Math.ceil(timeRemaining / 60)} minute${Math.ceil(timeRemaining / 60) !== 1 ? 's' : ''}.`,
             );
             return;
@@ -737,19 +737,19 @@ export default function LoginScreen() {
                     // path to reconnect it remotely. Cached data still works
                     // locally; only server-dependent features are affected.
                     showAlert(
-                        'Reconnect This Device',
+                        t(language, 'reconnectDeviceTitle'),
                         'You\'re in, but this device\'s saved sign-in has gone stale, so anything that needs to reach our servers (like connecting a payment provider) won\'t work here. Username accounts have no email to reconnect with remotely -- try signing in again on this same device, or contact support.',
                     );
                 } else if (remoteSecretRejected) {
                     showAlert(
-                        'Reconnect This Device',
+                        t(language, 'reconnectDeviceTitle'),
                         'You\'re in, but this device\'s saved sign-in has gone stale, so anything that needs to reach our servers (like connecting a payment provider) won\'t work yet. Verify your email to reconnect it.',
                         [
-                            { text: 'Verify Email', onPress: () => {
+                            { text: t(language, 'verifyEmailBtn'), onPress: () => {
                                 setResetEmail(email); setResetNewPin(''); setResetConfirmPin(''); setResetOtp('');
                                 setResetIntent('verify-device'); setResetStep('request'); setMode('reset-pin');
                             } },
-                            { text: 'Later', style: 'cancel' },
+                            { text: t(language, 'laterBtn'), style: 'cancel' },
                         ],
                     );
                 }
@@ -782,18 +782,18 @@ export default function LoginScreen() {
                 // only ever be signed into on a device that already holds
                 // its local secret (the one it was created or switched onto
                 // before). There's no remote path to add a new device.
-                showAlert('Sign In Failed', 'This device doesn\'t recognize that username and PIN. Username accounts can only be used on devices they were set up or switched onto before -- there\'s no email to verify a new device with.');
+                showAlert(t(language, 'signInFailedTitle'), 'This device doesn\'t recognize that username and PIN. Username accounts can only be used on devices they were set up or switched onto before -- there\'s no email to verify a new device with.');
             } else {
-                showAlert('Sign In Failed', 'This device doesn\'t recognize that email and PIN yet. Verify your email to set it up here.', [
-                    { text: 'Verify Email', onPress: () => {
+                showAlert(t(language, 'signInFailedTitle'), 'This device doesn\'t recognize that email and PIN yet. Verify your email to set it up here.', [
+                    { text: t(language, 'verifyEmailBtn'), onPress: () => {
                         setResetEmail(email); setResetNewPin(''); setResetConfirmPin(''); setResetOtp('');
                         setResetIntent('verify-device'); setResetStep('request'); setMode('reset-pin');
                     } },
-                    { text: 'Try Again', style: 'cancel' },
+                    { text: t(language, 'tryAgainBtn'), style: 'cancel' },
                 ]);
             }
         } catch (e: any) {
-            showAlert('Sign In Failed', 'Could not connect. Please check your internet connection and try again.');
+            showAlert(t(language, 'signInFailedTitle'), 'Could not connect. Please check your internet connection and try again.');
         } finally {
             if (!navigating) setSubmitting(false);
         }
@@ -814,7 +814,7 @@ export default function LoginScreen() {
                 await handleRequestJoinRecoveryOtp();
                 return;
             }
-            showAlert('Join Failed', e?.message ?? 'Invalid invite code or account error.');
+            showAlert(t(language, 'joinFailedTitle'), e?.message ?? 'Invalid invite code or account error.');
             setJoiningTeam(false);
         }
     };
@@ -832,7 +832,7 @@ export default function LoginScreen() {
             await requestJoinRecoveryOtp(joinEmail.trim());
             setJoinNeedsRecovery(true);
         } catch (e: any) {
-            showAlert('Join Failed', e?.message ?? 'Could not send a verification code. Please try again.');
+            showAlert(t(language, 'joinFailedTitle'), e?.message ?? 'Could not send a verification code. Please try again.');
         } finally {
             setJoinOtpSending(false);
         }
@@ -844,7 +844,7 @@ export default function LoginScreen() {
         try {
             await completeJoinWithOtp(joinEmail.trim(), joinOtp.trim(), joinPin, inviteCode.trim());
         } catch (e: any) {
-            showAlert('Join Failed', e?.message ?? 'That code didn\'t work. Please try again.');
+            showAlert(t(language, 'joinFailedTitle'), e?.message ?? 'That code didn\'t work. Please try again.');
         } finally {
             setJoinOtpSubmitting(false);
         }
@@ -859,13 +859,13 @@ export default function LoginScreen() {
         try {
             await joinAsLender(lenderEmail.trim(), lenderPin, lenderInviteCode.trim());
         } catch (e: any) {
-            showAlert('Join Failed', e?.message ?? 'Invalid invite code or account error.');
+            showAlert(t(language, 'joinFailedTitle'), e?.message ?? 'Invalid invite code or account error.');
             setJoiningLender(false);
         }
     };
 
     const handleResetRequest = async () => {
-        if (!resetEmail.trim()) { showAlert('Error', 'Please enter your email address.'); return; }
+        if (!resetEmail.trim()) { showAlert(t(language, 'error'), 'Please enter your email address.'); return; }
         // This whole flow -- both intents -- works by sending something to a
         // real inbox. A username account's "email" is the synthetic,
         // unroutable address from signup (see usernameToLoginEmail,
@@ -873,7 +873,7 @@ export default function LoginScreen() {
         // nothing will ever arrive, which is a worse dead end than saying so
         // up front.
         if (!resetEmail.includes('@') || isUsernameAccountEmail(loginIdentifierToEmail(resetEmail))) {
-            showAlert('No Email On This Account', 'This looks like a username account, and username accounts have no real email to send a reset link or verification code to. There is currently no way to recover a lost PIN for one -- keep it written down somewhere safe.');
+            showAlert(t(language, 'noEmailOnAccountTitle'), 'This looks like a username account, and username accounts have no real email to send a reset link or verification code to. There is currently no way to recover a lost PIN for one -- keep it written down somewhere safe.');
             return;
         }
         setResetSubmitting(true);
@@ -892,15 +892,15 @@ export default function LoginScreen() {
             if (error) {
                 const msg = error.message.toLowerCase();
                 if (msg.includes('user not found') || msg.includes('not found') || msg.includes('signups not allowed')) {
-                    showAlert('No Account Found', 'No account exists with that email address. Please check and try again.');
+                    showAlert(t(language, 'noAccountFoundTitle'), 'No account exists with that email address. Please check and try again.');
                 } else {
-                    showAlert('Could Not Send Reset Link', error.message);
+                    showAlert(t(language, 'couldNotSendResetLinkTitle'), error.message);
                 }
             } else {
                 setResetStep('verify');
             }
         } catch (e: any) {
-            showAlert('Could Not Send Reset Link', e?.message ?? 'Something went wrong. Please try again.');
+            showAlert(t(language, 'couldNotSendResetLinkTitle'), e?.message ?? 'Something went wrong. Please try again.');
         }
         setResetSubmitting(false);
     };
@@ -913,11 +913,11 @@ export default function LoginScreen() {
     // browser's shared session -- only once we know WHICH account this link
     // was for do we decide whether it's safe to make it the active one here.
     const handleWebResetComplete = async () => {
-        if (!/^\d{6}$/.test(resetNewPin)) { showAlert('Error', 'New PIN must be exactly 6 digits.'); return; }
-        if (resetNewPin !== resetConfirmPin) { showAlert('Error', 'PINs do not match.'); return; }
+        if (!/^\d{6}$/.test(resetNewPin)) { showAlert(t(language, 'error'), 'New PIN must be exactly 6 digits.'); return; }
+        if (resetNewPin !== resetConfirmPin) { showAlert(t(language, 'error'), 'PINs do not match.'); return; }
         if (!recoveryTokens) {
-            showAlert('Link Expired', 'This reset link has expired. Please request a new one.', [
-                { text: 'OK', onPress: () => { setResetStep('request'); setResetNewPin(''); setResetConfirmPin(''); } }
+            showAlert(t(language, 'linkExpiredTitle'), 'This reset link has expired. Please request a new one.', [
+                { text: t(language, 'okBtn'), onPress: () => { setResetStep('request'); setResetNewPin(''); setResetConfirmPin(''); } }
             ]);
             return;
         }
@@ -929,8 +929,8 @@ export default function LoginScreen() {
                 refresh_token: recoveryTokens.refreshToken,
             });
             if (sessionError || !session) {
-                showAlert('Link Expired', 'This reset link has expired. Please request a new one.', [
-                    { text: 'OK', onPress: () => { setResetStep('request'); setResetNewPin(''); setResetConfirmPin(''); } }
+                showAlert(t(language, 'linkExpiredTitle'), 'This reset link has expired. Please request a new one.', [
+                    { text: t(language, 'okBtn'), onPress: () => { setResetStep('request'); setResetNewPin(''); setResetConfirmPin(''); } }
                 ]);
                 return;
             }
@@ -943,8 +943,8 @@ export default function LoginScreen() {
             const newAuthSecret = generateAuthSecret();
             const { error } = await ephemeral.auth.updateUser({ password: newAuthSecret });
             if (error) {
-                showAlert('Reset Failed', error.message + '\n\nPlease request a new reset link.', [
-                    { text: 'Try Again', onPress: () => setResetStep('request') }
+                showAlert(t(language, 'resetFailedTitle'), error.message + '\n\nPlease request a new reset link.', [
+                    { text: t(language, 'tryAgainBtn'), onPress: () => setResetStep('request') }
                 ]);
                 return;
             }
@@ -970,7 +970,7 @@ export default function LoginScreen() {
                 await refreshLocalAccounts().catch(() => {});
                 const resetPinForSwitch = resetNewPin;
                 showAlert(
-                    'PIN Reset Successful',
+                    t(language, 'pinResetSuccessfulTitle'),
                     `${email}'s PIN has been reset. This device is still signed in to ${activeProfile!.email}.`,
                     [
                         { text: 'Switch to ' + email, onPress: async () => {
@@ -1010,7 +1010,7 @@ export default function LoginScreen() {
             await savePin(resetNewPin).catch(() => {});
             await saveAuthSecret(newAuthSecret).catch(() => {});
             await saveProfile({ email, businessName: activeProfile?.businessName ?? '' }).catch(() => {});
-            showAlert('PIN Reset Successful', 'Your new PIN is set.', [
+            showAlert(t(language, 'pinResetSuccessfulTitle'), 'Your new PIN is set.', [
                 { text: 'Continue', onPress: async () => {
                     try {
                         // recoverAccount's own 2FA check reads the CURRENT
@@ -1023,7 +1023,7 @@ export default function LoginScreen() {
                         // already apply to their own re-sign-in.
                         const { error: resignError } = await supabase.auth.signInWithPassword({ email, password: newAuthSecret });
                         if (resignError) {
-                            showAlert('Error', 'Your PIN was reset, but reconnecting this device failed: ' + resignError.message + '. Please try signing in again.');
+                            showAlert(t(language, 'error'), 'Your PIN was reset, but reconnecting this device failed: ' + resignError.message + '. Please try signing in again.');
                             setResetStep('request'); setResetNewPin(''); setResetConfirmPin('');
                             return;
                         }
@@ -1033,7 +1033,7 @@ export default function LoginScreen() {
                 }}
             ]);
         } catch (e: any) {
-            showAlert('Error', e?.message ?? 'Reset failed. Please try again.');
+            showAlert(t(language, 'error'), e?.message ?? 'Reset failed. Please try again.');
             setResetStep('request');
         } finally {
             setRecoveryTokens(null);
@@ -1051,7 +1051,7 @@ export default function LoginScreen() {
     };
 
     const handleResetVerify = async () => {
-        if (!/^\d{6}$/.test(resetOtp.trim())) { showAlert('Error', 'Please enter the 6-digit code from the email link.'); return; }
+        if (!/^\d{6}$/.test(resetOtp.trim())) { showAlert(t(language, 'error'), 'Please enter the 6-digit code from the email link.'); return; }
         setResetSubmitting(true);
         try {
 
@@ -1063,7 +1063,7 @@ export default function LoginScreen() {
                 type: 'recovery',
             });
             if (verifyError) {
-                showAlert('Invalid Code', 'The code is incorrect or has expired. Please request a new reset email.');
+                showAlert(t(language, 'invalidCodeTitle'), 'The code is incorrect or has expired. Please request a new reset email.');
                 setResetSubmitting(false);
                 return;
             }
@@ -1074,7 +1074,7 @@ export default function LoginScreen() {
             const newAuthSecret = generateAuthSecret();
             const { error: updateError } = await supabase.auth.updateUser({ password: newAuthSecret });
             if (updateError) {
-                showAlert('Error', 'Could not update PIN: ' + updateError.message);
+                showAlert(t(language, 'error'), 'Could not update PIN: ' + updateError.message);
                 setResetSubmitting(false);
                 return;
             }
@@ -1089,7 +1089,7 @@ export default function LoginScreen() {
             // explanation.
             const { error: resignError } = await supabase.auth.signInWithPassword({ email: resetEmail.trim(), password: newAuthSecret });
             if (resignError) {
-                showAlert('Error', 'Your PIN was reset, but reconnecting this device failed: ' + resignError.message + '. Please try signing in again.');
+                showAlert(t(language, 'error'), 'Your PIN was reset, but reconnecting this device failed: ' + resignError.message + '. Please try signing in again.');
                 setResetSubmitting(false);
                 return;
             }
@@ -1100,14 +1100,14 @@ export default function LoginScreen() {
             await savePin(resetNewPin).catch(() => {});
             await saveAuthSecret(newAuthSecret).catch(() => {});
             await saveProfile({ email, businessName: '' }).catch(() => {});
-            showAlert('PIN Reset Successful', 'Your new PIN is set.', [
+            showAlert(t(language, 'pinResetSuccessfulTitle'), 'Your new PIN is set.', [
                 { text: 'Continue', onPress: async () => {
                     try { await recoverAccount(email, resetNewPin); } catch {}
                     setResetStep('request'); setResetOtp(''); setResetNewPin(''); setResetConfirmPin('');
                 }}
             ]);
         } catch (e: any) {
-            showAlert('Error', e?.message ?? 'Verification failed.');
+            showAlert(t(language, 'error'), e?.message ?? 'Verification failed.');
         }
         setResetSubmitting(false);
     };
@@ -1135,10 +1135,10 @@ export default function LoginScreen() {
     // working cloud session at all, permanently, the moment this one
     // magic-link session ends (sign out, expiry, another verification).
     const handleDeviceVerifyComplete = async () => {
-        if (!/^\d{6}$/.test(resetNewPin)) { showAlert('Error', 'Enter your 6-digit PIN.'); return; }
+        if (!/^\d{6}$/.test(resetNewPin)) { showAlert(t(language, 'error'), 'Enter your 6-digit PIN.'); return; }
         if (!recoveryTokens) {
-            showAlert('Link Expired', 'This verification link has expired. Please request a new one.', [
-                { text: 'OK', onPress: () => { setResetStep('request'); setResetNewPin(''); } }
+            showAlert(t(language, 'linkExpiredTitle'), 'This verification link has expired. Please request a new one.', [
+                { text: t(language, 'okBtn'), onPress: () => { setResetStep('request'); setResetNewPin(''); } }
             ]);
             return;
         }
@@ -1150,8 +1150,8 @@ export default function LoginScreen() {
                 refresh_token: recoveryTokens.refreshToken,
             });
             if (sessionError || !session) {
-                showAlert('Link Expired', 'This verification link has expired. Please request a new one.', [
-                    { text: 'OK', onPress: () => { setResetStep('request'); setResetNewPin(''); } }
+                showAlert(t(language, 'linkExpiredTitle'), 'This verification link has expired. Please request a new one.', [
+                    { text: t(language, 'okBtn'), onPress: () => { setResetStep('request'); setResetNewPin(''); } }
                 ]);
                 return;
             }
@@ -1170,7 +1170,7 @@ export default function LoginScreen() {
                 const newAuthSecret = generateAuthSecret();
                 const { error } = await ephemeral.auth.updateUser({ password: newAuthSecret });
                 if (error) {
-                    showAlert('Error', 'Could not verify this device: ' + error.message);
+                    showAlert(t(language, 'error'), 'Could not verify this device: ' + error.message);
                     return;
                 }
                 await registerLocalAccount(email, '', resetNewPin, newAuthSecret, new Date().toISOString()).catch(() => {});
@@ -1182,7 +1182,7 @@ export default function LoginScreen() {
                 await refreshLocalAccounts().catch(() => {});
                 const devicePinForSwitch = resetNewPin;
                 showAlert(
-                    'Device Verified',
+                    t(language, 'deviceVerifiedTitle'),
                     `${email} is now available on this device. This device is still signed in to ${activeProfile!.email}.`,
                     [
                         { text: 'Switch to ' + email, onPress: async () => {
@@ -1236,13 +1236,13 @@ export default function LoginScreen() {
             // recognizes.
             const { error: resignError } = await supabase.auth.signInWithPassword({ email, password: newAuthSecret });
             if (resignError) {
-                showAlert('Error', 'Verification succeeded, but reconnecting this device failed: ' + resignError.message + '. Please try signing in again.');
+                showAlert(t(language, 'error'), 'Verification succeeded, but reconnecting this device failed: ' + resignError.message + '. Please try signing in again.');
                 return;
             }
             try { await recoverAccount(email, resetNewPin); } catch {}
             setResetStep('request'); setResetNewPin('');
         } catch (e: any) {
-            showAlert('Error', e?.message ?? 'Verification failed. Please try again.');
+            showAlert(t(language, 'error'), e?.message ?? 'Verification failed. Please try again.');
         } finally {
             setRecoveryTokens(null);
             setResetSubmitting(false);
@@ -1274,13 +1274,13 @@ export default function LoginScreen() {
     // confirm-device / handleDeviceVerifyComplete pipeline the clicked link
     // itself leads to.
     const handleDeviceVerifyOtp = async () => {
-        if (!/^\d{4,8}$/.test(resetOtp.trim())) { showAlert('Error', 'Enter the 6-digit code from the email.'); return; }
+        if (!/^\d{4,8}$/.test(resetOtp.trim())) { showAlert(t(language, 'error'), 'Enter the 6-digit code from the email.'); return; }
         setResetSubmitting(true);
         try {
             const ephemeral = createEphemeralAuthClient();
             const { data, error } = await ephemeral.auth.verifyOtp({ email: resetEmail.trim(), token: resetOtp.trim(), type: 'email' });
             if (error || !data.session) {
-                showAlert('Invalid Code', error?.message ?? 'That code is incorrect or has expired. Please request a new one.');
+                showAlert(t(language, 'invalidCodeTitle'), error?.message ?? 'That code is incorrect or has expired. Please request a new one.');
                 return;
             }
             setRecoveryTokens({ accessToken: data.session.access_token, refreshToken: data.session.refresh_token });
@@ -1288,7 +1288,7 @@ export default function LoginScreen() {
             setResetStep('confirm-device');
             setResetOtp('');
         } catch (e: any) {
-            showAlert('Error', e?.message ?? 'That code didn\'t work. Please try again.');
+            showAlert(t(language, 'error'), e?.message ?? 'That code didn\'t work. Please try again.');
         } finally {
             setResetSubmitting(false);
         }
@@ -1300,8 +1300,8 @@ export default function LoginScreen() {
     // fallback for anyone who'd rather click than type -- this only adds
     // the code as another way in, it doesn't remove the link.
     const handlePasswordLoginSubmit = async () => {
-        if (!pwLoginEmail.trim()) { showAlert('Error', 'Please enter your email address.'); return; }
-        if (!pwLoginPassword) { showAlert('Error', 'Please enter your password.'); return; }
+        if (!pwLoginEmail.trim()) { showAlert(t(language, 'error'), 'Please enter your email address.'); return; }
+        if (!pwLoginPassword) { showAlert(t(language, 'error'), 'Please enter your password.'); return; }
         // Same identifier resolution as handleEmailLogin -- without it, a
         // typed username was going straight to verifyBackupPassword/
         // signInWithOtp as a literal "email," which fails lookups that were
@@ -1312,7 +1312,7 @@ export default function LoginScreen() {
         // stopped here with a clear reason instead of either failure mode.
         const email = loginIdentifierToEmail(pwLoginEmail);
         if (isUsernameAccountEmail(email)) {
-            showAlert('No Email On This Account', 'This looks like a username account, and username accounts have no real email to verify a backup password sign-in with. There is currently no way to recover a lost PIN for one -- keep it written down somewhere safe.');
+            showAlert(t(language, 'noEmailOnAccountTitle'), 'This looks like a username account, and username accounts have no real email to verify a backup password sign-in with. There is currently no way to recover a lost PIN for one -- keep it written down somewhere safe.');
             return;
         }
         setPwLoginSubmitting(true);
@@ -1322,11 +1322,11 @@ export default function LoginScreen() {
                 ? window.location.origin + '/'
                 : undefined;
             const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo, shouldCreateUser: false } });
-            if (error) { showAlert('Error', error.message); return; }
+            if (error) { showAlert(t(language, 'error'), error.message); return; }
             setPwLoginOtp('');
             setPwLoginStep('otp');
         } catch (e: any) {
-            showAlert('Sign In Failed', e?.message ?? 'Incorrect email or password.');
+            showAlert(t(language, 'signInFailedTitle'), e?.message ?? 'Incorrect email or password.');
         } finally {
             setPwLoginSubmitting(false);
         }
@@ -1339,7 +1339,7 @@ export default function LoginScreen() {
     // pipeline the clicked-link path already uses, PIN auto-suggestion
     // included, so this device still ends up with its own saved secret.
     const handlePasswordLoginOtpSubmit = async () => {
-        if (!/^\d{4,8}$/.test(pwLoginOtp.trim())) { showAlert('Error', 'Enter the code we emailed you.'); return; }
+        if (!/^\d{4,8}$/.test(pwLoginOtp.trim())) { showAlert(t(language, 'error'), 'Enter the code we emailed you.'); return; }
         setPwLoginSubmitting(true);
         try {
             // Resolved the same way as step 1 (handlePasswordLoginSubmit) --
@@ -1351,14 +1351,14 @@ export default function LoginScreen() {
             const ephemeral = createEphemeralAuthClient();
             const { data, error } = await ephemeral.auth.verifyOtp({ email, token: pwLoginOtp.trim(), type: 'email' });
             if (error || !data.session) {
-                showAlert('Error', error?.message ?? 'That code didn\'t work. Please try again.');
+                showAlert(t(language, 'error'), error?.message ?? 'That code didn\'t work. Please try again.');
                 return;
             }
             setRecoveryTokens({ accessToken: data.session.access_token, refreshToken: data.session.refresh_token });
             setResetEmail(email); setResetIntent('verify-device'); setResetNewPin(generateRandomPin());
             setResetStep('confirm-device'); setMode('reset-pin');
         } catch (e: any) {
-            showAlert('Error', e?.message ?? 'That code didn\'t work. Please try again.');
+            showAlert(t(language, 'error'), e?.message ?? 'That code didn\'t work. Please try again.');
         } finally {
             setPwLoginSubmitting(false);
         }
@@ -1385,11 +1385,11 @@ export default function LoginScreen() {
                     {backToHomeLink}
                     <View style={styles.card}>
                         <Image source={require('../../assets/icon.png')} style={styles.logo} />
-                        <Text style={styles.title}>Welcome Back</Text>
+                        <Text style={styles.title}>{t(language, 'welcomeBackTitle')}</Text>
                         <Text style={styles.brandTagline}>
                             Quad360 helps you understand your business, know what you can afford, become financing-ready, and find the right capital — all in one place.
                         </Text>
-                        <Text style={styles.subtitle}>Sign in with your email and PIN to restore your account on this device.</Text>
+                        <Text style={styles.subtitle}>{t(language, 'recoverSubtitle')}</Text>
 
                         <View style={styles.newDeviceBanner}>
                             <Icon name="smartphone" size={18} color={Colors.primary} />
@@ -1398,12 +1398,12 @@ export default function LoginScreen() {
                             </Text>
                         </View>
 
-                        <Field label="Email or Username">
+                        <Field label={t(language, 'emailOrUsernameLabel')}>
                             <TextInput style={styles.input} value={emailLoginEmail} onChangeText={setEmailLoginEmail}
                                 placeholder="your@email.com or your username" placeholderTextColor={Colors.muted}
                                 autoCapitalize="none" autoFocus />
                         </Field>
-                        <Field label="Your PIN (6 digits)">
+                        <Field label={t(language, 'yourPinDigitsLabel')}>
                             <TextInput style={styles.input} value={emailLoginPin} onChangeText={setEmailLoginPin}
                                 placeholder="••••••" placeholderTextColor={Colors.muted}
                                 secureTextEntry keyboardType="number-pad" maxLength={6}
@@ -1417,25 +1417,25 @@ export default function LoginScreen() {
                         >
                             {submitting
                                 ? <ActivityIndicator color="#fff" />
-                                : <Text style={styles.btnText}>Restore My Account →</Text>}
+                                : <Text style={styles.btnText}>{t(language, 'restoreAccountArrow')}</Text>}
                         </TouchableOpacity>
 
                         <TouchableOpacity style={styles.switchBtn} onPress={() => {
                             setResetEmail(''); setResetNewPin(''); setResetConfirmPin(''); setResetStep('request');
                             setResetIntent('forgot-pin'); setMode('reset-pin');
                         }}>
-                            <Text style={styles.resetText}>Forgot your PIN? Reset it →</Text>
+                            <Text style={styles.resetText}>{t(language, 'forgotPinResetArrow')}</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity style={styles.switchBtn} onPress={() => {
                             setPwLoginEmail(emailLoginEmail); setPwLoginPassword(''); setPwLoginStep('password');
                             setMode('password-login');
                         }}>
-                            <Text style={styles.resetText}>Have a backup password? Sign in with it →</Text>
+                            <Text style={styles.resetText}>{t(language, 'signInWithBackupPasswordArrow')}</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity style={styles.switchBtn} onPress={() => setMode('owner-setup')}>
-                            <Text style={styles.switchText}>← Create a new account instead</Text>
+                            <Text style={styles.switchText}>{t(language, 'createNewAccountInsteadArrow')}</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
@@ -1451,21 +1451,21 @@ export default function LoginScreen() {
                     {backToHomeLink}
                     <View style={styles.card}>
                         <Image source={require('../../assets/icon.png')} style={styles.logo} />
-                        <Text style={styles.title}>Sign In With Password</Text>
+                        <Text style={styles.title}>{t(language, 'signInWithPasswordTitle')}</Text>
                         <Text style={styles.subtitle}>
                             {pwLoginStep === 'password'
-                                ? 'Works on any device — one code to confirm and you\'re in.'
-                                : 'Enter the code we just emailed you.'}
+                                ? t(language, 'passwordLoginSubtitle1')
+                                : t(language, 'enterCodeEmailedSubtitle')}
                         </Text>
 
                         {pwLoginStep === 'password' ? (
                             <>
-                                <Field label="Email or Username">
+                                <Field label={t(language, 'emailOrUsernameLabel')}>
                                     <TextInput style={styles.input} value={pwLoginEmail} onChangeText={setPwLoginEmail}
                                         placeholder="your@email.com or your username" placeholderTextColor={Colors.muted}
                                         autoCapitalize="none" autoFocus />
                                 </Field>
-                                <Field label="Password">
+                                <Field label={t(language, 'passwordLabel')}>
                                     <TextInput style={styles.input} value={pwLoginPassword} onChangeText={setPwLoginPassword}
                                         placeholder="••••••••" placeholderTextColor={Colors.muted}
                                         secureTextEntry autoCapitalize="none" autoCorrect={false}
@@ -1478,19 +1478,19 @@ export default function LoginScreen() {
                                 >
                                     {pwLoginSubmitting
                                         ? <ActivityIndicator color="#fff" />
-                                        : <Text style={styles.btnText}>Continue →</Text>}
+                                        : <Text style={styles.btnText}>{t(language, 'continueArrow')}</Text>}
                                 </TouchableOpacity>
                             </>
                         ) : (
                             <>
                                 <View style={styles.infoBox}>
-                                    <Text style={styles.infoBoxTitle}>Check your email</Text>
+                                    <Text style={styles.infoBoxTitle}>{t(language, 'checkYourEmailTitle')}</Text>
                                     <Text style={styles.infoText}>
                                         We sent a code to:{'\n'}
                                         <Text style={{ fontWeight: 'bold', color: Colors.textPrimary }}>{pwLoginEmail.trim()}</Text>
                                     </Text>
                                 </View>
-                                <Field label="6-Digit Code">
+                                <Field label={t(language, 'sixDigitCodeLabel')}>
                                     <TextInput style={styles.input} value={pwLoginOtp} onChangeText={setPwLoginOtp}
                                         placeholder="123456" placeholderTextColor={Colors.muted}
                                         keyboardType="number-pad" maxLength={8}
@@ -1503,16 +1503,16 @@ export default function LoginScreen() {
                                 >
                                     {pwLoginSubmitting
                                         ? <ActivityIndicator color="#fff" />
-                                        : <Text style={styles.btnText}>Verify & Continue →</Text>}
+                                        : <Text style={styles.btnText}>{t(language, 'verifyAndContinueArrow')}</Text>}
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.switchBtn} onPress={() => setPwLoginStep('password')}>
-                                    <Text style={styles.switchText}>← Back</Text>
+                                    <Text style={styles.switchText}>{t(language, 'backArrow')}</Text>
                                 </TouchableOpacity>
                             </>
                         )}
 
                         <TouchableOpacity style={styles.switchBtn} onPress={() => setMode('recover')}>
-                            <Text style={styles.switchText}>← Sign in with PIN instead</Text>
+                            <Text style={styles.switchText}>{t(language, 'signInWithPinInsteadArrow')}</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
@@ -1528,14 +1528,14 @@ export default function LoginScreen() {
                     {backToHomeLink}
                     <View style={styles.card}>
                         <Image source={require('../../assets/icon.png')} style={styles.logo} />
-                        <Text style={styles.title}>Try Quad360</Text>
-                        <Text style={styles.subtitle}>Two ways to look around — nothing is saved unless you create an account.</Text>
+                        <Text style={styles.title}>{t(language, 'tryQuad360Title')}</Text>
+                        <Text style={styles.subtitle}>{t(language, 'demoPickSubtitle')}</Text>
 
                         {/* Language applies immediately (not deferred to a
                             form submit like the signup screen's picker) --
                             there's no submit step here, guest/demo entry
                             happens the moment a card below is tapped. */}
-                        <Text style={styles.pickerSectionLabel}>LANGUAGE</Text>
+                        <Text style={styles.pickerSectionLabel}>{t(language, 'sectionLanguage')}</Text>
                         <View style={styles.chipRow}>
                             {LANGUAGES.map(l => (
                                 <TouchableOpacity key={l.code}
@@ -1556,12 +1556,12 @@ export default function LoginScreen() {
                             below -- it must never show fake/sample data, so it's
                             kept visually and textually separate from the sample
                             businesses further down. */}
-                        <Text style={styles.pickerSectionLabel}>GUEST MODE</Text>
+                        <Text style={styles.pickerSectionLabel}>{t(language, 'sectionGuestMode')}</Text>
                         <TouchableOpacity style={styles.bizCard} onPress={() => enterGuest()}>
                             <Text style={styles.bizEmoji}>📤</Text>
                             <View style={styles.bizInfo}>
-                                <Text style={styles.bizCountry}>YOUR BUSINESS</Text>
-                                <Text style={styles.bizName}>Start blank — use your own numbers</Text>
+                                <Text style={styles.bizCountry}>{t(language, 'yourBusinessLabel')}</Text>
+                                <Text style={styles.bizName}>{t(language, 'startBlankUseOwnNumbers')}</Text>
                                 <Text style={styles.bizDesc}>Upload a bank statement or add transactions yourself. No sample data.</Text>
                             </View>
                             <Icon name="chevron-right" size={18} color={Colors.primary} />
@@ -1569,11 +1569,11 @@ export default function LoginScreen() {
 
                         <View style={styles.pickerDivider}>
                             <View style={styles.pickerDividerLine} />
-                            <Text style={styles.pickerDividerText}>OR</Text>
+                            <Text style={styles.pickerDividerText}>{t(language, 'orDivider')}</Text>
                             <View style={styles.pickerDividerLine} />
                         </View>
 
-                        <Text style={styles.pickerSectionLabel}>PREVIEW WITH SAMPLE DATA</Text>
+                        <Text style={styles.pickerSectionLabel}>{t(language, 'sectionPreviewSampleData')}</Text>
                         <Text style={styles.pickerSectionHint}>Every number below is fictional — see what a fully populated Quad360 looks like.</Text>
                         {/* One representative sample instead of a business
                             picked per country -- the country flags/names
@@ -1602,7 +1602,7 @@ export default function LoginScreen() {
                         ))}
 
                         <TouchableOpacity style={styles.switchBtn} onPress={() => setMode(isFirstLaunch ? 'owner-setup' : 'owner-login')}>
-                            <Text style={styles.switchText}>← Back</Text>
+                            <Text style={styles.switchText}>{t(language, 'backArrow')}</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
@@ -1618,7 +1618,7 @@ export default function LoginScreen() {
                     {backToHomeLink}
                     <View style={styles.card}>
                         <Text style={styles.title}>
-                            {resetIntent === 'verify-device' ? 'Verify This Device' : 'Forgot Your PIN?'}
+                            {resetIntent === 'verify-device' ? t(language, 'verifyThisDeviceTitle') : t(language, 'forgotYourPinTitle')}
                         </Text>
                         <Text style={styles.subtitle}>
                             {resetStep === 'request'
@@ -1635,7 +1635,7 @@ export default function LoginScreen() {
                         {resetStep === 'request' && (
                             <>
                                 <View style={styles.stepsBox}>
-                                    <Text style={styles.stepsTitle}>How it works:</Text>
+                                    <Text style={styles.stepsTitle}>{t(language, 'howItWorksTitle')}</Text>
                                     <Text style={styles.stepsItem}>1. Enter your account email below</Text>
                                     <Text style={styles.stepsItem}>2. We send a {resetIntent === 'verify-device' ? 'verification' : 'reset'} link to your email</Text>
                                     <Text style={styles.stepsItem}>3. Open the email on this device and tap the link</Text>
@@ -1645,7 +1645,7 @@ export default function LoginScreen() {
                                             : 'The link brings you back here to set your new PIN'}
                                     </Text>
                                 </View>
-                                <Field label="Your Account Email">
+                                <Field label={t(language, 'yourAccountEmailLabel')}>
                                     <TextInput style={styles.input} value={resetEmail} onChangeText={setResetEmail}
                                         placeholder="your@email.com" placeholderTextColor={Colors.muted}
                                         autoCapitalize="none" keyboardType="email-address" />
@@ -1655,7 +1655,7 @@ export default function LoginScreen() {
                                     {resetSubmitting
                                         ? <ActivityIndicator color="#fff" />
                                         : <Text style={styles.btnText}>
-                                            {resetIntent === 'verify-device' ? 'Send Verification Link' : 'Send Reset Link to My Email'}
+                                            {resetIntent === 'verify-device' ? t(language, 'sendVerificationLinkBtn') : t(language, 'sendResetLinkBtn')}
                                         </Text>}
                                 </TouchableOpacity>
                             </>
@@ -1664,7 +1664,7 @@ export default function LoginScreen() {
                         {resetStep === 'verify' && (
                             <>
                                 <View style={styles.infoBox}>
-                                    <Text style={styles.infoBoxTitle}>Check your email</Text>
+                                    <Text style={styles.infoBoxTitle}>{t(language, 'checkYourEmailTitle')}</Text>
                                     <Text style={styles.infoText}>
                                         We sent a {resetIntent === 'verify-device' ? 'verification' : 'reset'} link to:{'\n'}
                                         <Text style={{ fontWeight: 'bold', color: Colors.textPrimary }}>{resetEmail}</Text>
@@ -1681,7 +1681,7 @@ export default function LoginScreen() {
                                     <Text style={styles.stepsTitle}>Reading that email on a different device, like a laptop?</Text>
                                     <Text style={styles.stepsItem}>Tapping the link there won't verify THIS device. Type the 6-digit code from the same email below instead — it works no matter where you read the email.</Text>
                                 </View>
-                                <Field label="6-Digit Code From The Email">
+                                <Field label={t(language, 'codeFromEmailLabel')}>
                                     <TextInput style={styles.input} value={resetOtp} onChangeText={setResetOtp}
                                         placeholder="123456" placeholderTextColor={Colors.muted}
                                         keyboardType="number-pad" maxLength={8}
@@ -1691,22 +1691,22 @@ export default function LoginScreen() {
                                     onPress={resetIntent === 'verify-device' ? handleDeviceVerifyOtp : handleResetVerify} disabled={resetSubmitting}>
                                     {resetSubmitting
                                         ? <ActivityIndicator color="#fff" />
-                                        : <Text style={styles.btnText}>Verify Code</Text>}
+                                        : <Text style={styles.btnText}>{t(language, 'verifyCodeBtn')}</Text>}
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.switchBtn} onPress={() => { setResetStep('request'); setResetOtp(''); }}>
-                                    <Text style={styles.switchText}>Didn't get the email? Try again →</Text>
+                                    <Text style={styles.switchText}>{t(language, 'didntGetEmailTryAgainArrow')}</Text>
                                 </TouchableOpacity>
                             </>
                         )}
 
                         {resetStep === 'complete-web' && (
                             <>
-                                <Field label="New PIN (6 digits)">
+                                <Field label={t(language, 'newPinSixDigitsLabel')}>
                                     <TextInput style={styles.input} value={resetNewPin} onChangeText={setResetNewPin}
                                         placeholder="••••••" placeholderTextColor={Colors.muted}
                                         secureTextEntry keyboardType="number-pad" maxLength={6} />
                                 </Field>
-                                <Field label="Confirm New PIN">
+                                <Field label={t(language, 'confirmNewPin')}>
                                     <TextInput style={styles.input} value={resetConfirmPin} onChangeText={setResetConfirmPin}
                                         placeholder="••••••" placeholderTextColor={Colors.muted}
                                         secureTextEntry keyboardType="number-pad" maxLength={6} />
@@ -1715,14 +1715,14 @@ export default function LoginScreen() {
                                     onPress={handleWebResetComplete} disabled={resetSubmitting}>
                                     {resetSubmitting
                                         ? <ActivityIndicator color="#fff" />
-                                        : <Text style={styles.btnText}>Set New PIN</Text>}
+                                        : <Text style={styles.btnText}>{t(language, 'setNewPinBtn')}</Text>}
                                 </TouchableOpacity>
                             </>
                         )}
 
                         {resetStep === 'confirm-device' && (
                             <>
-                                <Field label="PIN for This Device (6 digits)">
+                                <Field label={t(language, 'pinForThisDeviceLabel')}>
                                     <TextInput style={styles.input} value={resetNewPin} onChangeText={setResetNewPin}
                                         placeholder="••••••" placeholderTextColor={Colors.muted}
                                         keyboardType="number-pad" maxLength={6} />
@@ -1734,14 +1734,14 @@ export default function LoginScreen() {
                                     onPress={handleDeviceVerifyComplete} disabled={resetSubmitting}>
                                     {resetSubmitting
                                         ? <ActivityIndicator color="#fff" />
-                                        : <Text style={styles.btnText}>Confirm This Device</Text>}
+                                        : <Text style={styles.btnText}>{t(language, 'confirmThisDeviceBtn')}</Text>}
                                 </TouchableOpacity>
                             </>
                         )}
 
                         <TouchableOpacity style={styles.switchBtn}
                             onPress={() => { setMode('owner-login'); setResetStep('request'); setResetIntent('forgot-pin'); }}>
-                            <Text style={styles.switchText}>← Back to Login</Text>
+                            <Text style={styles.switchText}>{t(language, 'backToLoginArrow')}</Text>
                         </TouchableOpacity>
                     </View>
                 </ScrollView>
@@ -1800,7 +1800,7 @@ export default function LoginScreen() {
                                     We found an account for {joinEmail.trim()} from an earlier join attempt that didn't finish. Enter the verification code we just emailed you to finish joining.
                                 </Text>
 
-                                <Field label="Verification Code">
+                                <Field label={t(language, 'verificationCodeLabel')}>
                                     <TextInput style={[styles.input, styles.codeInput]}
                                         value={joinOtp} onChangeText={setJoinOtp}
                                         placeholder="123456" placeholderTextColor={Colors.muted}
@@ -1810,14 +1810,14 @@ export default function LoginScreen() {
                                 <TouchableOpacity style={[styles.btn, joinOtpSubmitting && styles.btnDisabled]} onPress={handleCompleteJoinWithOtp} disabled={joinOtpSubmitting}>
                                     {joinOtpSubmitting
                                         ? <ActivityIndicator color="#fff" />
-                                        : <Text style={styles.btnText}>Verify & Join</Text>
+                                        : <Text style={styles.btnText}>{t(language, 'verifyAndJoinBtn')}</Text>
                                     }
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.switchBtn} onPress={handleRequestJoinRecoveryOtp} disabled={joinOtpSending}>
-                                    <Text style={styles.switchText}>{joinOtpSending ? 'Sending…' : "Didn't get a code? Resend"}</Text>
+                                    <Text style={styles.switchText}>{joinOtpSending ? t(language, 'sendingEllipsis') : t(language, 'didntGetCodeResendArrow')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.switchBtn} onPress={() => { setJoinNeedsRecovery(false); setJoinOtp(''); }}>
-                                    <Text style={styles.switchText}>← Back</Text>
+                                    <Text style={styles.switchText}>{t(language, 'backArrow')}</Text>
                                 </TouchableOpacity>
                             </>
                         )}
@@ -1834,12 +1834,12 @@ export default function LoginScreen() {
                 <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                     {backToHomeLink}
                     <View style={styles.card}>
-                        <Text style={styles.title}>Join as Lender</Text>
+                        <Text style={styles.title}>{t(language, 'joinAsLenderTitle')}</Text>
                         <Text style={styles.brandTagline}>
                             Don't just receive SME loan applications. Understand the businesses behind them.
                         </Text>
                         <Text style={styles.subtitle}>
-                            Use the invite code your Quad360 contact gave you to set up access to the financing pipeline for your organization.
+                            {t(language, 'joinLenderSubtitle')}
                         </Text>
 
                         <Field label={t(language, 'yourEmail')}>
@@ -1867,7 +1867,7 @@ export default function LoginScreen() {
                         <TouchableOpacity style={[styles.btn, joiningLender && styles.btnDisabled]} onPress={handleJoinLender} disabled={joiningLender}>
                             {joiningLender
                                 ? <ActivityIndicator color="#fff" />
-                                : <Text style={styles.btnText}>Join as Lender</Text>
+                                : <Text style={styles.btnText}>{t(language, 'joinAsLenderTitle')}</Text>
                             }
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.switchBtn} onPress={() => setMode(isFirstLaunch ? 'owner-setup' : 'owner-login')}>
@@ -1928,7 +1928,7 @@ export default function LoginScreen() {
                     </View>
                 )}
                 {useUsername ? (
-                    <Field label="Username">
+                    <Field label={t(setupLang, 'usernameLabel')}>
                         <TextInput style={styles.input} value={username} onChangeText={setUsername}
                             placeholder="e.g. ngozi_fabrics" placeholderTextColor={Colors.muted}
                             autoCapitalize="none" autoCorrect={false} />
@@ -1942,7 +1942,7 @@ export default function LoginScreen() {
                 )}
                 <TouchableOpacity onPress={() => setUseUsername(u => !u)} style={{ marginTop: -Spacing.sm, marginBottom: Spacing.sm }}>
                     <Text style={{ color: Colors.primary, fontSize: 13, fontWeight: '600' }}>
-                        {useUsername ? 'Use an email instead' : "Don't have an email? Use a username instead"}
+                        {useUsername ? t(setupLang, 'useEmailInsteadToggle') : t(setupLang, 'useUsernameInsteadToggle')}
                     </Text>
                 </TouchableOpacity>
                 {useUsername && (
@@ -1953,7 +1953,7 @@ export default function LoginScreen() {
                         </Text>
                     </View>
                 )}
-                <Field label="Phone Number (for cash-flow alerts)">
+                <Field label={t(setupLang, 'phoneNumberLabel')}>
                     <TextInput style={styles.input} value={phone} onChangeText={setPhone}
                         placeholder="+1 555 000 1234" placeholderTextColor={Colors.muted}
                         keyboardType="phone-pad" />
@@ -1975,7 +1975,7 @@ export default function LoginScreen() {
                     a typed email code, not a full reset). Asked now, not
                     just left for Settings, since this is the one moment
                     every signup passes through. */}
-                <Field label="Backup Password (optional — works on any device)">
+                <Field label={t(setupLang, 'backupPasswordOptionalLabel')}>
                     <RevealInput value={setupBackupPassword} onChangeText={setSetupBackupPassword} placeholder="Leave blank to skip"
                         visible={showBackupPassword} onToggleVisible={() => setShowBackupPassword(v => !v)} />
                 </Field>
@@ -1984,23 +1984,25 @@ export default function LoginScreen() {
                         <View style={styles.strengthTrack}>
                             <View style={[styles.strengthFill, { width: `${(backupPasswordStrength.score / 3) * 100}%`, backgroundColor: backupPasswordStrength.color }]} />
                         </View>
-                        <Text style={[styles.strengthLabel, { color: backupPasswordStrength.color }]}>{backupPasswordStrength.label}</Text>
+                        <Text style={[styles.strengthLabel, { color: backupPasswordStrength.color }]}>
+                            {t(setupLang, backupPasswordStrength.label === 'Strong' ? 'strongLabel' : backupPasswordStrength.label === 'Fair' ? 'fairLabel' : 'weakLabel')}
+                        </Text>
                     </View>
                 ) : (
                     <Text style={styles.fieldHint}>At least 8 characters. Confirmed with an emailed code at sign-in, so it's never a lone credential.</Text>
                 )}
                 {!!setupBackupPassword && (
-                    <Field label="Confirm Backup Password">
+                    <Field label={t(setupLang, 'confirmBackupPasswordLabel')}>
                         <RevealInput value={setupBackupPasswordConfirm} onChangeText={setSetupBackupPasswordConfirm} placeholder="••••••••"
                             visible={showBackupPasswordConfirm} onToggleVisible={() => setShowBackupPasswordConfirm(v => !v)} />
                     </Field>
                 )}
 
                 <TouchableOpacity style={styles.btn} onPress={() => { if (validateStep1()) setSetupStep(2); }}>
-                    <Text style={styles.btnText}>Continue →</Text>
+                    <Text style={styles.btnText}>{t(setupLang, 'continueArrow')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.switchBtn} onPress={() => { setEmailLoginEmail(email); setMode('recover'); }}>
-                    <Text style={styles.switchText}>Already have an account? Sign In →</Text>
+                    <Text style={styles.switchText}>{t(setupLang, 'alreadyHaveAccountSignInArrow')}</Text>
                 </TouchableOpacity>
                 {/* This screen shows whenever this device has no saved profile
                     at all (isFirstLaunch), which also happens to a RETURNING
@@ -2016,11 +2018,11 @@ export default function LoginScreen() {
                     setResetEmail(email); setResetNewPin(''); setResetConfirmPin(''); setResetOtp('');
                     setResetStep('request'); setResetIntent('verify-device'); setMode('reset-pin');
                 }}>
-                    <Text style={styles.switchText}>Used Quad360 before? Get a sign-in link by email →</Text>
+                    <Text style={styles.switchText}>{t(setupLang, 'usedBeforeSignInLinkArrow')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.demoBtn} onPress={() => setMode('demo-pick')}>
                     <Icon name="eye" size={13} color={Colors.primary} />
-                    <Text style={styles.demoBtnText}>Try Guest Mode (No sign-up needed)</Text>
+                    <Text style={styles.demoBtnText}>{t(setupLang, 'tryGuestModeBtn')}</Text>
                 </TouchableOpacity>
             </>
         );
@@ -2048,7 +2050,7 @@ export default function LoginScreen() {
                 {/* Industry — drives which industry-specific tools show up later
                     (e.g. Recipe/Menu Item Costing only for Food Service), so it
                     doesn't clutter a retailer's or consultant's app. */}
-                <Field label="What kind of business is this?">
+                <Field label={t(setupLang, 'whatKindOfBusinessLabel')}>
                     {INDUSTRIES.map(ind => (
                         <TouchableOpacity
                             key={ind.value}
@@ -2073,7 +2075,7 @@ export default function LoginScreen() {
                     service-only business defaulted to 'both' and saw
                     Inventory-only surfaces meant for a business that
                     actually carries stock. */}
-                <Field label="Do you sell physical products, a service, or both?">
+                <Field label={t(setupLang, 'sellProductsServiceLabel')}>
                     {BUSINESS_TYPES.map(bt => (
                         <TouchableOpacity
                             key={bt.value}
@@ -2094,8 +2096,8 @@ export default function LoginScreen() {
                         {agreedToTerms && <Icon name="check" size={12} color="#fff" />}
                     </View>
                     <Text style={styles.consentText}>
-                        I agree to the{' '}
-                        <Text style={styles.consentLink} onPress={() => navigate('privacy-policy')}>Privacy Policy</Text>
+                        {t(setupLang, 'agreeToThe')}{' '}
+                        <Text style={styles.consentLink} onPress={() => navigate('privacy-policy')}>{t(setupLang, 'privacyPolicyLink')}</Text>
                     </Text>
                 </TouchableOpacity>
 
@@ -2110,13 +2112,13 @@ export default function LoginScreen() {
                     <Text style={styles.trustNote}>Your data is encrypted and stored securely. We never share your information.</Text>
                 </View>
                 <TouchableOpacity style={styles.switchBtn} onPress={() => setSetupStep(1)}>
-                    <Text style={styles.switchText}>← Back</Text>
+                    <Text style={styles.switchText}>{t(setupLang, 'backArrow')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.switchBtn} onPress={() => setMode('join-team')}>
                     <Text style={styles.switchText}>{t(setupLang, 'joiningTeam')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.switchBtn} onPress={() => setMode('join-lender')}>
-                    <Text style={styles.switchText}>Are you a lender? Join with invite code →</Text>
+                    <Text style={styles.switchText}>{t(setupLang, 'areYouALenderJoinArrow')}</Text>
                 </TouchableOpacity>
             </>
         );
@@ -2127,7 +2129,7 @@ export default function LoginScreen() {
             <Modal visible={currencyModalOpen} transparent animationType="slide" onRequestClose={() => setCurrencyModalOpen(false)}>
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setCurrencyModalOpen(false)}>
                     <View style={[styles.currencyModal, constrainSheetWidth && styles.currencyModalWide]}>
-                        <Text style={styles.currencyModalTitle}>Select Currency</Text>
+                        <Text style={styles.currencyModalTitle}>{t(setupLang, 'selectCurrencyTitle')}</Text>
                         <ScrollView>
                             {CURRENCIES.map(c => (
                                 <TouchableOpacity key={c.value} style={[styles.currencyOption, currency === c.value && styles.currencyOptionActive]}
@@ -2164,10 +2166,10 @@ export default function LoginScreen() {
                             </View>
                             <View style={styles.socialProofSetup}>
                                 <View style={styles.socialProofPill}>
-                                    <Text style={styles.socialProofPillText}>Built for SMEs across Africa & beyond</Text>
+                                    <Text style={styles.socialProofPillText}>{t(setupLang, 'builtForSMEsPill')}</Text>
                                 </View>
                                 <View style={styles.socialProofPill}>
-                                    <Text style={styles.socialProofPillText}>Your data stays private</Text>
+                                    <Text style={styles.socialProofPillText}>{t(setupLang, 'dataStaysPrivatePill')}</Text>
                                 </View>
                             </View>
                         </View>
@@ -2175,7 +2177,7 @@ export default function LoginScreen() {
                         <ScrollView ref={setupScrollRef} style={styles.splitFormPanel} contentContainerStyle={styles.splitFormPanelContent} keyboardShouldPersistTaps="handled">
                             <View style={styles.splitFormCard}>
                                 {stepDots}
-                                <Text style={styles.splitFormTitle}>{setupStep === 1 ? 'Create your account' : 'Set up your business'}</Text>
+                                <Text style={styles.splitFormTitle}>{setupStep === 1 ? t(setupLang, 'createYourAccountTitle') : t(setupLang, 'setUpYourBusinessTitle')}</Text>
                                 <Text style={[styles.subtitle, styles.splitFormSubtitle]}>{t(setupLang, 'setupSubtitle')}</Text>
                                 {setupStep === 1 && languagePicker}
                                 {formFields}
@@ -2195,20 +2197,20 @@ export default function LoginScreen() {
                         <View style={styles.brandHeader}>
                             <Image source={require('../../assets/icon.png')} style={styles.logoMark} />
                             <Text style={styles.wordmark}>{t(setupLang, 'appName')}</Text>
-                            <Text style={styles.tagline}>Understand your business. Make better decisions.</Text>
+                            <Text style={styles.tagline}>{t(setupLang, 'appTagline')}</Text>
                         </View>
                         {stepDots}
-                        <Text style={styles.screenTitle}>{setupStep === 1 ? 'Create your account' : 'Set up your business'}</Text>
+                        <Text style={styles.screenTitle}>{setupStep === 1 ? t(setupLang, 'createYourAccountTitle') : t(setupLang, 'setUpYourBusinessTitle')}</Text>
                         <Text style={styles.subtitle}>{t(setupLang, 'setupSubtitle')}</Text>
 
                         {/* Social proof strip */}
                         {setupStep === 1 && (
                             <View style={styles.socialProofSetup}>
                                 <View style={styles.socialProofPill}>
-                                    <Text style={styles.socialProofPillText}>Built for SMEs across Africa & beyond</Text>
+                                    <Text style={styles.socialProofPillText}>{t(setupLang, 'builtForSMEsPill')}</Text>
                                 </View>
                                 <View style={styles.socialProofPill}>
-                                    <Text style={styles.socialProofPillText}>Your data stays private</Text>
+                                    <Text style={styles.socialProofPillText}>{t(setupLang, 'dataStaysPrivatePill')}</Text>
                                 </View>
                             </View>
                         )}
@@ -2239,7 +2241,7 @@ export default function LoginScreen() {
                 see zero change here. */}
             {otherLocalAccounts.length > 0 && (
                 <View style={styles.switchAccountBox}>
-                    <Text style={styles.switchAccountTitle}>Switch Account</Text>
+                    <Text style={styles.switchAccountTitle}>{t(language, 'switchAccountTitleLabel')}</Text>
                     {otherLocalAccounts.map(acct => (
                         <View key={acct.email} style={styles.switchAccountRow}>
                             <TouchableOpacity
@@ -2276,7 +2278,7 @@ export default function LoginScreen() {
                                     >
                                         {switchSubmitting
                                             ? <ActivityIndicator color="#fff" size="small" />
-                                            : <Text style={styles.switchAccountBtnText}>Switch</Text>
+                                            : <Text style={styles.switchAccountBtnText}>{t(language, 'switchActionBtn')}</Text>
                                         }
                                     </TouchableOpacity>
                                 </View>
@@ -2295,13 +2297,13 @@ export default function LoginScreen() {
                     style={[styles.methodTab, loginMethod === 'pin' && styles.methodTabActive]}
                     onPress={() => setLoginMethod('pin')}
                 >
-                    <Text style={[styles.methodTabText, loginMethod === 'pin' && styles.methodTabTextActive]}>PIN</Text>
+                    <Text style={[styles.methodTabText, loginMethod === 'pin' && styles.methodTabTextActive]}>{t(language, 'pinTabLabel')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[styles.methodTab, loginMethod === 'email' && styles.methodTabActive]}
                     onPress={() => setLoginMethod('email')}
                 >
-                    <Text style={[styles.methodTabText, loginMethod === 'email' && styles.methodTabTextActive]}>Email</Text>
+                    <Text style={[styles.methodTabText, loginMethod === 'email' && styles.methodTabTextActive]}>{t(language, 'email')}</Text>
                 </TouchableOpacity>
             </View>
 
@@ -2328,7 +2330,7 @@ export default function LoginScreen() {
                             style={[styles.btn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: Colors.primary, marginTop: 10 }]}
                             onPress={handleBiometricLogin}
                         >
-                            <Text style={[styles.btnText, { color: Colors.primary }]}>Sign in with Face ID / Fingerprint</Text>
+                            <Text style={[styles.btnText, { color: Colors.primary }]}>{t(language, 'signInWithFaceIdBtn')}</Text>
                         </TouchableOpacity>
                     )}
                     <Text style={{ textAlign: 'center', color: Colors.muted, fontSize: 12, marginTop: 8 }}>
@@ -2338,7 +2340,7 @@ export default function LoginScreen() {
             ) : (
                 // Email Login Form
                 <>
-                    <Field label="Email Address">
+                    <Field label={t(language, 'emailAddressLabel')}>
                         <TextInput style={styles.input}
                             placeholder="your@email.com"
                             placeholderTextColor={Colors.muted}
@@ -2348,7 +2350,7 @@ export default function LoginScreen() {
                             onChangeText={setEmailLoginEmail}
                         />
                     </Field>
-                    <Field label="PIN">
+                    <Field label={t(language, 'pinTabLabel')}>
                         <RevealInput value={emailLoginPin} onChangeText={setEmailLoginPin} placeholder="••••••"
                             visible={showEmailLoginPin} onToggleVisible={() => setShowEmailLoginPin(v => !v)}
                             keyboardType="number-pad" maxLength={6} onSubmitEditing={handleEmailLogin} />
@@ -2356,36 +2358,36 @@ export default function LoginScreen() {
                     <TouchableOpacity style={[styles.btn, submitting && styles.btnDisabled]} onPress={handleEmailLogin} disabled={submitting}>
                         {submitting
                             ? <ActivityIndicator color="#fff" />
-                            : <Text style={styles.btnText}>Unlock</Text>
+                            : <Text style={styles.btnText}>{t(language, 'unlock')}</Text>
                         }
                     </TouchableOpacity>
                 </>
             )}
 
             <TouchableOpacity style={styles.switchBtn} onPress={() => { setEmail(''); setBusiness(''); setPin(''); setConfirm(''); setMode('owner-setup'); }}>
-                <Text style={styles.switchText}>Don't have an account? Sign Up →</Text>
+                <Text style={styles.switchText}>{t(language, 'dontHaveAccountSignUpArrow')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.switchBtn} onPress={() => setMode('join-team')}>
                 <Text style={styles.switchText}>{t(language, 'joiningTeam')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.switchBtn} onPress={() => setMode('join-lender')}>
-                <Text style={styles.switchText}>Are you a lender? Join with invite code →</Text>
+                <Text style={styles.switchText}>{t(language, 'areYouALenderJoinArrow')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.resetBtn} onPress={() => {
                 setResetEmail(''); setResetNewPin(''); setResetConfirmPin(''); setResetOtp(''); setResetStep('request');
                 setResetIntent('forgot-pin'); setMode('reset-pin');
             }}>
-                <Text style={styles.resetText}>Forgot your PIN? Reset it in 2 minutes →</Text>
+                <Text style={styles.resetText}>{t(language, 'forgotPinResetMinutesArrow')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.switchBtn} onPress={() => {
                 setPwLoginEmail(emailLoginEmail); setPwLoginPassword(''); setPwLoginStep('password');
                 setMode('password-login');
             }}>
-                <Text style={styles.switchText}>New device? Have a backup password? Sign in with it →</Text>
+                <Text style={styles.switchText}>{t(language, 'newDeviceSignInWithBackupPasswordArrow')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.demoBtn} onPress={() => setMode('demo-pick')}>
                 <Icon name="eye" size={13} color={Colors.primary} />
-                <Text style={styles.demoBtnText}>Try Guest Mode First (No sign-up needed)</Text>
+                <Text style={styles.demoBtnText}>{t(language, 'tryGuestModeFirstBtn')}</Text>
             </TouchableOpacity>
         </>
     );
@@ -2413,17 +2415,17 @@ export default function LoginScreen() {
                         </View>
                         <View style={styles.socialProofSetup}>
                             <View style={styles.socialProofPill}>
-                                <Text style={styles.socialProofPillText}>Built for SMEs across Africa & beyond</Text>
+                                <Text style={styles.socialProofPillText}>{t(language, 'builtForSMEsPill')}</Text>
                             </View>
                             <View style={styles.socialProofPill}>
-                                <Text style={styles.socialProofPillText}>Your data stays private</Text>
+                                <Text style={styles.socialProofPillText}>{t(language, 'dataStaysPrivatePill')}</Text>
                             </View>
                         </View>
                     </View>
 
                     <ScrollView style={styles.splitFormPanel} contentContainerStyle={styles.splitFormPanelContent} keyboardShouldPersistTaps="handled">
                         <View style={styles.splitFormCard}>
-                            <Text style={styles.splitFormTitle}>Welcome back</Text>
+                            <Text style={styles.splitFormTitle}>{t(language, 'welcomeBackTitle')}</Text>
                             <Text style={[styles.subtitle, styles.splitFormSubtitle]}>{t(language, 'loginSubtitle')}</Text>
                             {loginFormFields}
                         </View>
@@ -2441,9 +2443,9 @@ export default function LoginScreen() {
                     <View style={styles.brandHeader}>
                         <Image source={require('../../assets/icon.png')} style={styles.logoMark} />
                         <Text style={styles.wordmark}>{t(language, 'appName')}</Text>
-                        <Text style={styles.tagline}>Understand your business. Make better decisions.</Text>
+                        <Text style={styles.tagline}>{t(language, 'appTagline')}</Text>
                     </View>
-                    <Text style={styles.screenTitle}>Welcome back</Text>
+                    <Text style={styles.screenTitle}>{t(language, 'welcomeBackTitle')}</Text>
                     <Text style={styles.subtitle}>{t(language, 'loginSubtitle')}</Text>
 
                     {/* Social proof strip */}
@@ -2455,7 +2457,7 @@ export default function LoginScreen() {
                                 </View>
                             ))}
                         </View>
-                        <Text style={styles.socialProofText}>Built for SMEs across Africa & beyond</Text>
+                        <Text style={styles.socialProofText}>{t(language, 'builtForSMEsPill')}</Text>
                     </View>
 
                     {loginFormFields}

@@ -546,7 +546,7 @@ export default function SettingsScreen() {
             <Header />
             <ScrollView style={styles.scroll} ref={scrollRef}>
                 <View style={styles.pad}>
-                    <Text style={styles.title}>Settings</Text>
+                    <Text style={styles.title}>{t(language, 'settings')}</Text>
                     <Text style={styles.titleSubtitle}>
                         {settings.businessName || 'Your business'} · {userRole.replace('_', ' ')}
                     </Text>
@@ -558,7 +558,7 @@ export default function SettingsScreen() {
                         <View style={styles.accessCard}>
                             <View style={styles.btnIconRow}>
                                 <Icon name="info" size={13} color={Colors.textSecondary} />
-                                <Text style={styles.accessCardTitle}>Your Access</Text>
+                                <Text style={styles.accessCardTitle}>{t(language, 'yourAccessTitle')}</Text>
                             </View>
                             <Text style={styles.accessCardBody}>
                                 {userRole === 'accountant'
@@ -575,9 +575,9 @@ export default function SettingsScreen() {
                         locale prefs used to live in here too, cluttering
                         one giant "Business Setup" card; split out below so
                         this stays a short, scannable identity card. */}
-                    <SectionHeader icon="briefcase" title="BUSINESS PROFILE" />
-                    <CollapsibleSection title="Business Profile" icon="briefcase" defaultOpen={true}>
-                        <Section title="Business Name">
+                    <SectionHeader icon="briefcase" title={t(language, 'sectionBusinessProfile')} />
+                    <CollapsibleSection title={t(language, 'sectionBusinessProfile')} icon="briefcase" defaultOpen={true}>
+                        <Section title={t(language, 'businessName')}>
                             <Text style={styles.hint}>Shown on invoices, payment links, and team invites.</Text>
                             <TextInput
                                 style={styles.input}
@@ -588,7 +588,7 @@ export default function SettingsScreen() {
                             />
                         </Section>
 
-                        <Section title="Business Type">
+                        <Section title={t(language, 'businessType')}>
                             <View style={styles.optRow}>
                                 {BUSINESS_TYPES.map(bt => (
                                     <Opt key={bt.value} label={bt.label} active={form.businessType === bt.value}
@@ -600,7 +600,7 @@ export default function SettingsScreen() {
                         {/* Drives which industry-specific tools show up (e.g. Recipe/Menu
                             Item Costing is Food Service only) — doesn't clutter a
                             retailer's or consultant's app with tools that don't apply. */}
-                        <Section title="Industry">
+                        <Section title={t(language, 'industryLabel')}>
                             <Text style={styles.hint}>
                                 Unlocks tools built for how your industry actually works — e.g. food cost costing for Food Service, expiry tracking for Retail/Wholesale (pharmacies, fresh produce), and materials + labour cost-per-project for Manufacturing (including building & construction contractors).
                             </Text>
@@ -612,7 +612,7 @@ export default function SettingsScreen() {
                             </View>
                         </Section>
 
-                        <Section title="Phone Number">
+                        <Section title={t(language, 'phoneNumberLabel')}>
                             <Text style={styles.hint}>Used to send you cash-flow alerts (low cash, overdue invoices, large upcoming expenses). Include your country code — e.g. +1 (USA/Canada), +44 (UK), +234 (Nigeria), +27 (South Africa), +254 (Kenya), +233 (Ghana)</Text>
                             <TextInput
                                 style={styles.input}
@@ -624,32 +624,32 @@ export default function SettingsScreen() {
                             />
                         </Section>
 
-                        <Section title="Locations">
+                        <Section title={t(language, 'locationsLabel')}>
                             <Text style={styles.hint}>
                                 {locations.length > 0
                                     ? `${locations.filter(l => l.isActive).length} active location${locations.filter(l => l.isActive).length === 1 ? '' : 's'}. Tag transactions, invoices, and inventory with one to see each store's own numbers.`
                                     : 'Running more than one store or branch? Add them here to tag transactions, invoices, and inventory by location.'}
                             </Text>
                             <TouchableOpacity style={styles.locationsLinkBtn} onPress={() => navigate('locations')}>
-                                <Text style={styles.locationsLinkBtnText}>Manage Locations →</Text>
+                                <Text style={styles.locationsLinkBtnText}>{t(language, 'manageLocationsBtn')}</Text>
                             </TouchableOpacity>
                         </Section>
 
-                        <Section title="Online Storefront">
+                        <Section title={t(language, 'onlineStorefrontLabel')}>
                             <Text style={styles.hint}>
                                 Publish a public, no-login page where customers browse a catalog you pick and place an order -- a shareable link and QR code, ready for social media or a walk-in customer to scan.
                             </Text>
                             <TouchableOpacity style={styles.locationsLinkBtn} onPress={() => navigate('storefront-settings')}>
-                                <Text style={styles.locationsLinkBtnText}>Manage Storefront →</Text>
+                                <Text style={styles.locationsLinkBtnText}>{t(language, 'manageStorefrontBtn')}</Text>
                             </TouchableOpacity>
                         </Section>
 
-                        <Text style={styles.saveScopeHint}>Saves every section on this screen, not just this one.</Text>
+                        <Text style={styles.saveScopeHint}>{t(language, 'saveScopeHint')}</Text>
                         <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                            <Text style={styles.saveBtnText}>Save Settings</Text>
+                            <Text style={styles.saveBtnText}>{t(language, 'saveSettings')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.cancelBtn} onPress={() => setCurrentScreen('dashboard')}>
-                            <Text style={styles.cancelBtnText}>Cancel</Text>
+                            <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                         </TouchableOpacity>
                     </CollapsibleSection>
 
@@ -659,12 +659,12 @@ export default function SettingsScreen() {
                         a fresh module evaluation, so this reloads the app
                         the same way other global settings changes
                         (reset/clear data) already do. */}
-                    <SectionHeader icon="sliders" title="PREFERENCES" />
-                    <CollapsibleSection title="Preferences" icon="sliders" defaultOpen={false}>
-                        <Section title="Theme">
+                    <SectionHeader icon="sliders" title={t(language, 'sectionPreferences')} />
+                    <CollapsibleSection title={t(language, 'sectionPreferences')} icon="sliders" defaultOpen={false}>
+                        <Section title={t(language, 'themeLabel')}>
                             <View style={styles.optRow}>
                                 <Opt
-                                    label="Dark"
+                                    label={t(language, 'darkLabel')}
                                     active={colorTheme === 'dark'}
                                     onPress={async () => {
                                         if (colorTheme === 'dark' || applyingTheme) return;
@@ -674,7 +674,7 @@ export default function SettingsScreen() {
                                     }}
                                 />
                                 <Opt
-                                    label="Light"
+                                    label={t(language, 'lightLabel')}
                                     active={colorTheme === 'warm-paper'}
                                     onPress={async () => {
                                         if (colorTheme === 'warm-paper' || applyingTheme) return;
@@ -686,7 +686,7 @@ export default function SettingsScreen() {
                             </View>
                             {applyingTheme && (
                                 <Text style={{ fontSize: 12, color: Colors.textMuted, marginTop: 8 }}>
-                                    Applying theme — reloading…
+                                    {t(language, 'applyingThemeText')}
                                 </Text>
                             )}
                         </Section>
@@ -710,26 +710,26 @@ export default function SettingsScreen() {
                             </View>
                         </Section>
 
-                        <Text style={styles.saveScopeHint}>Saves every section on this screen, not just this one.</Text>
+                        <Text style={styles.saveScopeHint}>{t(language, 'saveScopeHint')}</Text>
                         <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                            <Text style={styles.saveBtnText}>Save Settings</Text>
+                            <Text style={styles.saveBtnText}>{t(language, 'saveSettings')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.cancelBtn} onPress={() => setCurrentScreen('dashboard')}>
-                            <Text style={styles.cancelBtnText}>Cancel</Text>
+                            <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                         </TouchableOpacity>
                     </CollapsibleSection>
 
                     {/* Strategy & Planning — content an owner sets occasionally,
                         not every visit: priority ranking, mission/vision/values,
                         and the two forward-looking inputs the forecast reads. */}
-                    <SectionHeader icon="compass" title="STRATEGY & PLANNING" />
-                    <CollapsibleSection title="Strategy & Planning" icon="compass" defaultOpen={false}>
+                    <SectionHeader icon="compass" title={t(language, 'sectionStrategyPlanning')} />
+                    <CollapsibleSection title={t(language, 'sectionStrategyPlanning')} icon="compass" defaultOpen={false}>
                         {/* Set once at onboarding, changeable any time here.
                             Reranks Dashboard's priority list and the action
                             plan toward this -- see dashboardPriorities.ts and
                             actionRecommendationEngine.ts -- it never changes
                             what's shown, only what surfaces first. */}
-                        <Section title="What Matters Most Right Now">
+                        <Section title={t(language, 'whatMattersMostLabel')}>
                             <Text style={styles.hint}>
                                 Changes what Dashboard and your action plan surface first — never what's shown, only the order.
                             </Text>
@@ -748,20 +748,20 @@ export default function SettingsScreen() {
                             on every Settings visit. Edit it from the
                             Passport's own guideline card. */}
 
-                        <Section title="Macro Assumptions">
+                        <Section title={t(language, 'macroAssumptionsLabel')}>
                             <Text style={styles.hint}>
                                 Quad360 has no live feed for energy prices, FX, interest rates, inflation or other external factors — tell it what you're seeing, linked to the expense categories it affects. When a linked category is also rising in your own transactions, the Cost Exposure tab (Transactions screen) turns that into a specific early warning instead of a generic headline.
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('macro-assumptions')}>
                                 <Text style={styles.dataBtnText}>
                                     {(settings.macroAssumptions?.length ?? 0) > 0
-                                        ? `Manage Assumptions (${settings.macroAssumptions!.length})`
-                                        : 'Add External Factor Assumptions'}
+                                        ? `${t(language, 'manageAssumptionsBtn')} (${settings.macroAssumptions!.length})`
+                                        : t(language, 'addAssumptionsBtn')}
                                 </Text>
                             </TouchableOpacity>
                         </Section>
 
-                        <Section title="Known Future Events">
+                        <Section title={t(language, 'knownFutureEventsLabel')}>
                             <Text style={styles.hint}>
                                 Plans you already know about — a new branch, a hire, a signed contract, an equipment
                                 purchase — aren't in your transaction history yet. Add them so the forecast can
@@ -770,48 +770,48 @@ export default function SettingsScreen() {
                             <TouchableOpacity style={styles.dataBtn} onPress={() => navigate('future-statements', { openEventsManager: true })}>
                                 <Text style={styles.dataBtnText}>
                                     {(settings.futureEvents?.length ?? 0) > 0
-                                        ? `Manage Future Events (${settings.futureEvents!.length})`
-                                        : 'Add a Known Future Event'}
+                                        ? `${t(language, 'manageFutureEventsBtn')} (${settings.futureEvents!.length})`
+                                        : t(language, 'addFutureEventBtn')}
                                 </Text>
                             </TouchableOpacity>
                         </Section>
 
-                        <Text style={styles.saveScopeHint}>Saves every section on this screen, not just this one.</Text>
+                        <Text style={styles.saveScopeHint}>{t(language, 'saveScopeHint')}</Text>
                         <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                            <Text style={styles.saveBtnText}>Save Settings</Text>
+                            <Text style={styles.saveBtnText}>{t(language, 'saveSettings')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.cancelBtn} onPress={() => setCurrentScreen('dashboard')}>
-                            <Text style={styles.cancelBtnText}>Cancel</Text>
+                            <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                         </TouchableOpacity>
                     </CollapsibleSection>
 
                     {/* Security */}
-                    <SectionHeader icon="shield" title="SECURITY" />
-                    <CollapsibleSection title="Security" icon="shield" defaultOpen={false}>
-                        <Section title="Your Financial Data">
+                    <SectionHeader icon="shield" title={t(language, 'sectionSecurity')} />
+                    <CollapsibleSection title={t(language, 'sectionSecurity')} icon="shield" defaultOpen={false}>
+                        <Section title={t(language, 'yourFinancialDataLabel')}>
                             <Text style={styles.hint}>
                                 A read-only overview of what's protecting your data — encryption, data isolation, two-factor authentication and who currently has access. To actually revoke a lender or team member's access, use Data Permission Centre below instead.
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('security-center')}>
-                                <Text style={styles.dataBtnText}>Open Security Center</Text>
+                                <Text style={styles.dataBtnText}>{t(language, 'openSecurityCenterBtn')}</Text>
                             </TouchableOpacity>
                         </Section>
 
-                        <Section title="Data Permission Centre">
+                        <Section title={t(language, 'dataPermissionCentreLabel')}>
                             <Text style={styles.hint}>
                                 Where you actually grant or revoke access — team members, lenders, and marketplace listings — each with a control to remove it.
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('data-permission-centre')}>
-                                <Text style={styles.dataBtnText}>Open Data Permission Centre</Text>
+                                <Text style={styles.dataBtnText}>{t(language, 'openDataPermissionCentreBtn')}</Text>
                             </TouchableOpacity>
                         </Section>
 
-                        <Section title="Privacy Policy & Data Rights">
+                        <Section title={t(language, 'privacyPolicyDataRightsLabel')}>
                             <Text style={styles.hint}>
                                 What Quad360 collects, how it's used, and your rights under Nigeria's Data Protection Act 2023 — each one mapped to the real control that exercises it, not just a promise.
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('privacy-policy')}>
-                                <Text style={styles.dataBtnText}>Read Privacy Policy</Text>
+                                <Text style={styles.dataBtnText}>{t(language, 'readPrivacyPolicyBtn')}</Text>
                             </TouchableOpacity>
                         </Section>
 
@@ -819,34 +819,34 @@ export default function SettingsScreen() {
                             These three work together, not as alternatives: your PIN is what you type to open the app on THIS device; your Backup Password is what verifies you when you set up a NEW device or reset a forgotten PIN; Extra Security Lock (2FA) adds a second, separate code on top of either one at login.
                         </Text>
 
-                        <Section title="Change PIN">
-                            <FieldLabel>Current PIN</FieldLabel>
+                        <Section title={t(language, 'changePin')}>
+                            <FieldLabel>{t(language, 'currentPin')}</FieldLabel>
                             <TextInput style={styles.input} value={currentPin}
                                 onChangeText={setCurrentPin}
                                 secureTextEntry keyboardType="number-pad" maxLength={6}
                                 placeholder="••••" placeholderTextColor={Colors.muted} />
-                            <FieldLabel>New PIN</FieldLabel>
+                            <FieldLabel>{t(language, 'newPinLabel')}</FieldLabel>
                             <TextInput style={styles.input} value={newPin}
                                 onChangeText={setNewPin}
                                 secureTextEntry keyboardType="number-pad" maxLength={6}
                                 placeholder="••••" placeholderTextColor={Colors.muted} />
-                            <FieldLabel>Confirm New PIN</FieldLabel>
+                            <FieldLabel>{t(language, 'confirmNewPin')}</FieldLabel>
                             <TextInput style={styles.input} value={confirmPin}
                                 onChangeText={setConfirmPin}
                                 secureTextEntry keyboardType="number-pad" maxLength={6}
                                 placeholder="••••" placeholderTextColor={Colors.muted} />
                             <TouchableOpacity style={[styles.saveBtn, { marginTop: 12, marginBottom: 0 }]} onPress={handleChangePin}>
-                                <Text style={styles.saveBtnText}>Update PIN</Text>
+                                <Text style={styles.saveBtnText}>{t(language, 'updatePin')}</Text>
                             </TouchableOpacity>
                         </Section>
 
                         {Platform.OS !== 'web' && (
-                            <Section title="Face ID / Fingerprint Sign-In">
+                            <Section title={t(language, 'faceIdSignInLabel')}>
                                 {biometricEnabled ? (
                                     <>
                                         <Text style={styles.hint}>Enabled on this device. You can sign in with Face ID or your fingerprint instead of typing your PIN.</Text>
                                         <TouchableOpacity style={styles.dataBtn} onPress={handleDisableBiometric}>
-                                            <Text style={styles.dataBtnText}>Turn Off</Text>
+                                            <Text style={styles.dataBtnText}>{t(language, 'turnOffBtn')}</Text>
                                         </TouchableOpacity>
                                     </>
                                 ) : (
@@ -857,7 +857,7 @@ export default function SettingsScreen() {
                                             secureTextEntry keyboardType="number-pad" maxLength={6}
                                             placeholder="Current PIN" placeholderTextColor={Colors.muted} />
                                         <TouchableOpacity style={[styles.saveBtn, { marginTop: 12, marginBottom: 0 }]} onPress={handleEnableBiometric}>
-                                            <Text style={styles.saveBtnText}>Enable Face ID / Fingerprint</Text>
+                                            <Text style={styles.saveBtnText}>{t(language, 'enableFaceIdBtn')}</Text>
                                         </TouchableOpacity>
                                     </>
                                 )}
@@ -866,31 +866,31 @@ export default function SettingsScreen() {
 
                         <BackupPasswordSection />
 
-                        <Section title="Extra Security Lock">
+                        <Section title={t(language, 'extraSecurityLockLabel')}>
                             <Text style={styles.hint}>
                                 Turn this on to require a second code when you log in. Makes your account much harder to break into.
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('2fa')}>
-                                <Text style={styles.dataBtnText}>Set Up Extra Security Lock</Text>
+                                <Text style={styles.dataBtnText}>{t(language, 'setupExtraSecurityLockBtn')}</Text>
                             </TouchableOpacity>
                         </Section>
 
-                        <Section title="Data Integrity Check">
+                        <Section title={t(language, 'dataIntegrityCheckLabel')}>
                             <Text style={styles.hint}>
                                 A password reset can occasionally leave a few records unreadable. Check whether any of yours were affected and clean them up.
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('data-integrity')}>
-                                <Text style={styles.dataBtnText}>Run Data Integrity Check</Text>
+                                <Text style={styles.dataBtnText}>{t(language, 'runDataIntegrityCheckBtn')}</Text>
                             </TouchableOpacity>
                         </Section>
 
-                        <Section title="Activity Log">
+                        <Section title={t(language, 'activityLogLabel')}>
                             <Text style={styles.hint}>
                                 Security-relevant activity — logins, PIN changes, team changes, data exports/imports, and anyone
                                 on the team deleting a transaction, invoice, inventory item, or bill.
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('audit-log')}>
-                                <Text style={styles.dataBtnText}>View Activity Log</Text>
+                                <Text style={styles.dataBtnText}>{t(language, 'viewActivityLogBtn')}</Text>
                             </TouchableOpacity>
                         </Section>
                     </CollapsibleSection>
@@ -898,17 +898,17 @@ export default function SettingsScreen() {
                     {/* Team */}
                     {enableTeam && canManageTeam(userRole) && (
                         <>
-                        <SectionHeader icon="users" title="TEAM" />
-                        <CollapsibleSection title="Team" icon="users" defaultOpen={false}>
-                            <Section title="Team Management">
+                        <SectionHeader icon="users" title={t(language, 'sectionTeam')} />
+                        <CollapsibleSection title={t(language, 'sectionTeam')} icon="users" defaultOpen={false}>
+                            <Section title={t(language, 'teamManagement')}>
                                 <Text style={styles.hint}>
                                     Invite team members to access your business data. Admins can do everything you can except delete business data. Accountants and Managers see full financial reports, record transactions and export. External Accountants get the same financial visibility for reporting and reconciliation, without team, payment, or operational access. Staff can log sales/expenses, send invoices, and manage inventory — full P&L, cash balance, and bank/loan details stay hidden from them. Viewers see the same reports as an External Accountant but can never add, edit or delete anything.
                                 </Text>
                                 <TouchableOpacity style={styles.dataBtn} onPress={() => { setPendingCode(null); setInviteModal(true); }}>
-                                    <Text style={styles.dataBtnText}>+ Invite Team Member</Text>
+                                    <Text style={styles.dataBtnText}>{t(language, 'inviteTeamMemberBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={[styles.dataBtn, { marginTop: 8 }]} onPress={() => { setClaimCode(''); setClaimModal(true); }}>
-                                    <Text style={styles.dataBtnText}>Enter an Accountant's Invite Code</Text>
+                                    <Text style={styles.dataBtnText}>{t(language, 'enterAccountantInviteCodeBtn')}</Text>
                                 </TouchableOpacity>
 
                                 {teamMembers.length > 0 && (
@@ -931,7 +931,7 @@ export default function SettingsScreen() {
                                                     </View>
                                                 </View>
                                                 <TouchableOpacity onPress={() => handleRemoveMember(m.id, m.memberEmail)}>
-                                                    <Text style={{ color: Colors.expense, fontSize: 12, fontWeight: '600' }}>Remove</Text>
+                                                    <Text style={{ color: Colors.expense, fontSize: 12, fontWeight: '600' }}>{t(language, 'removeBtn')}</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         ))}
@@ -943,11 +943,11 @@ export default function SettingsScreen() {
                     )}
 
                     {/* FINANCE */}
-                    <SectionHeader icon="dollar-sign" title="FINANCIAL SETUP" />
+                    <SectionHeader icon="dollar-sign" title={t(language, 'sectionFinancialSetup')} />
 
                     {/* Profit Goals & Tax */}
-                    <CollapsibleSection title="Profit Goals & Tax" icon="target" defaultOpen={false}>
-                        <Section title="Your Targets">
+                    <CollapsibleSection title={t(language, 'profitGoalsTaxLabel')} icon="target" defaultOpen={false}>
+                        <Section title={t(language, 'financialThresholds')}>
                             <FieldLabel>Minimum savings to keep at all times ({form.currency})</FieldLabel>
                             <Text style={styles.hint}>The app will warn you if your account drops below this amount.</Text>
                             <TextInput style={styles.input} value={form.minReserve}
@@ -967,8 +967,8 @@ export default function SettingsScreen() {
                                 keyboardType="numeric" placeholder="e.g. 500000" placeholderTextColor={Colors.muted} />
                         </Section>
 
-                        <Section title="Tax Settings">
-                            <FieldLabel>Default Tax Rate (%)</FieldLabel>
+                        <Section title={t(language, 'taxSettings')}>
+                            <FieldLabel>{t(language, 'defaultTaxRateLabel')}</FieldLabel>
                             <Text style={styles.hint}>
                                 Applied automatically to new transactions. Can be overridden per transaction.
                             </Text>
@@ -976,7 +976,7 @@ export default function SettingsScreen() {
                                 onChangeText={v => setForm((f: typeof form) => ({ ...f, defaultTaxRate: v }))}
                                 keyboardType="numeric" placeholder="0" placeholderTextColor={Colors.muted} />
 
-                            <FieldLabel>Next Tax Filing Deadline</FieldLabel>
+                            <FieldLabel>{t(language, 'nextTaxFilingDeadlineLabel')}</FieldLabel>
                             <Text style={styles.hint}>
                                 Your next VAT return, Corporation Tax, or equivalent filing due date. Tax Filing Readiness uses this to warn you before it's close — missed deadlines are the single biggest reason SMEs get hit with penalties.
                             </Text>
@@ -985,7 +985,7 @@ export default function SettingsScreen() {
                                 onChange={v => setForm((f: typeof form) => ({ ...f, nextTaxDeadline: v }))}
                             />
 
-                            <FieldLabel>Legal Structure</FieldLabel>
+                            <FieldLabel>{t(language, 'legalStructureLabel')}</FieldLabel>
                             <Text style={styles.hint}>
                                 Drives the compliance checklist on Tax Filing Readiness — e.g. an LLC has separate annual-return and corporate-tax obligations a sole proprietorship doesn't.
                             </Text>
@@ -997,31 +997,31 @@ export default function SettingsScreen() {
                             </View>
                         </Section>
 
-                        <Section title="Money & Things You Had Before Using This App">
+                        <Section title={t(language, 'openingBalanceSectionLabel')}>
                             <Text style={styles.hint}>
                                 If you already had money, equipment, or loans before you started using Quad360, enter them here so your numbers are accurate from day one.
                             </Text>
-                            <FieldLabel>Value of things you already owned ({form.currency})</FieldLabel>
+                            <FieldLabel>{t(language, 'valueOwnedLabel')} ({form.currency})</FieldLabel>
                             <TextInput style={styles.input} value={form.openingAssets}
                                 onChangeText={v => setForm((f: typeof form) => ({ ...f, openingAssets: v }))}
                                 keyboardType="numeric" placeholder="0" placeholderTextColor={Colors.muted} />
 
-                            <FieldLabel>Money you already owed to others ({form.currency})</FieldLabel>
+                            <FieldLabel>{t(language, 'moneyOwedLabel')} ({form.currency})</FieldLabel>
                             <TextInput style={styles.input} value={form.openingLiabilities}
                                 onChangeText={v => setForm((f: typeof form) => ({ ...f, openingLiabilities: v }))}
                                 keyboardType="numeric" placeholder="0" placeholderTextColor={Colors.muted} />
                         </Section>
 
-                        <Text style={styles.saveScopeHint}>Saves every section on this screen, not just this one.</Text>
+                        <Text style={styles.saveScopeHint}>{t(language, 'saveScopeHint')}</Text>
                         <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                            <Text style={styles.saveBtnText}>Save Settings</Text>
+                            <Text style={styles.saveBtnText}>{t(language, 'saveSettings')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.cancelBtn} onPress={() => setCurrentScreen('dashboard')}>
-                            <Text style={styles.cancelBtnText}>Cancel</Text>
+                            <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                         </TouchableOpacity>
                     </CollapsibleSection>
 
-                    <SectionHeader icon="credit-card" title="PAYMENTS & BANKING" />
+                    <SectionHeader icon="credit-card" title={t(language, 'sectionPaymentsBanking')} />
 
                     {/* Subscription -- Quad360 charging THIS business for
                         Pro access, not to be confused with the payment
@@ -1030,12 +1030,12 @@ export default function SettingsScreen() {
                         status/cancel logic all lives in UpgradeScreen so
                         it's defined in exactly one place; this is just an
                         entry point. */}
-                    <CollapsibleSection title="Subscription" icon="star" defaultOpen={false}>
+                    <CollapsibleSection title={t(language, 'subscriptionLabel')} icon="star" defaultOpen={false}>
                         <Text style={styles.hint}>
                             Bookkeeping, quick-capture, invoices, inventory and payroll are free. Quad360 Pro ({PRO_MONTHLY_PRICE_LABEL}/mo) unlocks Credit-Worthiness, Business Passport, MacroShield, Future Financial Statements, and the full Financial Assessment.
                         </Text>
                         <TouchableOpacity style={styles.saveBtn} onPress={() => setCurrentScreen('upgrade')}>
-                            <Text style={styles.saveBtnText}>Manage Subscription →</Text>
+                            <Text style={styles.saveBtnText}>{t(language, 'manageSubscriptionBtn')}</Text>
                         </TouchableOpacity>
                     </CollapsibleSection>
 
@@ -1046,13 +1046,13 @@ export default function SettingsScreen() {
                         sections of equal weight -- these are all things most
                         pilot users never touch, versus the core settings
                         (Business Profile, Security) above. */}
-                    <CollapsibleSection title="Integrations" icon="link" defaultOpen={false}>
+                    <CollapsibleSection title={t(language, 'integrationsLabel')} icon="link" defaultOpen={false}>
                         <Text style={styles.hint}>
                             Connect the external accounts and tools Quad360 can pull data from or send payments through.
                         </Text>
 
                         {/* Payment Gateways */}
-                        <CollapsibleSection title="Payment Gateways" icon="credit-card" defaultOpen={false}>
+                        <CollapsibleSection title={t(language, 'paymentGatewaysLabel')} icon="credit-card" defaultOpen={false}>
                             <Text style={styles.hint}>
                                 Connect your own Paystack, Korapay, or Flutterwave account below so customer payments land directly in YOUR account, under YOUR business name -- not a shared Quad360 account. Then tap "Create Payment Link" to charge customers by card, bank transfer, or USSD.
                             </Text>
@@ -1082,7 +1082,7 @@ export default function SettingsScreen() {
                             >
                                 <View style={styles.btnIconRow}>
                                     <Icon name="credit-card" size={14} color={Colors.primary} />
-                                    <Text style={styles.dataBtnText}>Create Payment Link →</Text>
+                                    <Text style={styles.dataBtnText}>{t(language, 'createPaymentLinkBtn')}</Text>
                                 </View>
                             </TouchableOpacity>
                         </CollapsibleSection>
@@ -1094,7 +1094,7 @@ export default function SettingsScreen() {
                             Quad360's own forecasting/DSCR/CFO tools, nothing is
                             ever written back to QuickBooks or Xero. See
                             accountingSync.ts. */}
-                        <CollapsibleSection title="Accounting Systems" icon="link-2" defaultOpen={false}>
+                        <CollapsibleSection title={t(language, 'accountingSystemsLabel')} icon="link-2" defaultOpen={false}>
                             <Text style={styles.hint}>
                                 Already keep your books in QuickBooks or Xero? Connect it here so Quad360 can read those transactions for forecasting, credit-worthiness, and the other tools on this app -- nothing is ever written back to your books.
                             </Text>
@@ -1107,7 +1107,7 @@ export default function SettingsScreen() {
                         </CollapsibleSection>
 
                         {/* Bank & Mobile Money */}
-                        <CollapsibleSection title="Bank & Mobile Money" icon="folder" defaultOpen={false}>
+                        <CollapsibleSection title={t(language, 'bankMobileMoneyLabel')} icon="folder" defaultOpen={false}>
                             <Text style={styles.hint}>
                                 Connect your bank directly for verified, always-current transactions -- or upload a statement file / scan a photo instead.
                             </Text>
@@ -1118,7 +1118,7 @@ export default function SettingsScreen() {
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setCurrentScreen('import-transactions')}>
                                 <View style={styles.btnIconRow}>
                                     <Icon name="folder" size={14} color={Colors.primary} />
-                                    <Text style={styles.dataBtnText}>Import Bank Statement or Scan a Photo →</Text>
+                                    <Text style={styles.dataBtnText}>{t(language, 'importBankStatementBtn')}</Text>
                                 </View>
                             </TouchableOpacity>
                         </CollapsibleSection>
@@ -1127,7 +1127,7 @@ export default function SettingsScreen() {
                             currencies," a standalone owner-maintained tracker.
                             Deliberately not wired into cashBalance/runway/DSCR/
                             forecasts -- see CurrencyAccount (types/index.ts). */}
-                        <CollapsibleSection title="Currency Accounts" icon="globe" defaultOpen={false}>
+                        <CollapsibleSection title={t(language, 'currencyAccountsLabel')} icon="globe" defaultOpen={false}>
                             <Text style={styles.hint}>
                                 Hold money in a currency other than {settings.currency}? Track it here -- a USD account, a GBP escrow -- converted for reference only. Your reports and cash figures stay in {settings.currency}.
                             </Text>
@@ -1139,7 +1139,7 @@ export default function SettingsScreen() {
                             <TouchableOpacity style={styles.dataBtn} onPress={() => setShowCurrencyAccounts(true)}>
                                 <View style={styles.btnIconRow}>
                                     <Icon name="globe" size={14} color={Colors.primary} />
-                                    <Text style={styles.dataBtnText}>Manage Currency Accounts →</Text>
+                                    <Text style={styles.dataBtnText}>{t(language, 'manageCurrencyAccountsBtn')}</Text>
                                 </View>
                             </TouchableOpacity>
                         </CollapsibleSection>
@@ -1154,7 +1154,7 @@ export default function SettingsScreen() {
                             every other not-yet-deployed integration in this app
                             (AI Advisor, AI categorization) shipped its full UI
                             ahead of the backend going live. */}
-                        <CollapsibleSection title="WhatsApp" icon="message-circle" defaultOpen={false}>
+                        <CollapsibleSection title={t(language, 'whatsappLabel')} icon="message-circle" defaultOpen={false}>
                             <Text style={styles.hint}>
                                 Log a sale or expense by texting it -- no need to open the app. You'll also get a daily message with yesterday's numbers and your cash position.
                             </Text>
@@ -1162,18 +1162,18 @@ export default function SettingsScreen() {
                                 <View style={styles.dataSafetyCard}>
                                     <View style={styles.btnIconRow}>
                                         <Icon name="check-circle" size={14} color={Colors.textPrimary} />
-                                        <Text style={styles.dataSafetyTitle}>Connected</Text>
+                                        <Text style={styles.dataSafetyTitle}>{t(language, 'connectedLabel')}</Text>
                                     </View>
                                     <Text style={styles.dataSafetyBody}>{whatsappStatus.whatsappNumber}</Text>
                                     <TouchableOpacity style={[styles.dataBtn, { marginTop: 8 }]} onPress={handleDisconnectWhatsApp}>
-                                        <Text style={styles.dataBtnText}>Disconnect</Text>
+                                        <Text style={styles.dataBtnText}>{t(language, 'disconnectBtn')}</Text>
                                     </TouchableOpacity>
                                 </View>
                             ) : (
                                 <TouchableOpacity style={styles.dataBtn} onPress={handleConnectWhatsApp} disabled={whatsappConnecting}>
                                     <View style={styles.btnIconRow}>
                                         <Icon name="message-circle" size={14} color={Colors.primary} />
-                                        <Text style={styles.dataBtnText}>{whatsappConnecting ? 'Opening WhatsApp…' : 'Connect WhatsApp →'}</Text>
+                                        <Text style={styles.dataBtnText}>{whatsappConnecting ? t(language, 'openingWhatsappText') : t(language, 'connectWhatsappBtn')}</Text>
                                     </View>
                                 </TouchableOpacity>
                             )}
@@ -1184,11 +1184,11 @@ export default function SettingsScreen() {
                     </CollapsibleSection>
 
                     {/* ANALYTICS */}
-                    <SectionHeader icon="upload" title="DATA & EXPORT" />
+                    <SectionHeader icon="upload" title={t(language, 'sectionDataExport')} />
 
                     {/* Data & Backup */}
                     <View ref={dataBackupRef} collapsable={false}>
-                    <CollapsibleSection title="Data & Backup" icon="package" defaultOpen={false} forceOpen={navParams?.openDataBackup}>
+                    <CollapsibleSection title={t(language, 'dataBackupLabel')} icon="package" defaultOpen={false} forceOpen={navParams?.openDataBackup}>
                         {/* Must never claim everything is fine while
                             integrityIssueCount says otherwise -- that exact
                             contradiction (a green "synced to cloud" checkmark
@@ -1200,7 +1200,7 @@ export default function SettingsScreen() {
                                 <View style={styles.dataSafetyCard}>
                                     <View style={styles.btnIconRow}>
                                         <Icon name="lock" size={14} color={Colors.textPrimary} />
-                                        <Text style={styles.dataSafetyTitle}>Your Data is Safe</Text>
+                                        <Text style={styles.dataSafetyTitle}>{t(language, 'dataIsSafeLabel')}</Text>
                                     </View>
                                     <Text style={styles.dataSafetyBody}>
                                         All your data is backed up to the cloud automatically. Even if you lose your phone, log in from any device to restore it.
@@ -1220,36 +1220,36 @@ export default function SettingsScreen() {
                             )
                         )}
 
-                        <Section title="Export & Import">
+                        <Section title={t(language, 'exportImportLabel')}>
                             <Text style={styles.hint}>
                                 Download a JSON data file of your account — transactions, invoices, assets, loans, budgets, inventory, staff, payroll, goals, settings, and activity history. Import to restore it elsewhere. (Not the same as your Backup Password above -- that's a login credential, this is a data file.)
                             </Text>
                             <TouchableOpacity style={styles.dataBtn} onPress={handleExport}>
                                 <View style={styles.btnIconRow}>
                                     <Icon name="package" size={14} color={Colors.primary} />
-                                    <Text style={styles.dataBtnText}>Export All Data (JSON File)</Text>
+                                    <Text style={styles.dataBtnText}>{t(language, 'exportAllDataBtn')}</Text>
                                 </View>
                             </TouchableOpacity>
                             <TouchableOpacity style={[styles.dataBtn, { marginTop: 8, backgroundColor: '#10b981' }]} onPress={handleAccountantExport}>
                                 <View style={styles.btnIconRow}>
                                     <Icon name="bar-chart-2" size={14} color={Colors.primary} />
-                                    <Text style={styles.dataBtnText}>Export Accountant Report (CSV)</Text>
+                                    <Text style={styles.dataBtnText}>{t(language, 'exportAccountantReportBtn')}</Text>
                                 </View>
                             </TouchableOpacity>
                             <Text style={[styles.hint, { marginTop: 6 }]}>
                                 Includes P&L, Balance Sheet, Cash Flow summary, and full transaction list — ready for your accountant or tax filing.
                             </Text>
                             <TouchableOpacity style={[styles.dataBtn, { marginTop: 8 }]} onPress={() => setImportModal(true)}>
-                                <Text style={styles.dataBtnText}>Import Data</Text>
+                                <Text style={styles.dataBtnText}>{t(language, 'importData')}</Text>
                             </TouchableOpacity>
                         </Section>
                     </CollapsibleSection>
                     </View>
 
                     {/* Help & Support */}
-                    <SectionHeader icon="help-circle" title="SUPPORT" />
-                    <CollapsibleSection title="Help & Support" icon="help-circle" defaultOpen={false}>
-                        <Section title="Talk to a Human">
+                    <SectionHeader icon="help-circle" title={t(language, 'sectionSupport')} />
+                    <CollapsibleSection title={t(language, 'helpSupportLabel')} icon="help-circle" defaultOpen={false}>
+                        <Section title={t(language, 'talkToHumanLabel')}>
                             <Text style={styles.hint}>
                                 {Config.SUPPORT_WHATSAPP_NUMBER
                                     ? "Have a question or stuck on something? Chat with the Quad360 team directly on WhatsApp."
@@ -1262,7 +1262,7 @@ export default function SettingsScreen() {
                             >
                                 <View style={styles.btnIconRow}>
                                     <Icon name="message-circle" size={14} color={Colors.primary} />
-                                    <Text style={styles.dataBtnText}>Chat on WhatsApp</Text>
+                                    <Text style={styles.dataBtnText}>{t(language, 'chatOnWhatsappBtn')}</Text>
                                 </View>
                             </TouchableOpacity>
                         </Section>
@@ -1273,14 +1273,14 @@ export default function SettingsScreen() {
                         of living inside the red-flagged Danger Zone below,
                         which is reserved for the two genuinely irreversible
                         actions. */}
-                    <Section title="Sign Out">
+                    <Section title={t(language, 'signOut')}>
                         <Text style={styles.hint}>
                             Signs you out and clears the local cache. Your data is safely stored in the cloud and will be restored when you sign back in.
                         </Text>
                         <TouchableOpacity style={styles.dataBtn} onPress={handleClearData}>
                             <View style={styles.btnIconRow}>
                                 <Icon name="log-out" size={14} color={Colors.primary} />
-                                <Text style={styles.dataBtnText}>Sign Out & Clear Cache</Text>
+                                <Text style={styles.dataBtnText}>{t(language, 'signOutClearCacheBtn')}</Text>
                             </View>
                         </TouchableOpacity>
                     </Section>
@@ -1289,8 +1289,8 @@ export default function SettingsScreen() {
                         actions live here now. The red-tinted card border
                         (tone="danger") signals "handle carefully" even
                         while collapsed, not just once opened. */}
-                    <SectionHeader icon="alert-triangle" title="DANGER ZONE" />
-                    <CollapsibleSection title="Danger Zone" icon="alert-triangle" tone="danger" defaultOpen={false}>
+                    <SectionHeader icon="alert-triangle" title={t(language, 'dangerZone')} />
+                    <CollapsibleSection title={t(language, 'dangerZone')} icon="alert-triangle" tone="danger" defaultOpen={false}>
                         {/* Owner-only: an invited accountant is meant to be
                             read+export only, but resetBusinessData's real
                             deletion is scoped to the account's own auth id
@@ -1299,22 +1299,22 @@ export default function SettingsScreen() {
                             the button for anyone else keeps that consistent
                             at the UI layer too, not just silently no-op. */}
                         {canDeleteBusinessData(userRole) && (
-                        <Section title="Reset Business Data">
+                        <Section title={t(language, 'resetBusinessDataLabel')}>
                             <Text style={styles.hint}>
                                 Permanently deletes all transactions, invoices, goals, assets, loans, and inventory. Your account and settings are kept — use this to start fresh without creating a new account.
                             </Text>
                             <TouchableOpacity style={styles.dangerBtn} onPress={handleResetBusinessData}>
-                                <Text style={styles.dangerBtnText}>Reset Business Data</Text>
+                                <Text style={styles.dangerBtnText}>{t(language, 'resetBusinessDataLabel')}</Text>
                             </TouchableOpacity>
                         </Section>
                         )}
 
-                        <Section title="Delete Account">
+                        <Section title={t(language, 'deleteAccountLabel')}>
                             <Text style={styles.hint}>
                                 Permanently removes all your business data from the cloud. This cannot be undone.
                             </Text>
                             <TouchableOpacity style={[styles.dangerBtn, { borderColor: '#7f1d1d', backgroundColor: 'rgba(127,29,29,0.12)' }]} onPress={handleDeleteAccount}>
-                                <Text style={[styles.dangerBtnText, { color: '#ef4444' }]}>Delete Account</Text>
+                                <Text style={[styles.dangerBtnText, { color: '#ef4444' }]}>{t(language, 'deleteAccountLabel')}</Text>
                             </TouchableOpacity>
                         </Section>
                     </CollapsibleSection>
@@ -1326,7 +1326,7 @@ export default function SettingsScreen() {
             <Modal visible={inviteModal} animationType="slide" transparent>
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalCard, constrainSheetWidth && styles.modalCardWide]}>
-                        <Text style={styles.modalTitle}>Invite Team Member</Text>
+                        <Text style={styles.modalTitle}>{t(language, 'inviteTeamMemberModalTitle')}</Text>
                         {pendingCode ? (
                             <>
                                 <Text style={styles.hint}>Invite created! Share this code with your team member:</Text>
@@ -1356,26 +1356,26 @@ export default function SettingsScreen() {
                                         await Share.share({ message: msg });
                                     }
                                 }}>
-                                    <Text style={styles.saveBtnText}>More Options / Copy</Text>
+                                    <Text style={styles.saveBtnText}>{t(language, 'moreOptionsCopyBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={styles.cancelBtn} onPress={() => { setInviteModal(false); setPendingCode(null); setPendingInviteEmail(''); }}>
-                                    <Text style={styles.cancelBtnText}>Done</Text>
+                                    <Text style={styles.cancelBtnText}>{t(language, 'done')}</Text>
                                 </TouchableOpacity>
                             </>
                         ) : (
                             <>
-                                <Text style={styles.label}>Member Email</Text>
+                                <Text style={styles.label}>{t(language, 'memberEmailLabel')}</Text>
                                 <TextInput style={styles.input} value={inviteEmail} onChangeText={setInviteEmail}
                                     placeholder="colleague@company.com" placeholderTextColor={Colors.muted}
                                     autoCapitalize="none" keyboardType="email-address" />
-                                <Text style={styles.label}>Role</Text>
+                                <Text style={styles.label}>{t(language, 'roleLabel')}</Text>
                                 <View style={styles.optRow}>
-                                    <Opt label="Admin" active={inviteRole === 'admin'} onPress={() => setInviteRole('admin')} />
-                                    <Opt label="Accountant" active={inviteRole === 'accountant'} onPress={() => setInviteRole('accountant')} />
-                                    <Opt label="Manager" active={inviteRole === 'manager'} onPress={() => setInviteRole('manager')} />
-                                    <Opt label="External Accountant" active={inviteRole === 'external_accountant'} onPress={() => setInviteRole('external_accountant')} />
-                                    <Opt label="Staff" active={inviteRole === 'staff'} onPress={() => setInviteRole('staff')} />
-                                    <Opt label="Viewer" active={inviteRole === 'viewer'} onPress={() => setInviteRole('viewer')} />
+                                    <Opt label={t(language, 'adminRole')} active={inviteRole === 'admin'} onPress={() => setInviteRole('admin')} />
+                                    <Opt label={t(language, 'accountantRole')} active={inviteRole === 'accountant'} onPress={() => setInviteRole('accountant')} />
+                                    <Opt label={t(language, 'managerRole')} active={inviteRole === 'manager'} onPress={() => setInviteRole('manager')} />
+                                    <Opt label={t(language, 'externalAccountantRole')} active={inviteRole === 'external_accountant'} onPress={() => setInviteRole('external_accountant')} />
+                                    <Opt label={t(language, 'staffRole')} active={inviteRole === 'staff'} onPress={() => setInviteRole('staff')} />
+                                    <Opt label={t(language, 'viewerRole')} active={inviteRole === 'viewer'} onPress={() => setInviteRole('viewer')} />
                                 </View>
                                 <Text style={[styles.hint, { marginTop: 10 }]}>
                                     {inviteRole === 'admin'
@@ -1392,14 +1392,14 @@ export default function SettingsScreen() {
                                 </Text>
                                 <View style={[styles.modalBtns, { marginTop: 16 }]}>
                                     <TouchableOpacity style={styles.cancelBtn} onPress={() => setInviteModal(false)}>
-                                        <Text style={styles.cancelBtnText}>Cancel</Text>
+                                        <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity
                                         style={[styles.saveBtn, { flex: 1, marginBottom: 0 }, inviting && { opacity: 0.6 }]}
                                         onPress={handleInvite}
                                         disabled={inviting}
                                     >
-                                        <Text style={styles.saveBtnText}>{inviting ? 'Creating…' : 'Create Invite'}</Text>
+                                        <Text style={styles.saveBtnText}>{inviting ? t(language, 'creatingText') : t(language, 'createInviteBtn')}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </>
@@ -1414,11 +1414,11 @@ export default function SettingsScreen() {
             <Modal visible={claimModal} animationType="slide" transparent>
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalCard, constrainSheetWidth && styles.modalCardWide]}>
-                        <Text style={styles.modalTitle}>Enter an Accountant's Invite Code</Text>
+                        <Text style={styles.modalTitle}>{t(language, 'enterAccountantInviteCodeBtn')}</Text>
                         <Text style={styles.hint}>
                             If an accountant has invited you to let them manage your business on Quad360, enter the code they sent you below. They'll get the same access as a team member you invited yourself.
                         </Text>
-                        <Text style={styles.label}>Invite Code</Text>
+                        <Text style={styles.label}>{t(language, 'inviteCode')}</Text>
                         <TextInput
                             style={styles.input}
                             value={claimCode}
@@ -1430,14 +1430,14 @@ export default function SettingsScreen() {
                         />
                         <View style={[styles.modalBtns, { marginTop: 16 }]}>
                             <TouchableOpacity style={styles.cancelBtn} onPress={() => setClaimModal(false)}>
-                                <Text style={styles.cancelBtnText}>Cancel</Text>
+                                <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.saveBtn, { flex: 1, marginBottom: 0 }, claimLoading && { opacity: 0.6 }]}
                                 onPress={handleClaimBusinessInvite}
                                 disabled={claimLoading}
                             >
-                                <Text style={styles.saveBtnText}>{claimLoading ? 'Adding…' : 'Add Accountant'}</Text>
+                                <Text style={styles.saveBtnText}>{claimLoading ? t(language, 'addingText') : t(language, 'addAccountantBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1448,7 +1448,7 @@ export default function SettingsScreen() {
             <Modal visible={importModal} animationType="slide" transparent>
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalCard, constrainSheetWidth && styles.modalCardWide]}>
-                        <Text style={styles.modalTitle}>Import Backup</Text>
+                        <Text style={styles.modalTitle}>{t(language, 'importBackupTitle')}</Text>
                         <Text style={styles.hint}>Paste your Quad360 JSON backup below.</Text>
                         <TextInput
                             style={[styles.input, styles.importArea]}
@@ -1461,10 +1461,10 @@ export default function SettingsScreen() {
                         />
                         <View style={styles.modalBtns}>
                             <TouchableOpacity style={styles.cancelBtn} onPress={() => { setImportModal(false); setImportJson(''); }}>
-                                <Text style={styles.cancelBtnText}>Cancel</Text>
+                                <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={[styles.saveBtn, { flex: 1, marginBottom: 0 }]} onPress={handleImport}>
-                                <Text style={styles.saveBtnText}>Import</Text>
+                                <Text style={styles.saveBtnText}>{t(language, 'importBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1475,12 +1475,12 @@ export default function SettingsScreen() {
             <Modal visible={resetModal} animationType="slide" transparent onRequestClose={() => setResetModal(false)}>
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalCard, constrainSheetWidth && styles.modalCardWide]}>
-                        <Text style={styles.modalTitle}>Reset Business Data</Text>
+                        <Text style={styles.modalTitle}>{t(language, 'resetBusinessDataLabel')}</Text>
                         <Text style={[styles.hint, { marginBottom: 12 }]}>
                             This permanently deletes all transactions, invoices, goals, assets, loans, and inventory.
                             Your account and settings are kept. This cannot be undone.
                         </Text>
-                        <Text style={styles.label}>Type RESET to confirm</Text>
+                        <Text style={styles.label}>{t(language, 'typeResetConfirmLabel')}</Text>
                         <TextInput
                             style={[styles.input, { marginBottom: 16, letterSpacing: 2, fontWeight: '700' }]}
                             value={resetConfirmText}
@@ -1491,7 +1491,7 @@ export default function SettingsScreen() {
                         />
                         <View style={styles.modalBtns}>
                             <TouchableOpacity style={styles.cancelBtn} onPress={() => setResetModal(false)}>
-                                <Text style={styles.cancelBtnText}>Cancel</Text>
+                                <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.saveBtn, { flex: 1, marginBottom: 0, backgroundColor: resetConfirmText === 'RESET' ? Colors.expense : Colors.muted }]}
@@ -1508,7 +1508,7 @@ export default function SettingsScreen() {
                                     });
                                 }}
                             >
-                                <Text style={styles.saveBtnText}>Delete All Records</Text>
+                                <Text style={styles.saveBtnText}>{t(language, 'deleteAllRecordsBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1519,12 +1519,12 @@ export default function SettingsScreen() {
             <Modal visible={deleteModal} animationType="slide" transparent onRequestClose={() => setDeleteModal(false)}>
                 <View style={styles.modalOverlay}>
                     <View style={[styles.modalCard, constrainSheetWidth && styles.modalCardWide]}>
-                        <Text style={styles.modalTitle}>Delete Account</Text>
+                        <Text style={styles.modalTitle}>{t(language, 'deleteAccountLabel')}</Text>
                         <Text style={[styles.hint, { marginBottom: 12 }]}>
                             This permanently removes your account and ALL business data from the cloud.
                             This cannot be undone. You will need to create a new account to use Quad360 again.
                         </Text>
-                        <Text style={styles.label}>Type DELETE to confirm</Text>
+                        <Text style={styles.label}>{t(language, 'typeDeleteConfirmLabel')}</Text>
                         <TextInput
                             style={[styles.input, { marginBottom: 16, letterSpacing: 2, fontWeight: '700' }]}
                             value={deleteConfirmText}
@@ -1535,7 +1535,7 @@ export default function SettingsScreen() {
                         />
                         <View style={styles.modalBtns}>
                             <TouchableOpacity style={styles.cancelBtn} onPress={() => setDeleteModal(false)}>
-                                <Text style={styles.cancelBtnText}>Cancel</Text>
+                                <Text style={styles.cancelBtnText}>{t(language, 'cancel')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.saveBtn, { flex: 1, marginBottom: 0, backgroundColor: deleteConfirmText === 'DELETE' ? '#7f1d1d' : Colors.muted }]}
@@ -1552,7 +1552,7 @@ export default function SettingsScreen() {
                                     });
                                 }}
                             >
-                                <Text style={styles.saveBtnText}>Delete My Account</Text>
+                                <Text style={styles.saveBtnText}>{t(language, 'deleteMyAccountBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -1617,6 +1617,7 @@ function ProviderKeyField({ provider, label, hintUrl, placeholder, canManage, on
     provider: PaymentProvider; label: string; hintUrl: string; placeholder: string;
     canManage: boolean; onConnectionChange: (connected: boolean) => void;
 }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const [value, setValue]         = useState('');
     const [connected, setConnected] = useState<boolean | null>(null); // null = still checking
     const [saving, setSaving]       = useState(false);
@@ -1675,10 +1676,10 @@ function ProviderKeyField({ provider, label, hintUrl, placeholder, canManage, on
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <Icon name="check" size={13} color={Colors.success} />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.success }}>Connected</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.success }}>{t(language, 'connectedLabel')}</Text>
                     </View>
                     <TouchableOpacity onPress={handleDisconnect}>
-                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>Disconnect</Text>
+                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>{t(language, 'disconnectBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             ) : (
@@ -1698,7 +1699,7 @@ function ProviderKeyField({ provider, label, hintUrl, placeholder, canManage, on
                         onPress={handleSave}
                         disabled={saving}
                     >
-                        <Text style={styles.saveBtnText}>{saving ? 'Connecting…' : `Connect ${label}`}</Text>
+                        <Text style={styles.saveBtnText}>{saving ? t(language, 'connectingText') : `${t(language, 'connectWord')} ${label}`}</Text>
                     </TouchableOpacity>
                 </>
             )}
@@ -1722,6 +1723,7 @@ function AccountingProviderField({ provider, label, canManage, transactions, add
     addTransaction: (tx: Omit<import('../types').Transaction, 'id'> & { id?: string }) => void;
     updateTransaction: (id: string, tx: Partial<import('../types').Transaction>) => void;
 }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const [info, setInfo] = useState<AccountingConnectionInfo | 'loading'>('loading');
     const [connecting, setConnecting] = useState(false);
     const [syncing, setSyncing] = useState(false);
@@ -1831,12 +1833,12 @@ function AccountingProviderField({ provider, label, canManage, transactions, add
     return (
         <Section title={label}>
             {info === 'loading' ? (
-                <Text style={styles.hint}>Checking connection…</Text>
+                <Text style={styles.hint}>{t(language, 'checkingConnectionText')}</Text>
             ) : isUnknown ? (
                 <View>
                     <Text style={[styles.hint, { color: Colors.expense }]}>Could not check connection status -- this doesn't mean {label} is disconnected, just that the check itself failed.</Text>
                     <TouchableOpacity onPress={refreshStatus} style={[styles.saveBtn, { marginTop: 8 }]}>
-                        <Text style={styles.saveBtnText}>Retry</Text>
+                        <Text style={styles.saveBtnText}>{t(language, 'retryBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             ) : connected || hasError ? (
@@ -1845,25 +1847,25 @@ function AccountingProviderField({ provider, label, canManage, transactions, add
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                             <Icon name={hasError ? 'alert-triangle' : 'check'} size={13} color={hasError ? Colors.expense : Colors.success} />
                             <Text style={{ fontSize: 13, fontWeight: '700', color: hasError ? Colors.expense : Colors.success }} numberOfLines={1}>
-                                {hasError ? 'Connection error' : `Connected${info.externalAccountName ? ` — ${info.externalAccountName}` : ''}`}
+                                {hasError ? t(language, 'connectionErrorText') : `${t(language, 'connectedLabel')}${info.externalAccountName ? ` — ${info.externalAccountName}` : ''}`}
                             </Text>
                         </View>
                         <TouchableOpacity onPress={handleDisconnect}>
-                            <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>Disconnect</Text>
+                            <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>{t(language, 'disconnectBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                     {hasError && info.errorMessage && (
                         <Text style={[styles.hint, { color: Colors.expense, marginTop: 4 }]}>{info.errorMessage}</Text>
                     )}
                     <Text style={[styles.hint, { marginTop: 4 }]}>
-                        {info.lastSyncedAt ? `Last synced ${new Date(info.lastSyncedAt).toLocaleString()}` : 'Never synced yet'}
+                        {info.lastSyncedAt ? `Last synced ${new Date(info.lastSyncedAt).toLocaleString()}` : t(language, 'neverSyncedText')}
                     </Text>
                     <TouchableOpacity
                         style={[styles.saveBtn, { marginTop: 8 }, syncing && { opacity: 0.6 }]}
                         onPress={handleSync}
                         disabled={syncing}
                     >
-                        <Text style={styles.saveBtnText}>{syncing ? 'Syncing…' : 'Sync now'}</Text>
+                        <Text style={styles.saveBtnText}>{syncing ? t(language, 'syncingText') : t(language, 'syncNowBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             ) : (
@@ -1873,10 +1875,10 @@ function AccountingProviderField({ provider, label, canManage, transactions, add
                         onPress={handleConnect}
                         disabled={connecting}
                     >
-                        <Text style={styles.saveBtnText}>{connecting ? 'Opening…' : `Connect ${label}`}</Text>
+                        <Text style={styles.saveBtnText}>{connecting ? t(language, 'openingText') : `${t(language, 'connectWord')} ${label}`}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={refreshStatus} style={{ marginTop: 8, alignSelf: 'center' }}>
-                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>Already connected? Refresh status</Text>
+                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>{t(language, 'alreadyConnectedRefreshText')}</Text>
                     </TouchableOpacity>
                 </>
             )}
@@ -1926,6 +1928,7 @@ function MonoConnectionField({ canManage, businessName, industry, transactions, 
     addTransaction: (tx: Omit<import('../types').Transaction, 'id'> & { id?: string }) => void;
     updateTransaction: (id: string, tx: Partial<import('../types').Transaction>) => void;
 }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const [info, setInfo] = useState<MonoConnectionInfo | 'loading'>('loading');
     const [connecting, setConnecting] = useState(false);
     const [syncing, setSyncing] = useState(false);
@@ -2007,28 +2010,28 @@ function MonoConnectionField({ canManage, businessName, industry, transactions, 
     const dataNotReady = connected && info.dataStatus !== 'available' && info.dataStatus !== 'partial';
 
     return (
-        <Section title="Connect Your Bank (Mono)">
+        <Section title={t(language, 'connectBankMonoLabel')}>
             {info === 'loading' ? (
-                <Text style={styles.hint}>Checking connection…</Text>
+                <Text style={styles.hint}>{t(language, 'checkingConnectionText')}</Text>
             ) : isUnknown ? (
                 <View>
                     <Text style={[styles.hint, { color: Colors.expense }]}>Could not check connection status -- this doesn't mean your bank is disconnected, just that the check itself failed.</Text>
                     <TouchableOpacity onPress={refreshStatus} style={[styles.saveBtn, { marginTop: 8 }]}>
-                        <Text style={styles.saveBtnText}>Retry</Text>
+                        <Text style={styles.saveBtnText}>{t(language, 'retryBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             ) : isPending ? (
                 <View>
                     <Text style={[styles.hint, { color: Colors.warning }]}>Finishing your bank's connection -- this usually takes a few seconds to a couple of minutes. If you closed the bank window before finishing, tap "Start over" to pick a bank again.</Text>
                     <TouchableOpacity onPress={refreshStatus} style={[styles.saveBtn, { marginTop: 8 }]}>
-                        <Text style={styles.saveBtnText}>Refresh status</Text>
+                        <Text style={styles.saveBtnText}>{t(language, 'refreshStatusBtn')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         onPress={handleConnect}
                         disabled={connecting}
                         style={{ marginTop: 8, alignSelf: 'center' }}
                     >
-                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>{connecting ? 'Opening…' : 'Start over'}</Text>
+                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>{connecting ? t(language, 'openingText') : t(language, 'startOverBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             ) : connected || hasError ? (
@@ -2037,11 +2040,11 @@ function MonoConnectionField({ canManage, businessName, industry, transactions, 
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                             <Icon name={hasError ? 'alert-triangle' : 'check'} size={13} color={hasError ? Colors.expense : Colors.success} />
                             <Text style={{ fontSize: 13, fontWeight: '700', color: hasError ? Colors.expense : Colors.success }} numberOfLines={1}>
-                                {hasError ? 'Connection error' : `Connected${info.bankName ? ` — ${info.bankName}` : ''}${info.accountNumber ? ` ${info.accountNumber}` : ''}`}
+                                {hasError ? t(language, 'connectionErrorText') : `${t(language, 'connectedLabel')}${info.bankName ? ` — ${info.bankName}` : ''}${info.accountNumber ? ` ${info.accountNumber}` : ''}`}
                             </Text>
                         </View>
                         <TouchableOpacity onPress={handleDisconnect}>
-                            <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>Disconnect</Text>
+                            <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>{t(language, 'disconnectBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                     {hasError && info.errorMessage && (
@@ -2051,7 +2054,7 @@ function MonoConnectionField({ canManage, businessName, industry, transactions, 
                         <Text style={[styles.hint, { marginTop: 4 }]}>Your bank is still preparing this account's transaction history -- try syncing again shortly.</Text>
                     ) : (
                         <Text style={[styles.hint, { marginTop: 4 }]}>
-                            {info.lastSyncedAt ? `Last synced ${new Date(info.lastSyncedAt).toLocaleString()}` : 'Never synced yet'}
+                            {info.lastSyncedAt ? `Last synced ${new Date(info.lastSyncedAt).toLocaleString()}` : t(language, 'neverSyncedText')}
                         </Text>
                     )}
                     <TouchableOpacity
@@ -2059,7 +2062,7 @@ function MonoConnectionField({ canManage, businessName, industry, transactions, 
                         onPress={handleSync}
                         disabled={syncing}
                     >
-                        <Text style={styles.saveBtnText}>{syncing ? 'Syncing…' : 'Sync now'}</Text>
+                        <Text style={styles.saveBtnText}>{syncing ? t(language, 'syncingText') : t(language, 'syncNowBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             ) : (
@@ -2069,10 +2072,10 @@ function MonoConnectionField({ canManage, businessName, industry, transactions, 
                         onPress={handleConnect}
                         disabled={connecting}
                     >
-                        <Text style={styles.saveBtnText}>{connecting ? 'Opening…' : 'Connect Bank Account'}</Text>
+                        <Text style={styles.saveBtnText}>{connecting ? t(language, 'openingText') : t(language, 'connectBankAccountBtn')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={refreshStatus} style={{ marginTop: 8, alignSelf: 'center' }}>
-                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>Already connected? Refresh status</Text>
+                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>{t(language, 'alreadyConnectedRefreshText')}</Text>
                     </TouchableOpacity>
                 </>
             )}
@@ -2092,6 +2095,7 @@ function CategoryReviewModal({ provider, label, unmapped, onDone }: {
     provider: AccountingProvider; label: string; unmapped: UnmappedExternalCategory[];
     onDone: (savedAny: boolean) => void;
 }) {
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const [choices, setChoices] = useState<Record<string, { type: 'income' | 'expense'; category: string }>>(() => {
         const initial: Record<string, { type: 'income' | 'expense'; category: string }> = {};
         for (const u of unmapped) initial[u.externalCategory] = { type: u.fallbackType, category: u.externalCategory };
@@ -2131,18 +2135,18 @@ function CategoryReviewModal({ provider, label, unmapped, onDone }: {
                                 <View key={u.externalCategory} style={{ marginBottom: 14, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
                                     <Text style={{ fontSize: 12.5, fontWeight: '700', color: Colors.textPrimary, marginBottom: 6 }} numberOfLines={1}>{u.externalCategory}</Text>
                                     <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
-                                        {(['income', 'expense'] as const).map(t => (
+                                        {(['income', 'expense'] as const).map(ty => (
                                             <TouchableOpacity
-                                                key={t}
-                                                onPress={() => setChoices(c => ({ ...c, [u.externalCategory]: { ...c[u.externalCategory], type: t } }))}
+                                                key={ty}
+                                                onPress={() => setChoices(c => ({ ...c, [u.externalCategory]: { ...c[u.externalCategory], type: ty } }))}
                                                 style={{
                                                     paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1,
-                                                    borderColor: choice.type === t ? Colors.primary : Colors.border,
-                                                    backgroundColor: choice.type === t ? Colors.primary + '15' : 'transparent',
+                                                    borderColor: choice.type === ty ? Colors.primary : Colors.border,
+                                                    backgroundColor: choice.type === ty ? Colors.primary + '15' : 'transparent',
                                                 }}
                                             >
-                                                <Text style={{ fontSize: 12, fontWeight: '700', color: choice.type === t ? Colors.primary : Colors.textMuted }}>
-                                                    {t === 'income' ? 'Income' : 'Expense'}
+                                                <Text style={{ fontSize: 12, fontWeight: '700', color: choice.type === ty ? Colors.primary : Colors.textMuted }}>
+                                                    {ty === 'income' ? t(language, 'income') : t(language, 'expense')}
                                                 </Text>
                                             </TouchableOpacity>
                                         ))}
@@ -2160,10 +2164,10 @@ function CategoryReviewModal({ provider, label, unmapped, onDone }: {
                     </ScrollView>
                     <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
                         <TouchableOpacity style={[styles.saveBtn, { flex: 1, backgroundColor: Colors.bg, borderWidth: 1, borderColor: Colors.border }]} onPress={() => onDone(false)} disabled={saving}>
-                            <Text style={[styles.saveBtnText, { color: Colors.textPrimary }]}>Skip for now</Text>
+                            <Text style={[styles.saveBtnText, { color: Colors.textPrimary }]}>{t(language, 'skipForNowBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={[styles.saveBtn, { flex: 1 }, saving && { opacity: 0.6 }]} onPress={handleSaveAndContinue} disabled={saving}>
-                            <Text style={styles.saveBtnText}>{saving ? 'Saving…' : 'Save & Continue'}</Text>
+                            <Text style={styles.saveBtnText}>{saving ? t(language, 'savingText') : t(language, 'saveContinueBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -2225,8 +2229,9 @@ function BackupPasswordSection() {
         );
     };
 
+    const { language } = useApp() as ReturnType<typeof useApp>;
     return (
-        <Section title="Backup Password">
+        <Section title={t(language, 'backupPasswordLabel')}>
             <Text style={styles.hint}>
                 Optional. Your PIN only unlocks devices you've already set up — a new phone or browser still needs to verify your email first. Set a real password here once, and you can sign straight in on any new device instead.
             </Text>
@@ -2234,19 +2239,19 @@ function BackupPasswordSection() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <Icon name="check" size={13} color={Colors.success} />
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.success }}>Backup password is set</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.success }}>{t(language, 'backupPasswordSetLabel')}</Text>
                     </View>
                     <TouchableOpacity onPress={handleRemove}>
-                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>Remove</Text>
+                        <Text style={{ fontSize: 12, color: Colors.textMuted, fontWeight: '600' }}>{t(language, 'removeBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             ) : (
                 <>
-                    <FieldLabel>New Password (8+ characters)</FieldLabel>
+                    <FieldLabel>{t(language, 'newPasswordLabel')}</FieldLabel>
                     <TextInput style={styles.input} value={password} onChangeText={setPassword}
                         secureTextEntry autoCapitalize="none" autoCorrect={false}
                         placeholder="••••••••" placeholderTextColor={Colors.muted} />
-                    <FieldLabel>Confirm Password</FieldLabel>
+                    <FieldLabel>{t(language, 'confirmPasswordLabel')}</FieldLabel>
                     <TextInput style={styles.input} value={confirm} onChangeText={setConfirm}
                         secureTextEntry autoCapitalize="none" autoCorrect={false}
                         placeholder="••••••••" placeholderTextColor={Colors.muted} />
@@ -2255,7 +2260,7 @@ function BackupPasswordSection() {
                         onPress={handleSave}
                         disabled={saving}
                     >
-                        <Text style={styles.saveBtnText}>{saving ? 'Saving…' : 'Set Backup Password'}</Text>
+                        <Text style={styles.saveBtnText}>{saving ? t(language, 'savingText') : t(language, 'setBackupPasswordBtn')}</Text>
                     </TouchableOpacity>
                 </>
             )}
@@ -2293,7 +2298,7 @@ const styles = StyleSheet.create({
     // buttons throughout this screen.
     btnIconRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
     sectionHeaderMainRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, marginBottom: Spacing.sm, marginTop: Spacing.lg },
-    sectionHeaderMain: { fontSize: 12, fontWeight: '800', color: Colors.textMuted, letterSpacing: 0.8 },
+    sectionHeaderMain: { fontSize: 12, fontWeight: '800', color: Colors.textMuted, letterSpacing: 0.8, textTransform: 'uppercase' },
 
     section:        {
         backgroundColor: Colors.surface, borderRadius: Radius.md, padding: Spacing.lg, marginBottom: Spacing.lg,

@@ -9,6 +9,7 @@ import { Shadow } from '../theme/tokens';
 import Icon from './ui/Icon';
 import { Screen } from '../types';
 import { localMonthStr } from '../utils/localDate';
+import { isInvoiceOverdue } from '../utils/overdueTransactions';
 
 interface Props {
     visible: boolean;
@@ -62,7 +63,9 @@ export default function MonthlyReview({ visible, onClose }: Props) {
         // Unpaid invoices
         const unpaidInvoices = invoices.filter(inv => inv.status === 'sent' || inv.status === 'overdue');
         const unpaidTotal = unpaidInvoices.reduce((s, inv) => s + (inv.total ?? 0), 0);
-        const overdueInvoices = unpaidInvoices.filter(inv => inv.status === 'overdue');
+        // isInvoiceOverdue, not a raw status check -- nothing ever writes
+        // status: 'overdue' onto a real invoice, so this always read empty.
+        const overdueInvoices = unpaidInvoices.filter(inv => isInvoiceOverdue(inv));
 
         // Goal progress
         const activeGoals = goals.filter(g => g.status !== 'achieved');

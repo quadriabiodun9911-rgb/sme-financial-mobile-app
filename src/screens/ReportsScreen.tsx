@@ -4,6 +4,7 @@ import {
     TouchableOpacity, StyleSheet, Dimensions, Share, TextInput, Platform,
 } from 'react-native';
 import { useApp } from '../contexts/AppContext';
+import { t, TranslationKey, Language } from '../utils/i18n';
 import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FocusTaskBanner from '../components/FocusTaskBanner';
@@ -37,6 +38,7 @@ import ProfitAndLossStatement from '../components/ProfitAndLossStatement';
 import { computeRevenueByPaymentMethod } from '../utils/revenueByPaymentMethod';
 import { computeSalesMix } from '../utils/salesMix';
 import { computeSalesByStaff } from '../utils/salesByStaff';
+import { computeExpensesByStaff } from '../utils/expensesByStaff';
 import BalanceSheetStatement from '../components/BalanceSheetStatement';
 import LiabilitiesWorklistCard from '../components/LiabilitiesWorklistCard';
 import ChangesInEquityStatement from '../components/ChangesInEquityStatement';
@@ -62,11 +64,11 @@ import { localDateStr, localMonthStr, addMonthsClamped } from '../utils/localDat
 // ─── Section groups ────────────────────────────────────────────────────────────
 type SectionKey = 'statements' | 'customers' | 'tax' | 'growth';
 
-const SECTIONS: { key: SectionKey; label: string; icon: IconName; desc: string }[] = [
-    { key: 'statements', label: 'Financial Statements',    icon: 'bar-chart-2', desc: 'Balance Sheet, Profit & Loss, Inventory, Cash Flow' },
-    { key: 'customers',  label: 'Customers & Collections',  icon: 'dollar-sign', desc: 'Who Owes Me - Unpaid Invoices' },
-    { key: 'tax',        label: 'Tax & Compliance',         icon: 'clipboard',   desc: 'Tax Summary and Obligations' },
-    { key: 'growth',     label: 'Growth Analytics',         icon: 'zap',         desc: 'Growth Trends & Scenarios, Best Customers & Products' },
+const SECTIONS: { key: SectionKey; labelKey: TranslationKey; icon: IconName; desc: string }[] = [
+    { key: 'statements', labelKey: 'reportsSectionStatements', icon: 'bar-chart-2', desc: 'Balance Sheet, Profit & Loss, Inventory, Cash Flow' },
+    { key: 'customers',  labelKey: 'reportsSectionCustomers',  icon: 'dollar-sign', desc: 'Who Owes Me - Unpaid Invoices' },
+    { key: 'tax',        labelKey: 'reportsSectionTax',        icon: 'clipboard',   desc: 'Tax Summary and Obligations' },
+    { key: 'growth',     labelKey: 'reportsSectionGrowth',     icon: 'zap',         desc: 'Growth Trends & Scenarios, Best Customers & Products' },
 ];
 
 type SubTab =
@@ -77,49 +79,49 @@ type SubTab =
     | 'growth' | 'history' | 'quality' | 'customers' | 'products' | 'projects'
     | 'locations';
 
-const SECTION_TABS: Record<SectionKey, { key: SubTab; label: string }[]> = {
+const SECTION_TABS: Record<SectionKey, { key: SubTab; labelKey: TranslationKey }[]> = {
     statements: [
-        { key: 'balancesheet', label: 'What I Own & Owe' },
-        { key: 'pnl',          label: 'Profit & Loss' },
-        { key: 'changesInEquity', label: 'Changes in Equity' },
-        { key: 'cashflow',     label: 'Cash Flow Statement' },
-        { key: 'cashhealth',   label: 'Cash Flow Health' },
-        { key: 'workingcapitalhealth', label: 'Working Capital Health' },
-        { key: 'receivables-payroll', label: 'Fee & Payroll Cash Flow' },
-        { key: 'inventory',    label: 'Stock' },
-        { key: 'accrual',      label: 'Accrual vs Cash' },
-        { key: 'locations',    label: 'Location Comparison' },
+        { key: 'balancesheet', labelKey: 'reportsTabBalanceSheet' },
+        { key: 'pnl',          labelKey: 'reportsTabPnl' },
+        { key: 'changesInEquity', labelKey: 'reportsTabChangesInEquity' },
+        { key: 'cashflow',     labelKey: 'reportsTabCashFlowStatement' },
+        { key: 'cashhealth',   labelKey: 'reportsTabCashFlowHealth' },
+        { key: 'workingcapitalhealth', labelKey: 'reportsTabWorkingCapitalHealth' },
+        { key: 'receivables-payroll', labelKey: 'reportsTabFeePayrollCashFlow' },
+        { key: 'inventory',    labelKey: 'reportsTabStock' },
+        { key: 'accrual',      labelKey: 'reportsTabAccrualVsCash' },
+        { key: 'locations',    labelKey: 'reportsTabLocationComparison' },
     ],
     customers: [
-        { key: 'aging', label: 'Who Owes Me' },
+        { key: 'aging', labelKey: 'reportsTabWhoOwesMe' },
     ],
     tax: [
-        { key: 'tax',          label: 'Tax Summary' },
-        { key: 'tax-filing',   label: 'Filing Readiness' },
-        { key: 'tax-planning', label: 'Tax Planning' },
+        { key: 'tax',          labelKey: 'reportsTabTaxSummary' },
+        { key: 'tax-filing',   labelKey: 'reportsTabFilingReadiness' },
+        { key: 'tax-planning', labelKey: 'reportsTabTaxPlanning' },
     ],
     growth: [
-        { key: 'growth',    label: 'Growth Trends & Scenarios' },
-        { key: 'history',   label: 'Multi-Year History' },
-        { key: 'quality',   label: 'Quality of Growth' },
-        { key: 'customers', label: 'Best Customers' },
-        { key: 'products',  label: 'Best Products' },
-        { key: 'projects',  label: 'Projects' },
+        { key: 'growth',    labelKey: 'reportsTabGrowthTrendsScenarios' },
+        { key: 'history',   labelKey: 'reportsTabMultiYearHistory' },
+        { key: 'quality',   labelKey: 'reportsTabQualityOfGrowth' },
+        { key: 'customers', labelKey: 'reportsTabBestCustomers' },
+        { key: 'products',  labelKey: 'reportsTabBestProducts' },
+        { key: 'projects',  labelKey: 'reportsTabProjects' },
     ],
 };
 
 const PERIOD_AWARE: SubTab[] = ['balancesheet', 'pnl', 'aging', 'tax', 'inventory'];
 
-const PERIODS: { key: ReportPeriod; label: string }[] = [
-    { key: 'month',   label: 'Monthly' },
-    { key: 'quarter', label: 'Quarterly' },
-    { key: 'year',    label: 'Yearly' },
-    { key: 'all',     label: 'All Time' },
-    { key: 'custom',  label: 'Custom' },
+const PERIODS: { key: ReportPeriod; labelKey: TranslationKey }[] = [
+    { key: 'month',   labelKey: 'reportsPeriodMonthly' },
+    { key: 'quarter', labelKey: 'reportsPeriodQuarterly' },
+    { key: 'year',    labelKey: 'reportsPeriodYearly' },
+    { key: 'all',     labelKey: 'reportsPeriodAllTime' },
+    { key: 'custom',  labelKey: 'reportsPeriodCustom' },
 ];
 
 export default function ReportsScreen() {
-    const { finance: allFinance, settings, updateSettings, transactions, assets, loans: loansList, navParams, inventory, invoices, setCurrentScreen, navigate, user, isDemoMode, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, staff, locations, selectedLocationId } = useApp();
+    const { finance: allFinance, settings, updateSettings, transactions, assets, loans: loansList, navParams, inventory, invoices, setCurrentScreen, navigate, user, isDemoMode, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, staff, locations, selectedLocationId, language } = useApp() as ReturnType<typeof useApp>;
     const { currency, targetMargin } = settings;
     const businessName = user?.businessName || 'Your Business';
 
@@ -135,7 +137,7 @@ export default function ReportsScreen() {
         [locations, selectedLocationId],
     );
     const locationTransactions = useMemo(
-        () => viewingLocation ? transactions.filter(t => t.locationId === viewingLocation.id) : transactions,
+        () => viewingLocation ? transactions.filter(tx => tx.locationId === viewingLocation.id) : transactions,
         [transactions, viewingLocation],
     );
     const locationInvoices = useMemo(
@@ -158,9 +160,9 @@ export default function ReportsScreen() {
     // Location Comparison is a dead end the same way Stock is for a
     // service-only business -- nothing to compare with only one location.
     const hasMultipleLocations = locations.filter(l => l.isActive).length > 1;
-    const visibleTabsFor = (s: SectionKey) => SECTION_TABS[s].filter(t =>
-        !(isServiceOnly && (t.key === 'inventory' || t.key === 'products')) &&
-        !(t.key === 'locations' && !hasMultipleLocations)
+    const visibleTabsFor = (s: SectionKey) => SECTION_TABS[s].filter(tb =>
+        !(isServiceOnly && (tb.key === 'inventory' || tb.key === 'products')) &&
+        !(tb.key === 'locations' && !hasMultipleLocations)
     );
 
     // Fires on every tab switch, including the initial default tab, so it's
@@ -202,12 +204,12 @@ export default function ReportsScreen() {
     // directly.
     const locationBadDebtProvisions = useMemo(() => {
         if (!viewingLocation) return badDebtProvisions;
-        const ids = new Set(locationTransactions.map(t => t.id));
+        const ids = new Set(locationTransactions.map(tx => tx.id));
         return badDebtProvisions.filter(p => ids.has(p.transactionId));
     }, [badDebtProvisions, locationTransactions, viewingLocation]);
     const locationReceivableWriteOffs = useMemo(() => {
         if (!viewingLocation) return receivableWriteOffs;
-        const ids = new Set(locationTransactions.map(t => t.id));
+        const ids = new Set(locationTransactions.map(tx => tx.id));
         return receivableWriteOffs.filter(w => ids.has(w.transactionId));
     }, [receivableWriteOffs, locationTransactions, viewingLocation]);
     const locationInventoryWriteDowns = useMemo(() => {
@@ -264,11 +266,12 @@ export default function ReportsScreen() {
     // Exactly the transactions enhPnL.revenue was summed from -- see
     // computeEnhancedPnL's own revenue line -- so the P&L's drill-down
     // panel can never disagree with the total it's explaining.
-    const revenueTransactions = useMemo(() => filteredTx.filter(t => t.type === 'income'), [filteredTx]);
+    const revenueTransactions = useMemo(() => filteredTx.filter(tx => tx.type === 'income'), [filteredTx]);
     const wcMetrics  = useMemo(() => computeWorkingCapitalMetrics(filteredTx, locationInvoices, receivableWriteOffs, inventoryValue), [filteredTx, locationInvoices, receivableWriteOffs, inventoryValue]);
     const revenueByPaymentMethod = useMemo(() => computeRevenueByPaymentMethod(filteredTx), [filteredTx]);
     const salesMix = useMemo(() => computeSalesMix(filteredTx), [filteredTx]);
     const salesByStaff = useMemo(() => computeSalesByStaff(filteredTx), [filteredTx]);
+    const expensesByStaff = useMemo(() => computeExpensesByStaff(filteredTx), [filteredTx]);
     const bizSize    = classifyBusinessSize(enhPnL.revenue);
 
     const prevFinance = useMemo(() => {
@@ -324,12 +327,12 @@ export default function ReportsScreen() {
     // Balance Sheet's drill-down panels can never disagree with the totals
     // they're explaining.
     const balanceSheetCashTransactions = useMemo(
-        () => transactions.filter(t => t.date && t.date <= today && (t.status ?? 'paid') === 'paid'),
+        () => transactions.filter(tx => tx.date && tx.date <= today && (tx.status ?? 'paid') === 'paid'),
         [transactions, today]
     );
     const balanceSheetReceivableTransactions = useMemo(() => {
         const writtenOffByToday = new Set(receivableWriteOffs.filter(w => w.date && w.date <= today).map(w => w.transactionId));
-        return transactions.filter(t => t.type === 'income' && t.date && t.date <= today && (t.status === 'pending' || t.status === 'overdue') && !writtenOffByToday.has(t.id));
+        return transactions.filter(tx => tx.type === 'income' && tx.date && tx.date <= today && (tx.status === 'pending' || tx.status === 'overdue') && !writtenOffByToday.has(tx.id));
     }, [transactions, receivableWriteOffs, today]);
 
     // Most recent month with data -- same "latest point" convention as
@@ -348,7 +351,7 @@ export default function ReportsScreen() {
         const todayLabel = fmtDate(today);
         if (period === 'custom') return `For the period ${fmtDate(customRange.from)} – ${fmtDate(customRange.to)}`;
         if (period === 'all') {
-            const dates = filteredTx.map(t => t.date).filter(Boolean).sort();
+            const dates = filteredTx.map(tx => tx.date).filter(Boolean).sort();
             if (dates.length === 0) return `As of ${todayLabel}`;
             return `For the period ${fmtDate(dates[0])} – ${todayLabel}`;
         }
@@ -375,7 +378,7 @@ export default function ReportsScreen() {
     const properCashFlow = useMemo(() => computeProperCashFlow(transactions, assets), [transactions, assets]);
     const cashFlowSinceLabel = useMemo(() => {
         const fmtDate = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-        const dates = transactions.map(t => t.date).filter(Boolean).sort();
+        const dates = transactions.map(tx => tx.date).filter(Boolean).sort();
         const todayLabel = fmtDate(today);
         if (dates.length === 0) return `As of ${todayLabel}`;
         return `Since records began (${fmtDate(dates[0])}) through ${todayLabel}`;
@@ -388,7 +391,7 @@ export default function ReportsScreen() {
             const validSection = SECTIONS.find(sec => sec.key === s);
             if (!validSection) return;
             setSection(s);
-            if (navParams.reportTab && visibleTabsFor(s).some((t: { key: SubTab; label: string }) => t.key === navParams.reportTab)) {
+            if (navParams.reportTab && visibleTabsFor(s).some((tb: { key: SubTab; labelKey: TranslationKey }) => tb.key === navParams.reportTab)) {
                 setActiveTab(navParams.reportTab as SubTab);
             } else {
                 setActiveTab(visibleTabsFor(s)[0].key);
@@ -430,17 +433,17 @@ export default function ReportsScreen() {
             {/* ── Landing page ─────────────────────────────────────── */}
             {showLanding ? (
                 <ScrollView style={styles.landingScroll} contentContainerStyle={styles.landingPad}>
-                    <Text style={styles.landingTitle}>Reports</Text>
-                    <Text style={styles.landingSub}>Tap any report to open it</Text>
+                    <Text style={styles.landingTitle}>{t(language, 'reportsLandingTitle')}</Text>
+                    <Text style={styles.landingSub}>{t(language, 'reportsLandingSubtitle')}</Text>
 
                     {/* ── MONEY Section ───────────────────────────────────── */}
                     <View style={styles.sectionTitleRow}>
                         <Icon name="dollar-sign" size={13} color={Colors.textMuted} />
-                        <Text style={styles.reportGroupHeader}>MONEY</Text>
+                        <Text style={styles.reportGroupHeader}>{t(language, 'reportsGroupMoney')}</Text>
                     </View>
                     {[
-                        { icon: 'bar-chart-2' as IconName, label: 'Profit & Loss', sub: 'Did I make money? Revenue vs costs breakdown', section: 'statements' as SectionKey, tab: 'pnl' as SubTab },
-                        { icon: 'droplet' as IconName, label: 'Cash Flow', sub: 'Money coming in and going out over time', section: 'statements' as SectionKey, tab: 'cashflow' as SubTab },
+                        { icon: 'bar-chart-2' as IconName, label: t(language, 'reportsTabPnl'), sub: t(language, 'reportsLandingPnlSub'), section: 'statements' as SectionKey, tab: 'pnl' as SubTab },
+                        { icon: 'droplet' as IconName, label: t(language, 'reportsLandingCashFlowLabel'), sub: t(language, 'reportsLandingCashFlowSub'), section: 'statements' as SectionKey, tab: 'cashflow' as SubTab },
                     ].map(item => (
                         <TouchableOpacity
                             key={item.tab}
@@ -465,11 +468,11 @@ export default function ReportsScreen() {
                     {/* ── CUSTOMERS Section ───────────────────────────────── */}
                     <View style={styles.sectionTitleRow}>
                         <Icon name="users" size={13} color={Colors.textMuted} />
-                        <Text style={styles.reportGroupHeader}>CUSTOMERS</Text>
+                        <Text style={styles.reportGroupHeader}>{t(language, 'reportsGroupCustomers')}</Text>
                     </View>
                     {[
-                        { icon: 'dollar-sign' as IconName, label: 'Who Owes Me', sub: 'Unpaid invoices and overdue payments', section: 'customers' as SectionKey, tab: 'aging' as SubTab },
-                        { icon: 'file-text' as IconName, label: 'Invoices', sub: 'View all sent invoices and collection status', section: 'customers' as SectionKey, tab: 'aging' as SubTab },
+                        { icon: 'dollar-sign' as IconName, label: t(language, 'reportsTabWhoOwesMe'), sub: t(language, 'reportsLandingWhoOwesMeSub'), section: 'customers' as SectionKey, tab: 'aging' as SubTab },
+                        { icon: 'file-text' as IconName, label: t(language, 'invoices'), sub: t(language, 'reportsLandingInvoicesSub'), section: 'customers' as SectionKey, tab: 'aging' as SubTab },
                     ].map(item => (
                         <TouchableOpacity
                             key={item.tab + item.label}
@@ -494,11 +497,11 @@ export default function ReportsScreen() {
                     {/* ── BUSINESS Section ────────────────────────────────── */}
                     <View style={styles.sectionTitleRow}>
                         <Icon name="briefcase" size={13} color={Colors.textMuted} />
-                        <Text style={styles.reportGroupHeader}>BUSINESS</Text>
+                        <Text style={styles.reportGroupHeader}>{t(language, 'reportsGroupBusiness')}</Text>
                     </View>
                     {[
-                        { icon: 'trending-up' as IconName, label: 'Growth', sub: 'Revenue and profit trend over the past months', section: 'growth' as SectionKey, tab: 'growth' as SubTab },
-                        { icon: 'award' as IconName, label: 'Business Worth', sub: 'What your business is worth over time', section: 'statements' as SectionKey, tab: 'balancesheet' as SubTab },
+                        { icon: 'trending-up' as IconName, label: t(language, 'growth'), sub: t(language, 'reportsLandingGrowthSub'), section: 'growth' as SectionKey, tab: 'growth' as SubTab },
+                        { icon: 'award' as IconName, label: t(language, 'reportsLandingBusinessWorthLabel'), sub: t(language, 'reportsLandingBusinessWorthSub'), section: 'statements' as SectionKey, tab: 'balancesheet' as SubTab },
                     ].map(item => (
                         <TouchableOpacity
                             key={item.tab + item.label}
@@ -530,8 +533,8 @@ export default function ReportsScreen() {
                             <Icon name="activity" size={18} color={Colors.primary} />
                         </View>
                         <View style={styles.landingCardText}>
-                            <Text style={styles.landingCardLabel}>Business Health</Text>
-                            <Text style={styles.landingCardSub}>Strengths, weaknesses, risks and opportunities</Text>
+                            <Text style={styles.landingCardLabel}>{t(language, 'reportsLandingBusinessHealthLabel')}</Text>
+                            <Text style={styles.landingCardSub}>{t(language, 'reportsLandingBusinessHealthSub')}</Text>
                         </View>
                         <Icon name="chevron-right" size={18} color={Colors.textMuted} />
                     </TouchableOpacity>
@@ -545,12 +548,12 @@ export default function ReportsScreen() {
                         duplicate copy living here. */}
                     <View style={styles.sectionTitleRow}>
                         <Icon name="trending-up" size={13} color={Colors.textMuted} />
-                        <Text style={styles.reportGroupHeader}>PLANNING</Text>
+                        <Text style={styles.reportGroupHeader}>{t(language, 'reportsGroupPlanning')}</Text>
                     </View>
                     {[
-                        { icon: 'shield' as IconName, label: 'Cash Flow Safety & Reserve', sub: 'Reserve coverage, aging, scenario forecast, rainy-day fund', onPress: () => navigate('cashflow', { tab: 'safety' }) },
-                        { icon: 'percent' as IconName, label: 'Loans & Debt', sub: 'DSCR, debt structure, leverage ratios & calculators', onPress: () => setCurrentScreen('loans') },
-                        { icon: 'briefcase' as IconName, label: 'Assets', sub: 'Productivity, health score & replacement forecast', onPress: () => setCurrentScreen('assets') },
+                        { icon: 'shield' as IconName, label: t(language, 'reportsLandingCashFlowSafetyLabel'), sub: t(language, 'reportsLandingCashFlowSafetySub'), onPress: () => navigate('cashflow', { tab: 'safety' }) },
+                        { icon: 'percent' as IconName, label: t(language, 'reportsLandingLoansDebtLabel'), sub: t(language, 'reportsLandingLoansDebtSub'), onPress: () => setCurrentScreen('loans') },
+                        { icon: 'briefcase' as IconName, label: t(language, 'assets'), sub: t(language, 'reportsLandingAssetsSub'), onPress: () => setCurrentScreen('assets') },
                     ].map(item => (
                         <TouchableOpacity key={item.label} style={styles.landingCard} onPress={item.onPress}>
                             <View style={styles.landingCardIconBadge}>
@@ -567,10 +570,10 @@ export default function ReportsScreen() {
                     {/* ── TAX Section ────────────────────────────────────── */}
                     <View style={styles.sectionTitleRow}>
                         <Icon name="clipboard" size={13} color={Colors.textMuted} />
-                        <Text style={styles.reportGroupHeader}>TAX</Text>
+                        <Text style={styles.reportGroupHeader}>{t(language, 'reportsGroupTax')}</Text>
                     </View>
                     {[
-                        { icon: 'clipboard' as IconName, label: 'Tax Summary', sub: 'Tax collected, paid and your net tax position', section: 'tax' as SectionKey, tab: 'tax' as SubTab },
+                        { icon: 'clipboard' as IconName, label: t(language, 'reportsTabTaxSummary'), sub: t(language, 'reportsLandingTaxSummarySub'), section: 'tax' as SectionKey, tab: 'tax' as SubTab },
                     ].map(item => (
                         <TouchableOpacity
                             key={item.tab}
@@ -597,7 +600,7 @@ export default function ReportsScreen() {
             {/* ── Back to landing ───────────────────────────────────── */}
             <TouchableOpacity style={styles.backToLanding} onPress={() => setShowLanding(true)}>
                 <Icon name="chevron-left" size={14} color={Colors.primary} />
-                <Text style={styles.backToLandingText}>All Reports</Text>
+                <Text style={styles.backToLandingText}>{t(language, 'reportsBackToAllReports')}</Text>
             </TouchableOpacity>
 
             {navParams?.focusTask && (
@@ -616,7 +619,7 @@ export default function ReportsScreen() {
                     >
                         <Icon name={s.icon} size={15} color={section === s.key ? Colors.primary : Colors.textMuted} />
                         <Text style={[styles.sectionText, section === s.key && styles.sectionTextActive]}>
-                            {s.label}
+                            {t(language, s.labelKey)}
                         </Text>
                     </TouchableOpacity>
                 ))}
@@ -636,7 +639,7 @@ export default function ReportsScreen() {
                         onPress={() => setActiveTab(tab.key)}
                     >
                         <Text style={[styles.subTabText, activeTab === tab.key && styles.subTabTextActive]}>
-                            {tab.label}
+                            {t(language, tab.labelKey)}
                         </Text>
                     </TouchableOpacity>
                 ))}
@@ -656,7 +659,7 @@ export default function ReportsScreen() {
                                     onPress={() => { setPeriod(p.key); setShowComparison(false); }}
                                 >
                                     <Text style={[styles.periodText, period === p.key && styles.periodTextActive]}>
-                                        {p.label}
+                                        {t(language, p.labelKey)}
                                     </Text>
                                 </TouchableOpacity>
                             ))}
@@ -666,24 +669,24 @@ export default function ReportsScreen() {
                                 style={[styles.periodBtn, showComparison && styles.periodBtnActive, { marginLeft: 6 }]}
                                 onPress={() => setShowComparison(v => !v)}
                             >
-                                <Text style={[styles.periodText, showComparison && styles.periodTextActive]}>Compare</Text>
+                                <Text style={[styles.periodText, showComparison && styles.periodTextActive]}>{t(language, 'reportsCompareBtn')}</Text>
                             </TouchableOpacity>
                         )}
                     </View>
                     {period === 'custom' && (
                         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: Colors.bg, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
                             <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 10, color: Colors.textMuted, marginBottom: 4 }}>From</Text>
+                                <Text style={{ fontSize: 10, color: Colors.textMuted, marginBottom: 4 }}>{t(language, 'reportsFromLabel')}</Text>
                                 <DateInput value={customRange.from} onChange={v => setCustomRange(r => ({ ...r, from: v }))} />
                             </View>
                             <View style={{ flex: 1 }}>
-                                <Text style={{ fontSize: 10, color: Colors.textMuted, marginBottom: 4 }}>To</Text>
+                                <Text style={{ fontSize: 10, color: Colors.textMuted, marginBottom: 4 }}>{t(language, 'reportsToLabel')}</Text>
                                 <DateInput value={customRange.to} onChange={v => setCustomRange(r => ({ ...r, to: v }))} />
                             </View>
                         </View>
                     )}
                     {showComparison && prevFinance && period !== 'all' && period !== 'custom' && (
-                        <ComparisonBanner current={finance} previous={prevFinance} currency={currency} />
+                        <ComparisonBanner current={finance} previous={prevFinance} currency={currency} language={language} />
                     )}
                 </>
             )}
@@ -706,7 +709,7 @@ export default function ReportsScreen() {
                             <TouchableOpacity style={styles.formalToggleBtn} onPress={() => setShowFormalBS(v => !v)}>
                                 <Icon name={showFormalBS ? 'list' : 'file-text'} size={14} color={Colors.primary} />
                                 <Text style={styles.formalToggleText}>
-                                    {showFormalBS ? 'Show Simple View' : 'Show Formal Statement'}
+                                    {showFormalBS ? t(language, 'reportsShowSimpleView') : t(language, 'reportsShowFormalStatement')}
                                 </Text>
                             </TouchableOpacity>
 
@@ -743,6 +746,7 @@ export default function ReportsScreen() {
                                 updateSettings={updateSettings}
                                 currency={currency}
                                 bizSize={bizSize}
+                                language={language}
                             />
 
                             {/* The itemized who/what/when-due detail underneath
@@ -763,7 +767,7 @@ export default function ReportsScreen() {
                                 removed rather than just hidden behind a toggle. */}
                             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 }}>
                                 <TouchableOpacity style={styles.exportCsvBtn} onPress={exportPnL}>
-                                    <Text style={styles.exportText}>Export CSV</Text>
+                                    <Text style={styles.exportText}>{t(language, 'reportsExportCsvBtn')}</Text>
                                 </TouchableOpacity>
                             </View>
 
@@ -785,41 +789,41 @@ export default function ReportsScreen() {
                                 not scoped to the period filter above. */}
                             {operatingMarginReading && (
                                 <View style={styles.card}>
-                                    <Text style={styles.cardTitle}>Operating Margin — In Plain Language</Text>
+                                    <Text style={styles.cardTitle}>{t(language, 'reportsOperatingMarginPlainTitle')}</Text>
                                     <RatioReadingRow reading={operatingMarginReading} />
                                 </View>
                             )}
 
                             {revenueByPaymentMethod.anyTagged && (
                                 <View style={styles.card}>
-                                    <Text style={styles.cardTitle}>Revenue by Payment Method</Text>
-                                    <StatRow label="Cash Sales" value={formatCurrency(revenueByPaymentMethod.cash, currency)} color={Colors.income} />
-                                    <StatRow label="Bank Sales" value={formatCurrency(revenueByPaymentMethod.bank, currency)} color={Colors.income} />
+                                    <Text style={styles.cardTitle}>{t(language, 'reportsRevenueByPaymentMethodTitle')}</Text>
+                                    <StatRow label={t(language, 'reportsCashSalesLabel')} value={formatCurrency(revenueByPaymentMethod.cash, currency)} color={Colors.income} />
+                                    <StatRow label={t(language, 'reportsBankSalesLabel')} value={formatCurrency(revenueByPaymentMethod.bank, currency)} color={Colors.income} />
                                     {revenueByPaymentMethod.other > 0 && (
-                                        <StatRow label="POS / Transfer / Other" value={formatCurrency(revenueByPaymentMethod.other, currency)} color={Colors.income} />
+                                        <StatRow label={t(language, 'reportsPosTransferOtherLabel')} value={formatCurrency(revenueByPaymentMethod.other, currency)} color={Colors.income} />
                                     )}
                                     {revenueByPaymentMethod.unspecified > 0 && (
-                                        <StatRow label="Not tagged" value={formatCurrency(revenueByPaymentMethod.unspecified, currency)} color={Colors.textMuted} />
+                                        <StatRow label={t(language, 'reportsNotTaggedLabel')} value={formatCurrency(revenueByPaymentMethod.unspecified, currency)} color={Colors.textMuted} />
                                     )}
-                                    <StatRow label="Total Revenue" value={formatCurrency(revenueByPaymentMethod.total, currency)} color={Colors.textPrimary} bold />
+                                    <StatRow label={t(language, 'reportsTotalRevenueLabel')} value={formatCurrency(revenueByPaymentMethod.total, currency)} color={Colors.textPrimary} bold />
                                 </View>
                             )}
 
                             {salesMix.anyPosSales && (
                                 <View style={styles.card}>
-                                    <Text style={styles.cardTitle}>Sales Mix — Retail vs. Services</Text>
-                                    <StatRow label="Retail (products sold)" value={formatCurrency(salesMix.retailRevenue, currency)} color={Colors.income} />
-                                    <StatRow label="Services" value={formatCurrency(salesMix.serviceRevenue, currency)} color={Colors.income} />
+                                    <Text style={styles.cardTitle}>{t(language, 'reportsSalesMixTitle')}</Text>
+                                    <StatRow label={t(language, 'reportsRetailProductsSoldLabel')} value={formatCurrency(salesMix.retailRevenue, currency)} color={Colors.income} />
+                                    <StatRow label={t(language, 'reportsServicesRevenueLabel')} value={formatCurrency(salesMix.serviceRevenue, currency)} color={Colors.income} />
                                     {salesMix.otherRevenue > 0 && (
-                                        <StatRow label="Other (invoices, manual entries)" value={formatCurrency(salesMix.otherRevenue, currency)} color={Colors.textMuted} />
+                                        <StatRow label={t(language, 'reportsOtherInvoicesManualLabel')} value={formatCurrency(salesMix.otherRevenue, currency)} color={Colors.textMuted} />
                                     )}
-                                    <StatRow label="Total Revenue" value={formatCurrency(salesMix.total, currency)} color={Colors.textPrimary} bold />
+                                    <StatRow label={t(language, 'reportsTotalRevenueLabel')} value={formatCurrency(salesMix.total, currency)} color={Colors.textPrimary} bold />
                                 </View>
                             )}
 
                             {salesByStaff.anyTagged && (
                                 <View style={styles.card}>
-                                    <Text style={styles.cardTitle}>Sales by Staff</Text>
+                                    <Text style={styles.cardTitle}>{t(language, 'reportsSalesByStaffTitle')}</Text>
                                     {salesByStaff.entries.map(entry => (
                                         <StatRow
                                             key={entry.staffId}
@@ -828,7 +832,22 @@ export default function ReportsScreen() {
                                             color={Colors.income}
                                         />
                                     ))}
-                                    <StatRow label="Total Tagged" value={formatCurrency(salesByStaff.totalTagged, currency)} color={Colors.textPrimary} bold />
+                                    <StatRow label={t(language, 'reportsTotalTaggedLabel')} value={formatCurrency(salesByStaff.totalTagged, currency)} color={Colors.textPrimary} bold />
+                                </View>
+                            )}
+
+                            {expensesByStaff.anyTagged && (
+                                <View style={styles.card}>
+                                    <Text style={styles.cardTitle}>{t(language, 'reportsExpensesByStaffTitle')}</Text>
+                                    {expensesByStaff.entries.map(entry => (
+                                        <StatRow
+                                            key={entry.staffId}
+                                            label={`${entry.name} (${entry.expenseCount} expense${entry.expenseCount !== 1 ? 's' : ''})`}
+                                            value={formatCurrency(entry.amount, currency)}
+                                            color={Colors.expense}
+                                        />
+                                    ))}
+                                    <StatRow label={t(language, 'reportsTotalTaggedLabel')} value={formatCurrency(expensesByStaff.totalTagged, currency)} color={Colors.textPrimary} bold />
                                 </View>
                             )}
 
@@ -839,16 +858,16 @@ export default function ReportsScreen() {
                             <PeriodComparisonTable businessName={businessName} transactions={locationTransactions} currency={currency} />
 
                             <View style={styles.card}>
-                                <Text style={styles.cardTitle}>Money Owed To / By You</Text>
-                                <StatRow label="Customers Who Owe You"               value={formatCurrency(wcMetrics.accountsReceivable, currency)}  color={Colors.income} />
-                                <StatRow label="Suppliers You Still Owe"             value={formatCurrency(wcMetrics.accountsPayable, currency)}     color={Colors.liability} />
-                                <StatRow label="Net Position (customers owe − you owe)" value={formatCurrency(wcMetrics.netWorkingCapital, currency)} color={wcMetrics.netWorkingCapital >= 0 ? Colors.income : Colors.expense} bold />
-                                <StatRow label="Avg. Days to Get Paid"               value={`${wcMetrics.dso.toFixed(0)} days`}                            color={Colors.textSecondary} />
-                                <StatRow label="Avg. Days Before You Pay Suppliers"  value={`${wcMetrics.dpo.toFixed(0)} days`}                            color={Colors.textSecondary} />
-                                <StatRow label="Days Cash Is Tied Up in the Cycle"   value={`${wcMetrics.ccc.toFixed(0)} days`}                            color={wcMetrics.ccc <= 30 ? Colors.income : wcMetrics.ccc <= 60 ? Colors.warning : Colors.expense} />
+                                <Text style={styles.cardTitle}>{t(language, 'reportsMoneyOwedToByYouTitle')}</Text>
+                                <StatRow label={t(language, 'reportsCustomersWhoOweYouLabel')}               value={formatCurrency(wcMetrics.accountsReceivable, currency)}  color={Colors.income} />
+                                <StatRow label={t(language, 'reportsSuppliersYouStillOweLabel')}             value={formatCurrency(wcMetrics.accountsPayable, currency)}     color={Colors.liability} />
+                                <StatRow label={t(language, 'reportsNetPositionLabel')} value={formatCurrency(wcMetrics.netWorkingCapital, currency)} color={wcMetrics.netWorkingCapital >= 0 ? Colors.income : Colors.expense} bold />
+                                <StatRow label={t(language, 'reportsAvgDaysToGetPaidLabel')}               value={`${wcMetrics.dso.toFixed(0)} days`}                            color={Colors.textSecondary} />
+                                <StatRow label={t(language, 'reportsAvgDaysBeforePaySuppliersLabel')}  value={`${wcMetrics.dpo.toFixed(0)} days`}                            color={Colors.textSecondary} />
+                                <StatRow label={t(language, 'reportsDaysCashTiedUpCycleLabel')}   value={`${wcMetrics.ccc.toFixed(0)} days`}                            color={wcMetrics.ccc <= 30 ? Colors.income : wcMetrics.ccc <= 60 ? Colors.warning : Colors.expense} />
                             </View>
 
-                            <MonthlyChart trend={trend} currency={currency} />
+                            <MonthlyChart trend={trend} currency={currency} language={language} />
                         </View>
                     )}
 
@@ -864,8 +883,8 @@ export default function ReportsScreen() {
                                 />
                             ) : (
                                 <View style={styles.card}>
-                                    <Text style={styles.cardTitle}>Not Enough Data Yet</Text>
-                                    <Text style={styles.cardSub}>Add some transactions to see how your equity has changed over the month.</Text>
+                                    <Text style={styles.cardTitle}>{t(language, 'reportsNotEnoughDataYetTitle')}</Text>
+                                    <Text style={styles.cardSub}>{t(language, 'reportsEquityEmptySub')}</Text>
                                 </View>
                             )}
                             <Text style={styles.note}>
@@ -878,7 +897,7 @@ export default function ReportsScreen() {
                     {activeTab === 'inventory' && (
                         <View>
                             <StockSalesComparisonTable businessName={businessName} transactions={transactions} currency={currency} />
-                            <InventoryReportTab inventory={inventory} finance={allFinance} transactions={transactions} currency={currency} />
+                            <InventoryReportTab inventory={inventory} finance={allFinance} transactions={transactions} currency={currency} language={language} />
                         </View>
                     )}
 
@@ -898,7 +917,7 @@ export default function ReportsScreen() {
 
                     {/* ── LOCATION COMPARISON ──────────────────────────── */}
                     {activeTab === 'locations' && (
-                        <LocationComparisonTab comparison={locationComparison} currency={currency} periodLabel={periodDateLabel} />
+                        <LocationComparisonTab comparison={locationComparison} currency={currency} periodLabel={periodDateLabel} language={language} />
                     )}
 
                     {/* ── AGING ────────────────────────────────────────── */}
@@ -915,7 +934,7 @@ export default function ReportsScreen() {
                                 onOpenTaxPlanning={() => setActiveTab('tax-planning')}
                             />
                             <NextStepLink
-                                text="Check if your records are ready to hand to an accountant"
+                                text={t(language, 'reportsNextStepTaxFilingText')}
                                 onPress={() => setActiveTab('tax-filing')}
                             />
                         </>
@@ -933,7 +952,7 @@ export default function ReportsScreen() {
                             <TouchableOpacity style={styles.formalToggleBtn} onPress={() => setShowFormalCF(v => !v)}>
                                 <Icon name={showFormalCF ? 'list' : 'file-text'} size={14} color={Colors.primary} />
                                 <Text style={styles.formalToggleText}>
-                                    {showFormalCF ? 'Show Simple View' : 'Show Formal Statement'}
+                                    {showFormalCF ? t(language, 'reportsShowSimpleView') : t(language, 'reportsShowFormalStatement')}
                                 </Text>
                             </TouchableOpacity>
 
@@ -978,7 +997,7 @@ export default function ReportsScreen() {
                                 business." All-time, not period-filtered. */}
                             {cashRatioReading && (
                                 <View style={styles.card}>
-                                    <Text style={styles.cardTitle}>Cash Ratio — In Plain Language</Text>
+                                    <Text style={styles.cardTitle}>{t(language, 'reportsCashRatioPlainTitle')}</Text>
                                     <RatioReadingRow reading={cashRatioReading} />
                                 </View>
                             )}
@@ -995,7 +1014,7 @@ export default function ReportsScreen() {
                                 full valuation/category/item detail lives on
                                 the Stock tab. */}
                             <NextStepLink
-                                text="See full inventory valuation, category and item detail"
+                                text={t(language, 'reportsNextStepInventoryDetailText')}
                                 onPress={() => setActiveTab('inventory')}
                             />
                         </View>
@@ -1083,11 +1102,12 @@ export default function ReportsScreen() {
 
 // ─── Inventory Report Tab ─────────────────────────────────────────────────────
 
-function InventoryReportTab({ inventory, finance, transactions, currency }: {
+function InventoryReportTab({ inventory, finance, transactions, currency, language }: {
     inventory: InventoryItem[];
     finance: any;
     transactions: any[];
     currency: string;
+    language: Language;
 }) {
     // These were plain consts recomputed by scanning the full inventory/
     // transactions arrays on every render of this tab, unlike the parent
@@ -1103,7 +1123,7 @@ function InventoryReportTab({ inventory, finance, transactions, currency }: {
     }, [inventory]);
 
     const totalRevenue = useMemo(
-        () => transactions.filter(t => t.type === 'income').reduce((s: number, t: any) => s + (t.amount ?? 0), 0),
+        () => transactions.filter(tx => tx.type === 'income').reduce((s: number, tx: any) => s + (tx.amount ?? 0), 0),
         [transactions],
     );
     const stockToRevRatio = totalRevenue > 0 ? (totalStockCost / totalRevenue) * 100 : 0;
@@ -1128,29 +1148,29 @@ function InventoryReportTab({ inventory, finance, transactions, currency }: {
 
     return (
         <View>
-            <Text style={styles.cardTitle}>Inventory & Cost of Goods Report</Text>
-            <Text style={[styles.note, { marginBottom: 12 }]}>Current Stock Snapshot</Text>
+            <Text style={styles.cardTitle}>{t(language, 'reportsInventoryCogsReportTitle')}</Text>
+            <Text style={[styles.note, { marginBottom: 12 }]}>{t(language, 'reportsCurrentStockSnapshotLabel')}</Text>
 
             {/* COGS Analysis */}
             <View style={styles.card}>
-                <Text style={styles.cardTitle}>Inventory Valuation & Profit Analysis</Text>
-                <StatRow label="Inventory at Cost"                  value={formatCurrency(totalStockCost, currency)}   color={Colors.expense} />
-                <StatRow label="Inventory at Retail (Selling Price)" value={formatCurrency(potentialRevenue, currency)}  color={Colors.income} />
-                <StatRow label="Potential Gross Profit on Stock"    value={formatCurrency(potentialProfit, currency)}   color={potentialProfit >= 0 ? Colors.income : Colors.expense} bold />
-                <StatRow label="Gross Margin %"                     value={`${grossMargin.toFixed(1)}%`}                                                              color={Colors.textMuted} />
-                <Text style={styles.note}>Add stock expenses as transactions to include in P&L</Text>
+                <Text style={styles.cardTitle}>{t(language, 'reportsInventoryValuationProfitTitle')}</Text>
+                <StatRow label={t(language, 'reportsInventoryAtCostLabel')}                  value={formatCurrency(totalStockCost, currency)}   color={Colors.expense} />
+                <StatRow label={t(language, 'reportsInventoryAtRetailLabel')} value={formatCurrency(potentialRevenue, currency)}  color={Colors.income} />
+                <StatRow label={t(language, 'reportsPotentialGrossProfitStockLabel')}    value={formatCurrency(potentialProfit, currency)}   color={potentialProfit >= 0 ? Colors.income : Colors.expense} bold />
+                <StatRow label={t(language, 'reportsGrossMarginPctLabel')}                     value={`${grossMargin.toFixed(1)}%`}                                                              color={Colors.textMuted} />
+                <Text style={styles.note}>{t(language, 'reportsAddStockExpensesHint')}</Text>
             </View>
 
             {/* Category Table */}
             <View style={styles.card}>
-                <Text style={styles.cardTitle}>Category Breakdown</Text>
+                <Text style={styles.cardTitle}>{t(language, 'reportsCategoryBreakdownTitle')}</Text>
                 <View style={invStyles.tableHeader}>
-                    <Text style={[invStyles.colCat, invStyles.headerText]}>Category</Text>
-                    <Text style={[invStyles.colNum, invStyles.headerText]}>Items</Text>
-                    <Text style={[invStyles.colNum, invStyles.headerText]}>Units</Text>
-                    <Text style={[invStyles.colVal, invStyles.headerText]}>Cost</Text>
-                    <Text style={[invStyles.colVal, invStyles.headerText]}>Sell</Text>
-                    <Text style={[invStyles.colNum, invStyles.headerText]}>Margin</Text>
+                    <Text style={[invStyles.colCat, invStyles.headerText]}>{t(language, 'categoryLabel')}</Text>
+                    <Text style={[invStyles.colNum, invStyles.headerText]}>{t(language, 'reportsItemsHeader')}</Text>
+                    <Text style={[invStyles.colNum, invStyles.headerText]}>{t(language, 'reportsUnitsHeader')}</Text>
+                    <Text style={[invStyles.colVal, invStyles.headerText]}>{t(language, 'reportsCostHeader')}</Text>
+                    <Text style={[invStyles.colVal, invStyles.headerText]}>{t(language, 'reportsSellHeader')}</Text>
+                    <Text style={[invStyles.colNum, invStyles.headerText]}>{t(language, 'marginLabel')}</Text>
                 </View>
                 {catRows.map(r => (
                     <View key={r.cat} style={invStyles.tableRow}>
@@ -1162,19 +1182,19 @@ function InventoryReportTab({ inventory, finance, transactions, currency }: {
                         <Text style={[invStyles.colNum, { color: r.margin >= 20 ? Colors.income : r.margin >= 10 ? Colors.warning : Colors.expense, fontSize: 11 }]}>{r.margin.toFixed(1)}%</Text>
                     </View>
                 ))}
-                {catRows.length === 0 && <Text style={styles.note}>No inventory items yet.</Text>}
+                {catRows.length === 0 && <Text style={styles.note}>{t(language, 'reportsNoInventoryItemsYetText')}</Text>}
             </View>
 
             {/* Full Item Table */}
             <View style={styles.card}>
-                <Text style={styles.cardTitle}>Full Item List</Text>
+                <Text style={styles.cardTitle}>{t(language, 'reportsFullItemListTitle')}</Text>
                 <View style={invStyles.tableHeader}>
-                    <Text style={[invStyles.colItem, invStyles.headerText]}>Item</Text>
-                    <Text style={[invStyles.colNum, invStyles.headerText]}>Qty</Text>
-                    <Text style={[invStyles.colVal, invStyles.headerText]}>Cost</Text>
-                    <Text style={[invStyles.colVal, invStyles.headerText]}>Sell</Text>
-                    <Text style={[invStyles.colNum, invStyles.headerText]}>Margin</Text>
-                    <Text style={[invStyles.colVal, invStyles.headerText]}>Value</Text>
+                    <Text style={[invStyles.colItem, invStyles.headerText]}>{t(language, 'itemLabel')}</Text>
+                    <Text style={[invStyles.colNum, invStyles.headerText]}>{t(language, 'qtyLabel')}</Text>
+                    <Text style={[invStyles.colVal, invStyles.headerText]}>{t(language, 'reportsCostHeader')}</Text>
+                    <Text style={[invStyles.colVal, invStyles.headerText]}>{t(language, 'reportsSellHeader')}</Text>
+                    <Text style={[invStyles.colNum, invStyles.headerText]}>{t(language, 'marginLabel')}</Text>
+                    <Text style={[invStyles.colVal, invStyles.headerText]}>{t(language, 'reportsValueHeader')}</Text>
                 </View>
                 {inventory.map(item => {
                     const margin = (item.sellingPrice ?? 0) > 0 ? (((item.sellingPrice ?? 0) - (item.costPrice ?? 0)) / (item.sellingPrice ?? 0)) * 100 : 0;
@@ -1190,15 +1210,15 @@ function InventoryReportTab({ inventory, finance, transactions, currency }: {
                         </View>
                     );
                 })}
-                {inventory.length === 0 && <Text style={styles.note}>No inventory items yet.</Text>}
+                {inventory.length === 0 && <Text style={styles.note}>{t(language, 'reportsNoInventoryItemsYetText')}</Text>}
             </View>
 
             {/* Inventory-to-Revenue Ratio */}
             <View style={styles.card}>
-                <Text style={styles.cardTitle}>Inventory-to-Revenue Ratio</Text>
-                <StatRow label="Inventory at Cost"  value={formatCurrency(totalStockCost, currency)}  color={Colors.asset} />
-                <StatRow label="Total Revenue"      value={formatCurrency(totalRevenue, currency)}    color={Colors.income} />
-                <StatRow label="Ratio"              value={`${stockToRevRatio.toFixed(1)}%`}                                                        color={ratioColor} bold />
+                <Text style={styles.cardTitle}>{t(language, 'reportsInventoryToRevenueRatioTitle')}</Text>
+                <StatRow label={t(language, 'reportsInventoryAtCostLabel')}  value={formatCurrency(totalStockCost, currency)}  color={Colors.asset} />
+                <StatRow label={t(language, 'reportsTotalRevenueLabel')}      value={formatCurrency(totalRevenue, currency)}    color={Colors.income} />
+                <StatRow label={t(language, 'reportsRatioLabel')}              value={`${stockToRevRatio.toFixed(1)}%`}                                                        color={ratioColor} bold />
                 <Text style={styles.note}>
                     {`For every ${currency}1 of revenue you have ${currency}${(totalRevenue > 0 ? totalStockCost / totalRevenue : 0).toFixed(2)} of stock tied up`}
                 </Text>
@@ -1206,7 +1226,7 @@ function InventoryReportTab({ inventory, finance, transactions, currency }: {
 
             <View style={[styles.card, { borderWidth: 1, borderColor: Colors.primary }]}>
                 <Text style={styles.note}>
-                    Tip: Record inventory purchases as 'Cost of Goods' expenses to include them in your P&L automatically.
+                    {t(language, 'reportsInventoryTipCogsText')}
                 </Text>
             </View>
         </View>
@@ -1226,9 +1246,9 @@ const invStyles = StyleSheet.create({
 
 // ─── Balance Sheet Tab ─────────────────────────────────────────────────────────
 
-function BalanceSheetTab({ finance, wcMetrics, assets, settings, updateSettings, currency, bizSize }: {
+function BalanceSheetTab({ finance, wcMetrics, assets, settings, updateSettings, currency, bizSize, language }: {
     finance: any; wcMetrics: any; assets: any[]; settings: any;
-    updateSettings: (s: any) => void; currency: string; bizSize: any;
+    updateSettings: (s: any) => void; currency: string; bizSize: any; language: Language;
 }) {
     const [openingAssets,     setOpeningAssets]     = useState(settings.openingAssets);
     const [openingLiabilities,setOpeningLiabilities]= useState(settings.openingLiabilities);
@@ -1244,18 +1264,18 @@ function BalanceSheetTab({ finance, wcMetrics, assets, settings, updateSettings,
     // everywhere downstream that reads it via parseFloat(x) || 0.
     const save = () => {
         const fields: [string, string][] = [
-            ['Equipment & Property', openingAssets],
-            ['Other Assets', openingOtherAssets],
-            ['Other Amounts Owed', openingLiabilities],
+            [t(language, 'reportsEquipmentPropertyLabel'), openingAssets],
+            [t(language, 'reportsOtherAssetsLabel'), openingOtherAssets],
+            [t(language, 'reportsOtherAmountsOwedLabel'), openingLiabilities],
         ];
         // openingLoans is excluded once a Loan Register exists -- its field
         // is read-only in that case (see the input row below) and always
         // holds the live register total, never a typed value to validate.
-        if (loanRegister.length === 0) fields.push(['Bank Loans & Debt', openingLoans]);
+        if (loanRegister.length === 0) fields.push([t(language, 'reportsBankLoansDebtLabel'), openingLoans]);
 
         for (const [label, value] of fields) {
             if (value && (isNaN(parseFloat(value)) || parseFloat(value) < 0)) {
-                setSaveError(`${label} must be a non-negative number, or left blank.`);
+                setSaveError(`${label} ${t(language, 'reportsMustBeNonNegativeOrBlankSuffix')}`);
                 return;
             }
         }
@@ -1302,7 +1322,7 @@ function BalanceSheetTab({ finance, wcMetrics, assets, settings, updateSettings,
         <View>
             <View style={styles.card}>
                 <View style={styles.cardHeaderRow}>
-                    <Text style={styles.cardTitle}>Balance Sheet</Text>
+                    <Text style={styles.cardTitle}>{t(language, 'reportsBalanceSheetTitle')}</Text>
                     <Text style={styles.sizeBadge}>{sizeLabel(bizSize)}</Text>
                 </View>
                 {/* The full Cash/AR/Equipment/Debts/Net Worth breakdown now lives
@@ -1317,40 +1337,40 @@ function BalanceSheetTab({ finance, wcMetrics, assets, settings, updateSettings,
 
                 {canWrite && (
                     <TouchableOpacity style={bsStyles.editBtn} onPress={() => { setSaveError(null); setEditing(e => !e); }}>
-                        <Text style={bsStyles.editBtnText}>{editing ? 'Cancel' : 'Edit Manual Values'}</Text>
+                        <Text style={bsStyles.editBtnText}>{editing ? t(language, 'cancel') : t(language, 'reportsEditManualValuesBtn')}</Text>
                     </TouchableOpacity>
                 )}
 
                 {editing && canWrite && (
                     <View style={bsStyles.editPanel}>
-                        <Text style={bsStyles.editTitle}>Enter Your Known Values</Text>
+                        <Text style={bsStyles.editTitle}>{t(language, 'reportsEnterKnownValuesTitle')}</Text>
                         <InputRow
-                            label="Equipment & Property"
+                            label={t(language, 'reportsEquipmentPropertyLabel')}
                             hint="Value of buildings, machinery, vehicles you own (not in Asset Register)"
                             value={openingAssets}
                             onChange={setOpeningAssets}
                         />
                         <InputRow
-                            label="Other Assets"
+                            label={t(language, 'reportsOtherAssetsLabel')}
                             hint="Investments, stock/inventory, deposits, prepaid expenses"
                             value={openingOtherAssets}
                             onChange={setOpeningOtherAssets}
                         />
                         <InputRow
-                            label="Bank Loans & Debt (manual fallback)"
+                            label={t(language, 'reportsBankLoansDebtManualLabel')}
                             hint={loanRegister.length > 0 ? `Auto-filled from your ${loanRegister.filter(l=>l.status==='active').length} active loan(s) in the Loan Register` : 'Or add loans in the Loan Register (More → Loans) to auto-populate this'}
                             value={loanRegister.length > 0 ? String(Math.round(liveLoansBalance)) : openingLoans}
                             onChange={loanRegister.length > 0 ? () => {} : setOpeningLoans}
                         />
                         <InputRow
-                            label="Other Amounts Owed"
+                            label={t(language, 'reportsOtherAmountsOwedLabel')}
                             hint="Tax owed, accrued expenses, any other debts not listed above"
                             value={openingLiabilities}
                             onChange={setOpeningLiabilities}
                         />
                         {saveError && <Text style={bsStyles.saveErrorText}>{saveError}</Text>}
                         <TouchableOpacity style={bsStyles.saveBtn} onPress={save}>
-                            <Text style={bsStyles.saveBtnText}>Save Changes</Text>
+                            <Text style={bsStyles.saveBtnText}>{t(language, 'saveChanges')}</Text>
                         </TouchableOpacity>
                         <Text style={bsStyles.editNote}>
                             Tip: Figures from your transactions (cash, customer invoices, supplier bills) are filled in automatically. Only enter values that are not tracked as transactions.
@@ -1360,9 +1380,9 @@ function BalanceSheetTab({ finance, wcMetrics, assets, settings, updateSettings,
             </View>
 
             <KpiRow items={[
-                { label: 'Sales',    value: formatCurrency(finance.income, currency),  color: Colors.income },
-                { label: 'Costs',    value: formatCurrency(finance.expense, currency), color: Colors.expense },
-                { label: 'Profit',   value: formatCurrency(finance.profit, currency),  color: finance.profit >= 0 ? Colors.income : Colors.expense },
+                { label: t(language, 'reportsSalesLabel'),    value: formatCurrency(finance.income, currency),  color: Colors.income },
+                { label: t(language, 'reportsCostsLabel'),    value: formatCurrency(finance.expense, currency), color: Colors.expense },
+                { label: t(language, 'reportsProfitLabel'),   value: formatCurrency(finance.profit, currency),  color: finance.profit >= 0 ? Colors.income : Colors.expense },
             ]} />
         </View>
     );
@@ -1396,29 +1416,29 @@ function PeriodLabel({ period }: { period: ReportPeriod }) {
     return <Text style={styles.periodLabel}>{labels[period]}</Text>;
 }
 
-function ComparisonBanner({ current, previous, currency }: { current: FinanceData; previous: FinanceData; currency: string }) {
+function ComparisonBanner({ current, previous, currency, language }: { current: FinanceData; previous: FinanceData; currency: string; language: Language }) {
     const incomeChg  = previous.income  > 0 ? ((current.income  - previous.income)  / previous.income)  * 100 : null;
     const expenseChg = previous.expense > 0 ? ((current.expense - previous.expense) / previous.expense) * 100 : null;
     const profitChg  = previous.profit  !== 0 ? ((current.profit - previous.profit) / Math.abs(previous.profit)) * 100 : null;
 
     return (
         <View style={{ flexDirection: 'row', backgroundColor: Colors.surface, padding: 10, gap: 4, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
-            <CompItem label="Income" curr={current.income} prev={previous.income} chg={incomeChg} currency={currency} positiveIsGood />
-            <CompItem label="Expenses" curr={current.expense} prev={previous.expense} chg={expenseChg} currency={currency} positiveIsGood={false} />
-            <CompItem label="Profit" curr={current.profit} prev={previous.profit} chg={profitChg} currency={currency} positiveIsGood />
+            <CompItem label={t(language, 'totalIncome')} curr={current.income} prev={previous.income} chg={incomeChg} currency={currency} positiveIsGood language={language} />
+            <CompItem label={t(language, 'totalExpenses')} curr={current.expense} prev={previous.expense} chg={expenseChg} currency={currency} positiveIsGood={false} language={language} />
+            <CompItem label={t(language, 'reportsProfitLabel')} curr={current.profit} prev={previous.profit} chg={profitChg} currency={currency} positiveIsGood language={language} />
         </View>
     );
 }
 
-function CompItem({ label, curr, prev, chg, currency, positiveIsGood }: {
-    label: string; curr: number; prev: number; chg: number | null; currency: string; positiveIsGood: boolean;
+function CompItem({ label, curr, prev, chg, currency, positiveIsGood, language }: {
+    label: string; curr: number; prev: number; chg: number | null; currency: string; positiveIsGood: boolean; language: Language;
 }) {
     const color = chg === null ? Colors.textMuted : (positiveIsGood ? chg >= 0 : chg <= 0) ? Colors.income : Colors.expense;
     return (
         <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={{ fontSize: 9, color: Colors.textMuted, marginBottom: 2 }}>{label}</Text>
             <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.textPrimary }}>{currency}{Math.abs(curr).toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
-            <Text style={{ fontSize: 10, color: Colors.textMuted }}>prev: {currency}{Math.abs(prev).toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
+            <Text style={{ fontSize: 10, color: Colors.textMuted }}>{t(language, 'reportsPrevLabel')} {currency}{Math.abs(prev).toLocaleString(undefined, { maximumFractionDigits: 0 })}</Text>
             {chg !== null && (
                 <Text style={{ fontSize: 10, fontWeight: '700', color }}>{chg >= 0 ? '▲' : '▼'}{Math.abs(chg).toFixed(1)}%</Text>
             )}
@@ -1461,8 +1481,8 @@ function KpiRow({ items }: { items: { label: string; value: string; color: strin
 // Deliberately ignores the Header's own selected Location: comparing
 // locations against each other only makes sense starting from every one
 // of them, not whichever single one happens to be selected right now.
-function LocationComparisonTab({ comparison, currency, periodLabel }: {
-    comparison: ReturnType<typeof computeLocationComparison>; currency: string; periodLabel: string;
+function LocationComparisonTab({ comparison, currency, periodLabel, language }: {
+    comparison: ReturnType<typeof computeLocationComparison>; currency: string; periodLabel: string; language: Language;
 }) {
     const { rows } = comparison;
     const fmt = (n: number) => formatCurrency(n, currency);
@@ -1470,8 +1490,8 @@ function LocationComparisonTab({ comparison, currency, periodLabel }: {
     if (rows.length === 0) {
         return (
             <View style={chartStyles.card}>
-                <Text style={chartStyles.title}>Location Comparison</Text>
-                <Text style={chartStyles.empty}>Add a second Location in Settings to compare them here.</Text>
+                <Text style={chartStyles.title}>{t(language, 'reportsLocationComparisonTitle')}</Text>
+                <Text style={chartStyles.empty}>{t(language, 'reportsLocationComparisonEmptyText')}</Text>
             </View>
         );
     }
@@ -1479,13 +1499,13 @@ function LocationComparisonTab({ comparison, currency, periodLabel }: {
     return (
         <View>
             <View style={chartStyles.card}>
-                <Text style={chartStyles.title}>Revenue vs. Profit by Location</Text>
+                <Text style={chartStyles.title}>{t(language, 'reportsRevenueProfitByLocationTitle')}</Text>
                 <Text style={{ fontSize: 11, color: Colors.textMuted, marginBottom: 8 }}>{periodLabel}</Text>
                 <GroupedBarChart
                     labels={rows.map(r => r.name)}
                     series={[
-                        { label: 'Revenue', color: Colors.income, values: rows.map(r => r.revenue) },
-                        { label: 'Profit',  color: Colors.primary, values: rows.map(r => r.profit) },
+                        { label: t(language, 'revenueLabel'), color: Colors.income, values: rows.map(r => r.revenue) },
+                        { label: t(language, 'reportsProfitLabel'),  color: Colors.primary, values: rows.map(r => r.profit) },
                     ]}
                 />
             </View>
@@ -1493,14 +1513,14 @@ function LocationComparisonTab({ comparison, currency, periodLabel }: {
             {rows.map(row => (
                 <View key={row.id ?? 'unassigned'} style={styles.card}>
                     <Text style={styles.cardTitle}>{row.name}</Text>
-                    <StatRow label="Revenue"               value={fmt(row.revenue)} color={Colors.income} />
-                    <StatRow label="Expenses"               value={fmt(row.expense)} color={Colors.expense} />
-                    <StatRow label="Profit"                 value={fmt(row.profit)}  color={row.profit >= 0 ? Colors.income : Colors.expense} bold />
-                    <StatRow label="Margin"                 value={`${row.marginPct.toFixed(1)}%`} color={Colors.textSecondary} />
-                    <StatRow label="Transactions"           value={String(row.transactionCount)} color={Colors.textSecondary} />
-                    <StatRow label="Customers Owe"          value={fmt(row.accountsReceivable)} color={Colors.income} />
-                    <StatRow label="Stock Value"            value={fmt(row.inventoryValue)} color={Colors.asset} />
-                    <StatRow label="Stock Items"            value={String(row.inventoryItemCount)} color={Colors.textSecondary} />
+                    <StatRow label={t(language, 'revenueLabel')}               value={fmt(row.revenue)} color={Colors.income} />
+                    <StatRow label={t(language, 'totalExpenses')}               value={fmt(row.expense)} color={Colors.expense} />
+                    <StatRow label={t(language, 'reportsProfitLabel')}                 value={fmt(row.profit)}  color={row.profit >= 0 ? Colors.income : Colors.expense} bold />
+                    <StatRow label={t(language, 'marginLabel')}                 value={`${row.marginPct.toFixed(1)}%`} color={Colors.textSecondary} />
+                    <StatRow label={t(language, 'reportsTransactionsCountLabel')}           value={String(row.transactionCount)} color={Colors.textSecondary} />
+                    <StatRow label={t(language, 'reportsCustomersOweLabel')}          value={fmt(row.accountsReceivable)} color={Colors.income} />
+                    <StatRow label={t(language, 'reportsStockValueLabel')}            value={fmt(row.inventoryValue)} color={Colors.asset} />
+                    <StatRow label={t(language, 'reportsStockItemsLabel')}            value={String(row.inventoryItemCount)} color={Colors.textSecondary} />
                 </View>
             ))}
 
@@ -1513,19 +1533,19 @@ function LocationComparisonTab({ comparison, currency, periodLabel }: {
     );
 }
 
-function MonthlyChart({ trend, currency }: { trend: MonthlyPoint[]; currency: string }) {
+function MonthlyChart({ trend, currency, language }: { trend: MonthlyPoint[]; currency: string; language: Language }) {
     return (
         <View style={chartStyles.card}>
-            <Text style={chartStyles.title}>Monthly Revenue vs Expenses (last 6 months)</Text>
+            <Text style={chartStyles.title}>{t(language, 'reportsMonthlyRevenueExpensesChartTitle')}</Text>
             <GroupedBarChart
                 labels={trend.map(p => p.label)}
                 series={[
-                    { label: 'Revenue', color: Colors.income, values: trend.map(p => p.income) },
-                    { label: 'Expenses', color: Colors.expense, values: trend.map(p => p.expense) },
+                    { label: t(language, 'revenueLabel'), color: Colors.income, values: trend.map(p => p.income) },
+                    { label: t(language, 'totalExpenses'), color: Colors.expense, values: trend.map(p => p.expense) },
                 ]}
             />
             {trend.every(p => p.income === 0 && p.expense === 0) && (
-                <Text style={chartStyles.empty}>No transactions in the last 6 months</Text>
+                <Text style={chartStyles.empty}>{t(language, 'reportsNoTransactionsLast6MonthsText')}</Text>
             )}
         </View>
     );

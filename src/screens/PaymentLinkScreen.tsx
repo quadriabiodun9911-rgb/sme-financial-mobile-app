@@ -14,9 +14,10 @@ import { claimIncomingPayments } from '../utils/incomingPayments';
 import { savePendingPayment, PendingPayment } from '../utils/pendingPayment';
 import { invokePaymentInit } from '../utils/paymentGateway';
 import { formatCurrency } from '../utils/finance';
+import { t } from '../utils/i18n';
 
 export default function PaymentLinkScreen() {
-    const { settings, user, navigate, goBack, navParams, addTransaction, updateTransaction, markInvoiceStatus, transactions, invoices } = useApp() as any;
+    const { settings, user, navigate, goBack, navParams, addTransaction, updateTransaction, markInvoiceStatus, transactions, invoices, language } = useApp() as any;
     // Always the latest `transactions`, read inside the claim effect below --
     // that effect's own closure is fixed at mount (empty deps), so reading
     // `transactions` directly there would use whatever snapshot existed
@@ -93,7 +94,7 @@ export default function PaymentLinkScreen() {
             // existingRefs itself.
             const liveTransactions = transactionsRef.current || [];
             const existingRefs = new Set<string>(
-                liveTransactions.filter((t: any) => t.status === 'paid').map((t: any) => t.reference).filter(Boolean)
+                liveTransactions.filter((tx: any) => tx.status === 'paid').map((tx: any) => tx.reference).filter(Boolean)
             );
             const liveInvoiceTotals = (invoicesRef.current || []).map((inv: any) => ({ id: inv.id, total: inv.total }));
             await claimIncomingPayments(ownerUserId, existingRefs, addTransaction, markInvoiceStatus, liveTransactions, updateTransaction, liveInvoiceTotals);
@@ -107,7 +108,7 @@ export default function PaymentLinkScreen() {
 
     const validate = () => {
         if (!amount || amountNum <= 0) {
-            setAmountError('Please enter a valid amount first.');
+            setAmountError(t(language, 'validAmountRequiredError'));
             return false;
         }
         setAmountError('');
@@ -177,7 +178,7 @@ export default function PaymentLinkScreen() {
     // channel the user picked.
     const buildShareableMessage = async (): Promise<string> => {
         setLoading(true);
-        setLoadingMsg('Preparing payment request…');
+        setLoadingMsg(t(language, 'preparingPaymentRequestStatus'));
         try {
             return buildMessage(await getCheckoutLink());
         } finally {
@@ -192,15 +193,15 @@ export default function PaymentLinkScreen() {
         if (Platform.OS === 'web') {
             try {
                 if (navigator.share) {
-                    await navigator.share({ title: `Payment Request — ${businessName}`, text: msg });
+                    await navigator.share({ title: `${t(language, 'paymentRequestTitlePrefix')} ${businessName}`, text: msg });
                 } else {
                     await navigator.clipboard.writeText(msg);
                     window.alert('Copied! Payment request copied to clipboard. Paste it to send to your customer.');
                 }
             } catch { /* user cancelled */ }
         } else {
-            try { await Share.share({ message: msg, title: `Payment Request — ${businessName}` }); }
-            catch { Alert.alert('Error', 'Could not open share dialog.'); }
+            try { await Share.share({ message: msg, title: `${t(language, 'paymentRequestTitlePrefix')} ${businessName}` }); }
+            catch { Alert.alert(t(language, 'error'), 'Could not open share dialog.'); }
         }
     };
 
@@ -212,7 +213,7 @@ export default function PaymentLinkScreen() {
             openWebUrl(url);
         } else {
             Linking.openURL(url).catch(() =>
-                Alert.alert('WhatsApp not available', 'Please open WhatsApp manually and paste the payment request.')
+                Alert.alert(t(language, 'whatsappNotAvailableAlertTitle'), 'Please open WhatsApp manually and paste the payment request.')
             );
         }
     };
@@ -224,7 +225,7 @@ export default function PaymentLinkScreen() {
         if (!validate()) return;
         if (!customerEmail) {
             if (Platform.OS === 'web') window.alert('Customer email required. Enter the customer\'s email to send by email.');
-            else Alert.alert('Email required', 'Enter the customer\'s email to send by email.');
+            else Alert.alert(t(language, 'emailRequiredAlertTitle'), 'Enter the customer\'s email to send by email.');
             return;
         }
         const msg = await buildShareableMessage();
@@ -234,7 +235,7 @@ export default function PaymentLinkScreen() {
         Linking.openURL(`mailto:${to}?subject=${subject}&body=${body}`).catch(() => {
             const errMsg = 'No email app is configured on this device.';
             if (Platform.OS === 'web') window.alert(errMsg);
-            else Alert.alert('Could not open email', errMsg);
+            else Alert.alert(t(language, 'couldNotOpenEmailAlertTitle'), errMsg);
         });
     };
 
@@ -243,7 +244,7 @@ export default function PaymentLinkScreen() {
         if (!validate()) return;
         if (!customerPhone) {
             if (Platform.OS === 'web') window.alert('Customer phone number required. Enter it above to send by text.');
-            else Alert.alert('Phone number required', 'Enter the customer\'s phone number to send by text.');
+            else Alert.alert(t(language, 'phoneRequiredAlertTitle'), 'Enter the customer\'s phone number to send by text.');
             return;
         }
         const msg = await buildShareableMessage();
@@ -252,7 +253,7 @@ export default function PaymentLinkScreen() {
         Linking.openURL(`sms:${customerPhone}${separator}body=${body}`).catch(() => {
             const errMsg = 'No messaging app is configured on this device.';
             if (Platform.OS === 'web') window.alert(errMsg);
-            else Alert.alert('Could not open messages', errMsg);
+            else Alert.alert(t(language, 'couldNotOpenMessagesAlertTitle'), errMsg);
         });
     };
 
@@ -271,18 +272,18 @@ export default function PaymentLinkScreen() {
         if (!validate()) return;
         if (!hasPaystack && !hasFlutterwave) {
             const msg = 'Connect Paystack or Flutterwave in Settings → Payment Gateways to generate a scan-to-pay QR code.';
-            if (Platform.OS === 'web') window.alert(msg); else Alert.alert('Connect a gateway first', msg);
+            if (Platform.OS === 'web') window.alert(msg); else Alert.alert(t(language, 'connectGatewayFirstAlertTitle'), msg);
             return;
         }
         setLoading(true);
-        setLoadingMsg('Generating QR code…');
+        setLoadingMsg(t(language, 'generatingQrCodeStatus'));
         try {
             const link = await getCheckoutLink();
             if (!link) throw new Error('Could not generate a payment link. Please try again.');
             setQrLink(link);
         } catch (e: any) {
             const msg = e.message || 'Could not generate a QR code.';
-            if (Platform.OS === 'web') window.alert(msg); else Alert.alert('Error', msg);
+            if (Platform.OS === 'web') window.alert(msg); else Alert.alert(t(language, 'error'), msg);
         } finally {
             setLoading(false);
             setLoadingMsg('');
@@ -302,7 +303,7 @@ export default function PaymentLinkScreen() {
             setTimeout(() => setCopied(false), 2000);
         } catch {
             if (Platform.OS === 'web') window.alert('Could not copy text.');
-            else Alert.alert('Error', 'Could not copy text.');
+            else Alert.alert(t(language, 'error'), 'Could not copy text.');
         }
     };
 
@@ -339,12 +340,12 @@ export default function PaymentLinkScreen() {
         if (!validate()) return;
         if (!customerEmail) {
             if (Platform.OS === 'web') window.alert('Email required. Please enter the customer email to use Paystack.');
-            else Alert.alert('Email required', 'Please enter the customer email to use Paystack.');
+            else Alert.alert(t(language, 'emailRequiredAlertTitle'), 'Please enter the customer email to use Paystack.');
             return;
         }
         setLoading(true);
-        setLoadingMsg('Opening Paystack… please wait');
-        const wakeTimer = setTimeout(() => setLoadingMsg('Server starting up, please wait ~30s…'), 5000);
+        setLoadingMsg(t(language, 'openingPaystackStatus'));
+        const wakeTimer = setTimeout(() => setLoadingMsg(t(language, 'serverStartingUpStatus')), 5000);
         try {
             const data = await invokePaymentInit({
                 provider: 'paystack',
@@ -360,7 +361,7 @@ export default function PaymentLinkScreen() {
             await goToCheckout('paystack', authUrl, data.reference);
         } catch (e: any) {
             const serverDown = e.message?.includes('Server error') || e.message?.includes('fetch') || e.message?.includes('Network');
-            const title = serverDown ? '🔌 Server unavailable' : 'Paystack error';
+            const title = serverDown ? t(language, 'serverUnavailableAlertTitle') : t(language, 'paystackErrorAlertTitle');
             const body = serverDown
                 ? 'The payment server is offline or starting up. Please try again in 30 seconds, or use “Send Payment Request” to share a manual payment link.'
                 : (e.message || 'Could not start payment.');
@@ -381,12 +382,12 @@ export default function PaymentLinkScreen() {
         if (!validate()) return;
         if (!customerEmail) {
             if (Platform.OS === 'web') window.alert('Email required. Please enter the customer email to use Korapay.');
-            else Alert.alert('Email required', 'Please enter the customer email to use Korapay.');
+            else Alert.alert(t(language, 'emailRequiredAlertTitle'), 'Please enter the customer email to use Korapay.');
             return;
         }
         setLoading(true);
-        setLoadingMsg('Opening Korapay… please wait');
-        const wakeTimer = setTimeout(() => setLoadingMsg('Server starting up, please wait ~30s…'), 5000);
+        setLoadingMsg(t(language, 'openingKorapayStatus'));
+        const wakeTimer = setTimeout(() => setLoadingMsg(t(language, 'serverStartingUpStatus')), 5000);
         try {
             const ref  = `QD360-${Date.now()}`;
             const data = await invokePaymentInit({
@@ -400,7 +401,7 @@ export default function PaymentLinkScreen() {
             await goToCheckout('korapay', data.checkoutUrl, data.reference || ref);
         } catch (e: any) {
             const networkDown = e.message?.includes('fetch') || e.message?.includes('Network');
-            const title = networkDown ? '🔌 Server unavailable' : 'Korapay error';
+            const title = networkDown ? t(language, 'serverUnavailableAlertTitle') : t(language, 'korapayErrorAlertTitle');
             const body = networkDown
                 ? 'The payment server is offline or starting up. Please try again in 30 seconds.'
                 : (e.message || 'Could not initialise payment.');
@@ -421,12 +422,12 @@ export default function PaymentLinkScreen() {
         if (!validate()) return;
         if (!customerEmail) {
             if (Platform.OS === 'web') window.alert('Email required. Please enter the customer email to use Flutterwave.');
-            else Alert.alert('Email required', 'Please enter the customer email to use Flutterwave.');
+            else Alert.alert(t(language, 'emailRequiredAlertTitle'), 'Please enter the customer email to use Flutterwave.');
             return;
         }
         setLoading(true);
-        setLoadingMsg('Opening Flutterwave… please wait');
-        const wakeTimer = setTimeout(() => setLoadingMsg('Server starting up, please wait ~30s…'), 5000);
+        setLoadingMsg(t(language, 'openingFlutterwaveStatus'));
+        const wakeTimer = setTimeout(() => setLoadingMsg(t(language, 'serverStartingUpStatus')), 5000);
         try {
             const ref  = `QD360-${Date.now()}`;
             const data = await invokePaymentInit({
@@ -440,7 +441,7 @@ export default function PaymentLinkScreen() {
             await goToCheckout('flutterwave', data.checkoutUrl, ref);
         } catch (e: any) {
             const networkDown = e.message?.includes('fetch') || e.message?.includes('Network');
-            const title = networkDown ? '🔌 Server unavailable' : 'Flutterwave error';
+            const title = networkDown ? t(language, 'serverUnavailableAlertTitle') : t(language, 'flutterwaveErrorAlertTitle');
             const body = networkDown
                 ? 'The payment server is offline or starting up. Please try again in 30 seconds.'
                 : (e.message || 'Could not initialise payment.');
@@ -461,12 +462,12 @@ export default function PaymentLinkScreen() {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => { if (!goBack()) navigate('dashboard'); }}>
-                    <Text style={styles.backBtn}>← Back</Text>
+                    <Text style={styles.backBtn}>← {t(language, 'back')}</Text>
                 </TouchableOpacity>
                 <View>
                     <View style={styles.titleRow}>
                         <Icon name="credit-card" size={17} color={Colors.textPrimary} />
-                        <Text style={styles.title}>Collect Payment</Text>
+                        <Text style={styles.title}>{t(language, 'collectPayment')}</Text>
                     </View>
                     <Text style={styles.subtitle}>{currencyCode} · {businessName}</Text>
                 </View>
@@ -475,7 +476,7 @@ export default function PaymentLinkScreen() {
             {/* Live preview */}
             {amountNum > 0 && (
                 <View style={styles.previewCard}>
-                    <Text style={styles.previewLabel}>Payment Amount</Text>
+                    <Text style={styles.previewLabel}>{t(language, 'paymentAmountLabel')}</Text>
                     <Text style={styles.previewAmount}>{formatCurrency(amountNum, currency)}</Text>
                     {description  ? <Text style={styles.previewDesc}>{description}</Text>         : null}
                     {customerName ? (
@@ -509,25 +510,25 @@ export default function PaymentLinkScreen() {
 
             {/* Form */}
             <View style={styles.formCard}>
-                <Text style={styles.sectionTitle}>Payment Details</Text>
-                <Text style={styles.label}>Amount ({currency}) *</Text>
+                <Text style={styles.sectionTitle}>{t(language, 'paymentDetailsSectionTitle')}</Text>
+                <Text style={styles.label}>{t(language, 'amountLabel')} ({currency}) *</Text>
                 <TextInput
                     style={[styles.input, amountError ? { borderColor: '#ef4444' } : null]}
                     value={amount}
                     onChangeText={v => { setAmount(v); if (amountError) setAmountError(''); }}
                     placeholder="0.00" placeholderTextColor={Colors.muted} keyboardType="decimal-pad" />
                 {!!amountError && <Text style={styles.errorText}>{amountError}</Text>}
-                <Text style={styles.label}>What is this for?</Text>
+                <Text style={styles.label}>{t(language, 'whatIsThisForLabel')}</Text>
                 <TextInput style={styles.input} value={description} onChangeText={setDescription}
                     placeholder="e.g. Invoice #001, Consulting fee" placeholderTextColor={Colors.muted} />
-                <Text style={styles.label}>Customer Name</Text>
+                <Text style={styles.label}>{t(language, 'customerNameLabel')}</Text>
                 <TextInput style={styles.input} value={customerName} onChangeText={setCustomerName}
                     placeholder="e.g. Amara Enterprises" placeholderTextColor={Colors.muted} />
-                <Text style={styles.label}>Customer Email {(hasPaystack || hasKorapay || hasFlutterwave) ? '*' : '(optional)'}</Text>
+                <Text style={styles.label}>{t(language, 'customerEmailLabel')} {(hasPaystack || hasKorapay || hasFlutterwave) ? '*' : t(language, 'optionalParenLabel')}</Text>
                 <TextInput style={styles.input} value={customerEmail} onChangeText={setCustomerEmail}
                     placeholder="customer@email.com" placeholderTextColor={Colors.muted}
                     keyboardType="email-address" autoCapitalize="none" />
-                <Text style={styles.label}>Customer Phone (optional)</Text>
+                <Text style={styles.label}>{t(language, 'customerPhoneLabel')} {t(language, 'optionalParenLabel')}</Text>
                 <TextInput style={styles.input} value={customerPhone} onChangeText={setCustomerPhone}
                     placeholder="+234 801 234 5678" placeholderTextColor={Colors.muted}
                     keyboardType="phone-pad" />
@@ -536,7 +537,7 @@ export default function PaymentLinkScreen() {
             {/* Online payment gateways */}
             {(hasPaystack || hasKorapay || hasFlutterwave) && (
                 <View style={styles.gatewayCard}>
-                    <Text style={styles.sectionTitle}>Collect Online Payment</Text>
+                    <Text style={styles.sectionTitle}>{t(language, 'collectOnlinePaymentTitle')}</Text>
                     <Text style={styles.gatewayHint}>
                         Opens a secure payment page in the browser. Customer pays with card, bank transfer, USSD, or mobile money.
                     </Text>
@@ -555,10 +556,10 @@ export default function PaymentLinkScreen() {
                             <View style={styles.btnIconRow}>
                                 <Icon name={loading ? 'clock' : 'credit-card'} size={15} color="#fff" />
                                 <Text style={styles.paystackBtnText}>
-                                    {loading ? 'Please wait…' : 'Pay with Paystack'}
+                                    {loading ? t(language, 'pleaseWaitLabel') : t(language, 'payWithPaystackLabel')}
                                 </Text>
                             </View>
-                            <Text style={styles.gatewaySubtitle}>Cards · Bank Transfer · USSD · MoMo</Text>
+                            <Text style={styles.gatewaySubtitle}>{t(language, 'cardsEtcSubtitle')}</Text>
                         </TouchableOpacity>
                     )}
                     {hasKorapay && (
@@ -566,13 +567,13 @@ export default function PaymentLinkScreen() {
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                                 <View style={styles.btnIconRow}>
                                     <Icon name="credit-card" size={15} color="#fff" />
-                                    <Text style={styles.korapayBtnText}>Pay with Korapay</Text>
+                                    <Text style={styles.korapayBtnText}>{t(language, 'payWithKorapayLabel')}</Text>
                                 </View>
                                 <View style={styles.comingSoonBadge}>
-                                    <Text style={styles.comingSoonText}>Coming Soon</Text>
+                                    <Text style={styles.comingSoonText}>{t(language, 'comingSoonLabel')}</Text>
                                 </View>
                             </View>
-                            <Text style={styles.gatewaySubtitle}>KYC verification in progress</Text>
+                            <Text style={styles.gatewaySubtitle}>{t(language, 'kycVerificationInProgressLabel')}</Text>
                         </View>
                     )}
                     {hasFlutterwave && (
@@ -584,10 +585,10 @@ export default function PaymentLinkScreen() {
                             <View style={styles.btnIconRow}>
                                 <Icon name={loading ? 'clock' : 'credit-card'} size={15} color="#fff" />
                                 <Text style={styles.flutterwaveBtnText}>
-                                    {loading ? 'Please wait…' : 'Pay with Flutterwave'}
+                                    {loading ? t(language, 'pleaseWaitLabel') : t(language, 'payWithFlutterwaveLabel')}
                                 </Text>
                             </View>
-                            <Text style={styles.gatewaySubtitle}>Cards · Bank Transfer · USSD · MoMo</Text>
+                            <Text style={styles.gatewaySubtitle}>{t(language, 'cardsEtcSubtitle')}</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -596,7 +597,7 @@ export default function PaymentLinkScreen() {
             {/* Scan & Pay In Person */}
             {(hasPaystack || hasFlutterwave) && (
                 <View style={styles.gatewayCard}>
-                    <Text style={styles.sectionTitle}>Scan & Pay In Person</Text>
+                    <Text style={styles.sectionTitle}>{t(language, 'scanAndPayInPersonTitle')}</Text>
                     <Text style={styles.gatewayHint}>
                         Show this to a customer standing in front of you — they scan it with their phone camera and pay immediately, no link to send, no typing on either side.
                     </Text>
@@ -608,7 +609,7 @@ export default function PaymentLinkScreen() {
                             <Text style={styles.qrAmount}>{formatCurrency(amountNum, currency)}</Text>
                             {!!description && <Text style={styles.qrDesc}>{description}</Text>}
                             <TouchableOpacity onPress={() => setQrLink(null)}>
-                                <Text style={styles.qrResetLink}>Generate a new code →</Text>
+                                <Text style={styles.qrResetLink}>{t(language, 'generateNewCodeLink')}</Text>
                             </TouchableOpacity>
                         </View>
                     ) : (
@@ -619,7 +620,7 @@ export default function PaymentLinkScreen() {
                         >
                             <View style={styles.btnIconRow}>
                                 <Icon name={loading ? 'clock' : 'grid'} size={15} color="#fff" />
-                                <Text style={styles.qrGenerateBtnText}>{loading ? 'Please wait…' : 'Generate QR Code'}</Text>
+                                <Text style={styles.qrGenerateBtnText}>{loading ? t(language, 'pleaseWaitLabel') : t(language, 'generateQrCodeLabel')}</Text>
                             </View>
                         </TouchableOpacity>
                     )}
@@ -631,31 +632,31 @@ export default function PaymentLinkScreen() {
                 <TouchableOpacity style={[styles.primaryBtn, loading && { opacity: 0.6 }]} onPress={handleShare} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name="send" size={15} color="#fff" />
-                        <Text style={styles.primaryBtnText}>Send Payment Request</Text>
+                        <Text style={styles.primaryBtnText}>{t(language, 'sendPaymentRequestLabel')}</Text>
                     </View>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.whatsappBtn, loading && { opacity: 0.6 }]} onPress={handleWhatsApp} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name="message-circle" size={15} color="#fff" />
-                        <Text style={styles.whatsappBtnText}>Share via WhatsApp</Text>
+                        <Text style={styles.whatsappBtnText}>{t(language, 'shareViaWhatsAppLabel')}</Text>
                     </View>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.emailBtn, (!customerEmail || loading) && { opacity: 0.5 }]} onPress={handleEmailCustomer} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name="mail" size={15} color="#fff" />
-                        <Text style={styles.emailBtnText}>Email Customer</Text>
+                        <Text style={styles.emailBtnText}>{t(language, 'emailCustomerLabel')}</Text>
                     </View>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.smsBtn, (!customerPhone || loading) && { opacity: 0.5 }]} onPress={handleTextCustomer} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name="message-square" size={15} color="#fff" />
-                        <Text style={styles.smsBtnText}>Text Customer</Text>
+                        <Text style={styles.smsBtnText}>{t(language, 'textCustomerLabel')}</Text>
                     </View>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.copyBtn, loading && { opacity: 0.6 }]} onPress={handleCopy} disabled={loading}>
                     <View style={styles.btnIconRow}>
                         <Icon name={copied ? 'check' : 'clipboard'} size={15} color={Colors.textSecondary} />
-                        <Text style={styles.copyBtnText}>{copied ? 'Copied!' : 'Copy to Clipboard'}</Text>
+                        <Text style={styles.copyBtnText}>{copied ? t(language, 'copiedTitle') : t(language, 'copyToClipboardLabel')}</Text>
                     </View>
                 </TouchableOpacity>
             </View>
@@ -665,13 +666,13 @@ export default function PaymentLinkScreen() {
                 <View style={styles.tipCard}>
                     <View style={[styles.titleRow, { marginBottom: 6 }]}>
                         <Icon name="zap" size={13} color={Colors.textPrimary} />
-                        <Text style={styles.tipTitle}>Enable online payments</Text>
+                        <Text style={styles.tipTitle}>{t(language, 'enableOnlinePaymentsTitle')}</Text>
                     </View>
                     <Text style={styles.tipBody}>
                         Connect your Paystack, Korapay, or Flutterwave account in Settings → Payment Gateways to let customers pay online with cards, bank transfer, USSD, or mobile money.
                     </Text>
                     <TouchableOpacity onPress={() => navigate('settings')}>
-                        <Text style={styles.tipLink}>Go to Settings →</Text>
+                        <Text style={styles.tipLink}>{t(language, 'goToSettingsBtn')}</Text>
                     </TouchableOpacity>
                 </View>
             )}

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CryptoJS from 'crypto-js';
-import { Transaction, BusinessSettings, FinancialGoal, Invoice, Bill, TeamMember, Language, Asset, InventoryItem, Loan, Budget, StaffMember, PayrollRun, FinancingContextData, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, FxRateSnapshot, Account, JournalEntry, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location, ServiceItem, OpenTab } from '../types';
+import { Transaction, BusinessSettings, FinancialGoal, Invoice, Bill, TeamMember, Language, Asset, InventoryItem, Loan, Budget, StaffMember, PayrollRun, FinancingContextData, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, FxRateSnapshot, Account, JournalEntry, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location, ServiceItem, OpenTab, SavingsCheckIn } from '../types';
 import { supabase } from './supabase';
 import {
     savePinSecurely, loadPinSecurely, clearPinSecurely, clearAllSecureData, saveAuthSecretSecurely, loadAuthSecretSecurely, clearAuthSecretSecurely,
@@ -2200,6 +2200,19 @@ export async function loadStockAdjustments(): Promise<StockAdjustment[] | null> 
     return safeParse<StockAdjustment[]>(raw);
 }
 
+// ─── Savings Check-Ins (Financial Sustainability's weekly save) ─────────────
+// Same local-only pattern as the records above -- a behavioral log of "I set
+// this aside this week," not a ledger movement (see SavingsCheckIn's own
+// doc comment in types/index.ts).
+export const SAVINGS_CHECKINS_KEY = '@quad360/savingsCheckIns';
+export async function saveSavingsCheckIns(checkIns: SavingsCheckIn[]): Promise<void> {
+    await AsyncStorage.setItem(SAVINGS_CHECKINS_KEY, JSON.stringify(checkIns));
+}
+export async function loadSavingsCheckIns(): Promise<SavingsCheckIn[] | null> {
+    const raw = await AsyncStorage.getItem(SAVINGS_CHECKINS_KEY);
+    return safeParse<SavingsCheckIn[]>(raw);
+}
+
 // Every local-only snapshot-history key above, in one place. All four
 // share the exact trait that makes them dangerous to forget clearing: no
 // Supabase table backs them (see each section's own comment), and they
@@ -2792,6 +2805,7 @@ export interface AppBackup {
     forecastHistory?: ForecastSnapshot[];
     dataConfidenceHistory?: DataConfidenceSnapshot[];
     healthScoreHistory?: HealthScoreSnapshot[];
+    savingsCheckIns?: SavingsCheckIn[];
     auditLogs?: unknown[];
     consents?: unknown[];
 }
@@ -2816,6 +2830,7 @@ export interface ExportInput {
     forecastHistory: ForecastSnapshot[];
     dataConfidenceHistory: DataConfidenceSnapshot[];
     healthScoreHistory: HealthScoreSnapshot[];
+    savingsCheckIns: SavingsCheckIn[];
 }
 
 export async function exportAllData(input: ExportInput): Promise<string> {
@@ -2875,6 +2890,7 @@ export async function importAllData(json: string): Promise<AppBackup> {
     if (parsed.forecastHistory) restores.push(saveForecastHistory(parsed.forecastHistory));
     if (parsed.dataConfidenceHistory) restores.push(saveDataConfidenceHistory(parsed.dataConfidenceHistory));
     if (parsed.healthScoreHistory) restores.push(saveHealthScoreHistory(parsed.healthScoreHistory));
+    if (parsed.savingsCheckIns) restores.push(saveSavingsCheckIns(parsed.savingsCheckIns));
     await Promise.all(restores);
     return parsed;
 }
@@ -2931,6 +2947,10 @@ const FINANCIAL_CACHE_KEYS = [
     // device would inherit the first account's doubtful-receivable and
     // write-off records.
     BAD_DEBT_PROVISIONS_KEY, RECEIVABLE_WRITE_OFFS_KEY, INVENTORY_WRITE_DOWNS_KEY, PRODUCTION_CYCLES_KEY, STOCK_ADJUSTMENTS_KEY,
+    // Financial Sustainability's weekly-save check-ins -- a streak/habit
+    // log, exactly the kind of "looks like MY data" leak this list's own
+    // header comment already flags for RetentionNudges' usage streak above.
+    SAVINGS_CHECKINS_KEY,
 ];
 
 // Clears local storage only — Supabase data is preserved so user can sign back in and recover.

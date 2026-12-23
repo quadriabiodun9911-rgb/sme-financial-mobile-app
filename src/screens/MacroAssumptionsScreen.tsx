@@ -10,22 +10,23 @@ import { showAlert, confirmAction } from '../utils/webAlert';
 import Icon, { IconName } from '../components/ui/Icon';
 import { Radius, Shadow, Spacing } from '../theme/tokens';
 import { canWriteBusinessData } from '../utils/rolePermissions';
+import { t, TranslationKey } from '../utils/i18n';
 
-const DRIVER_OPTIONS: { value: MacroDriver; label: string; icon: IconName }[] = [
-    { value: 'energy', label: 'Energy', icon: 'zap' },
-    { value: 'fx', label: 'FX', icon: 'repeat' },
-    { value: 'interestRate', label: 'Interest Rate', icon: 'percent' },
-    { value: 'inflation', label: 'Inflation', icon: 'trending-up' },
-    { value: 'commodity', label: 'Commodity Price', icon: 'package' },
-    { value: 'regulation', label: 'Regulation', icon: 'file-text' },
-    { value: 'supplyChain', label: 'Supply Chain', icon: 'truck' },
-    { value: 'demand', label: 'Market Demand', icon: 'activity' },
+const DRIVER_OPTIONS: { value: MacroDriver; labelKey: TranslationKey; icon: IconName }[] = [
+    { value: 'energy', labelKey: 'driverEnergyLabel', icon: 'zap' },
+    { value: 'fx', labelKey: 'driverFxLabel', icon: 'repeat' },
+    { value: 'interestRate', labelKey: 'driverInterestRateLabel', icon: 'percent' },
+    { value: 'inflation', labelKey: 'driverInflationLabel', icon: 'trending-up' },
+    { value: 'commodity', labelKey: 'driverCommodityLabel', icon: 'package' },
+    { value: 'regulation', labelKey: 'driverRegulationLabel', icon: 'file-text' },
+    { value: 'supplyChain', labelKey: 'driverSupplyChainLabel', icon: 'truck' },
+    { value: 'demand', labelKey: 'driverDemandLabel', icon: 'activity' },
 ];
 
-const CONFIDENCE_OPTIONS: { value: MacroAssumptionConfidence; label: string; color: string }[] = [
-    { value: 'low', label: 'Low — a guess or rumor', color: Colors.expense },
-    { value: 'medium', label: 'Medium — heard from someone reliable', color: Colors.warning },
-    { value: 'high', label: 'High — from an official source', color: Colors.income },
+const CONFIDENCE_OPTIONS: { value: MacroAssumptionConfidence; labelKey: TranslationKey; color: string }[] = [
+    { value: 'low', labelKey: 'confidenceLowOption', color: Colors.expense },
+    { value: 'medium', labelKey: 'confidenceMediumOption', color: Colors.warning },
+    { value: 'high', labelKey: 'confidenceHighOption', color: Colors.income },
 ];
 
 function confidenceMeta(confidence: MacroAssumptionConfidence | undefined) {
@@ -43,6 +44,7 @@ function driverMeta(driver: MacroDriver) {
 
 export default function MacroAssumptionsScreen() {
     const { transactions, settings, updateSettings, navigate, navParams, userRole } = useApp();
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const assumptions = settings.macroAssumptions ?? [];
     // 'viewer'/'external_accountant' can open this screen (it's on both
     // EXTERNAL_ACCOUNTANT_ALLOWED_SCREENS and VIEWER_ALLOWED_SCREENS in
@@ -57,7 +59,7 @@ export default function MacroAssumptionsScreen() {
     const constrainSheetWidth = Platform.OS === 'web' && windowWidth >= 720;
 
     const knownCategories = useMemo(() => {
-        const fromTxs = Array.from(new Set(transactions.filter(t => t.type === 'expense').map(t => t.category)));
+        const fromTxs = Array.from(new Set(transactions.filter(tx => tx.type === 'expense').map(tx => tx.category)));
         return Array.from(new Set([...fromTxs, ...DEFAULT_CATEGORIES])).sort();
     }, [transactions]);
 
@@ -136,13 +138,13 @@ export default function MacroAssumptionsScreen() {
         const pct = parseFloat(changePct);
         const months = parseInt(periodMonths, 10);
 
-        if (!trimmedLabel) { showAlert('Error', 'Give this assumption a label, e.g. "Diesel price".'); return; }
-        if (isNaN(pct)) { showAlert('Error', 'Enter the % change you\'ve observed or expect.'); return; }
-        if (!months || months <= 0) { showAlert('Error', 'Enter the number of months that % change applies to.'); return; }
+        if (!trimmedLabel) { showAlert(t(language, 'error'), t(language, 'giveAssumptionLabelError')); return; }
+        if (isNaN(pct)) { showAlert(t(language, 'error'), t(language, 'enterPctChangeError')); return; }
+        if (!months || months <= 0) { showAlert(t(language, 'error'), t(language, 'enterMonthsError')); return; }
         // Market Demand isn't corroborated against a specific expense
         // category the way a cost driver is (there's nothing in the books
         // to match a demand belief against), so it doesn't require one.
-        if (driver !== 'demand' && linkedCategories.length === 0) { showAlert('Error', 'Link at least one expense category so this can be matched against your actual spending.'); return; }
+        if (driver !== 'demand' && linkedCategories.length === 0) { showAlert(t(language, 'error'), t(language, 'linkCategoryError')); return; }
 
         const next: MacroAssumption = {
             id: editingId ?? generateId(),
@@ -165,7 +167,7 @@ export default function MacroAssumptionsScreen() {
     }
 
     function handleDelete(id: string, lbl: string) {
-        confirmAction('Delete Assumption', `Remove "${lbl}"?`, 'Delete', () => {
+        confirmAction(t(language, 'deleteAssumptionBtn'), `Remove "${lbl}"?`, t(language, 'delete'), () => {
             updateSettings({ macroAssumptions: assumptions.filter(a => a.id !== id) });
         });
     }
@@ -175,12 +177,12 @@ export default function MacroAssumptionsScreen() {
             <Header />
             <View style={s.headerRow}>
                 <TouchableOpacity onPress={() => navigate('settings')}>
-                    <Text style={s.backBtn}>← Settings</Text>
+                    <Text style={s.backBtn}>{t(language, 'backToSettingsArrow')}</Text>
                 </TouchableOpacity>
-                <Text style={s.screenTitle}>Macro Assumptions</Text>
+                <Text style={s.screenTitle}>{t(language, 'macroAssumptionsLabel')}</Text>
                 {canWrite && (
                     <TouchableOpacity style={s.addBtn} onPress={openAdd}>
-                        <Text style={s.addBtnText}>+ Add</Text>
+                        <Text style={s.addBtnText}>{t(language, 'addBtnPlus')}</Text>
                     </TouchableOpacity>
                 )}
             </View>
@@ -195,13 +197,13 @@ export default function MacroAssumptionsScreen() {
 
                 {assumptions.length === 0 ? (
                     <View style={s.emptyState}>
-                        <Text style={s.emptyTitle}>No assumptions yet</Text>
+                        <Text style={s.emptyTitle}>{t(language, 'noAssumptionsYetTitle')}</Text>
                         <Text style={s.emptySub}>
                             e.g. "Diesel price up 20% this quarter" linked to your Fuel/Utilities category
                         </Text>
                         {canWrite && (
                             <TouchableOpacity style={s.emptyBtn} onPress={openAdd}>
-                                <Text style={s.emptyBtnText}>+ Add Your First Assumption</Text>
+                                <Text style={s.emptyBtnText}>{t(language, 'addFirstAssumptionBtn')}</Text>
                             </TouchableOpacity>
                         )}
                     </View>
@@ -214,7 +216,7 @@ export default function MacroAssumptionsScreen() {
                                     <Icon name={meta.icon} size={20} color={Colors.textSecondary} />
                                     <View style={{ flex: 1 }}>
                                         <Text style={s.cardLabel}>{a.label}</Text>
-                                        <Text style={s.cardDriver}>{meta.label}</Text>
+                                        <Text style={s.cardDriver}>{t(language, meta.labelKey)}</Text>
                                     </View>
                                     <Text style={[s.cardChange, { color: (a.changePct >= 0) === (a.driver === 'demand') ? Colors.income : Colors.expense }]}>
                                         {a.changePct >= 0 ? '+' : ''}{a.changePct}% / {a.periodMonths}mo
@@ -222,7 +224,7 @@ export default function MacroAssumptionsScreen() {
                                 </View>
                                 <View style={s.chipRow}>
                                     {a.driver === 'demand'
-                                        ? <View style={s.catChip}><Text style={s.catChipText}>Applies business-wide</Text></View>
+                                        ? <View style={s.catChip}><Text style={s.catChipText}>{t(language, 'appliesBusinessWideLabel')}</Text></View>
                                         : a.linkedCategories.map(c => (
                                             <View key={c} style={s.catChip}><Text style={s.catChipText}>{c}</Text></View>
                                         ))}
@@ -230,13 +232,13 @@ export default function MacroAssumptionsScreen() {
                                 {a.note ? <Text style={s.cardNote}>{a.note}</Text> : null}
                                 <View style={s.metaRow}>
                                     <Text style={s.cardUpdated}>
-                                        {a.source ? `Source: ${a.source} · ` : 'Source not recorded · '}
-                                        Updated {new Date(a.updatedAt).toLocaleDateString()}
+                                        {a.source ? `${t(language, 'sourceColonLabel')} ${a.source} · ` : `${t(language, 'sourceNotRecordedLabel')} · `}
+                                        {t(language, 'updatedLabel')} {new Date(a.updatedAt).toLocaleDateString()}
                                     </Text>
                                     {confidenceMeta(a.confidence) && (
                                         <View style={[s.confidenceBadge, { backgroundColor: confidenceMeta(a.confidence)!.color + '22' }]}>
                                             <Text style={[s.confidenceBadgeText, { color: confidenceMeta(a.confidence)!.color }]}>
-                                                {a.confidence} confidence
+                                                {a.confidence} {t(language, 'confidenceSuffixLabel')}
                                             </Text>
                                         </View>
                                     )}
@@ -252,9 +254,9 @@ export default function MacroAssumptionsScreen() {
                 <View style={[s.sheet, constrainSheetWidth && s.sheetWide]}>
                     <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
                         <View style={s.sheetHandle} />
-                        <Text style={s.sheetTitle}>{editingId ? 'Edit Assumption' : 'Add Assumption'}</Text>
+                        <Text style={s.sheetTitle}>{editingId ? t(language, 'editAssumptionTitle') : t(language, 'addAssumptionTitle')}</Text>
 
-                        <Text style={s.fieldLabel}>What kind of factor is this?</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'whatKindOfFactorLabel')}</Text>
                         <View style={s.driverGrid}>
                             {DRIVER_OPTIONS.map(opt => (
                                 <TouchableOpacity
@@ -264,7 +266,7 @@ export default function MacroAssumptionsScreen() {
                                 >
                                     <View style={s.driverChipInner}>
                                         <Icon name={opt.icon} size={14} color={driver === opt.value ? Colors.primary : Colors.textSecondary} />
-                                        <Text style={[s.driverChipText, driver === opt.value && s.driverChipTextActive]}>{opt.label}</Text>
+                                        <Text style={[s.driverChipText, driver === opt.value && s.driverChipTextActive]}>{t(language, opt.labelKey)}</Text>
                                     </View>
                                 </TouchableOpacity>
                             ))}
@@ -301,7 +303,7 @@ export default function MacroAssumptionsScreen() {
 
                         {driver !== 'demand' && (
                             <>
-                                <Text style={s.fieldLabel}>Which expense categories does this affect?</Text>
+                                <Text style={s.fieldLabel}>{t(language, 'whichCategoriesAffectLabel')}</Text>
                                 <View style={s.chipRow}>
                                     {knownCategories.map(cat => (
                                         <TouchableOpacity
@@ -316,7 +318,7 @@ export default function MacroAssumptionsScreen() {
                             </>
                         )}
 
-                        <Text style={s.fieldLabel}>Where did this come from?</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'whereFromLabel')}</Text>
                         <TextInput
                             style={s.input}
                             placeholder='e.g. "NNPC pump price bulletin" or "Heard from my supplier"'
@@ -325,7 +327,7 @@ export default function MacroAssumptionsScreen() {
                             onChangeText={setSource}
                         />
 
-                        <Text style={s.fieldLabel}>How sure are you of this figure?</Text>
+                        <Text style={s.fieldLabel}>{t(language, 'howSureLabel')}</Text>
                         <View style={s.chipRow}>
                             {CONFIDENCE_OPTIONS.map(opt => (
                                 <TouchableOpacity
@@ -333,7 +335,7 @@ export default function MacroAssumptionsScreen() {
                                     style={[s.catChip, confidence === opt.value && { backgroundColor: opt.color + '20', borderColor: opt.color }]}
                                     onPress={() => setConfidence(confidence === opt.value ? undefined : opt.value)}
                                 >
-                                    <Text style={[s.catChipText, confidence === opt.value && { color: opt.color, fontWeight: '700' }]}>{opt.label}</Text>
+                                    <Text style={[s.catChipText, confidence === opt.value && { color: opt.color, fontWeight: '700' }]}>{t(language, opt.labelKey)}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
@@ -348,7 +350,7 @@ export default function MacroAssumptionsScreen() {
                         />
 
                         <TouchableOpacity style={s.saveBtn} onPress={handleSave}>
-                            <Text style={s.saveBtnText}>{editingId ? 'Save Changes' : 'Add Assumption'}</Text>
+                            <Text style={s.saveBtnText}>{editingId ? t(language, 'saveChanges') : t(language, 'addAssumptionTitle')}</Text>
                         </TouchableOpacity>
 
                         {editingId && (
@@ -356,7 +358,7 @@ export default function MacroAssumptionsScreen() {
                                 const a = assumptions.find(a => a.id === editingId);
                                 if (a) { setShowForm(false); setTimeout(() => handleDelete(a.id, a.label), 300); }
                             }}>
-                                <Text style={s.deleteBtnText}>Delete Assumption</Text>
+                                <Text style={s.deleteBtnText}>{t(language, 'deleteAssumptionBtn')}</Text>
                             </TouchableOpacity>
                         )}
                     </ScrollView>

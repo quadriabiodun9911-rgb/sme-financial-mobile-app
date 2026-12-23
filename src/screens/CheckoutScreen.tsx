@@ -25,11 +25,12 @@ import { auditEvents } from '../utils/auditLog';
 import { uploadSalePhoto } from '../utils/salePhotos';
 import { getInventoryItemPhotoSignedUrl } from '../utils/itemPhotos';
 import { Transaction } from '../types';
+import { t, TranslationKey } from '../utils/i18n';
 
-const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
-    { value: 'full', label: 'Full payment' },
-    { value: 'credit', label: 'Credit (pay later)' },
-    { value: 'deposit', label: 'Deposit' },
+const SALE_TYPES: { value: CheckoutSaleType; labelKey: TranslationKey }[] = [
+    { value: 'full', labelKey: 'checkoutSaleTypeFullLabel' },
+    { value: 'credit', labelKey: 'checkoutSaleTypeCreditLabel' },
+    { value: 'deposit', labelKey: 'checkoutSaleTypeDepositLabel' },
 ];
 
 // Returns are retail-only -- there's no concept of "returning" a service
@@ -38,7 +39,7 @@ const SALE_TYPES: { value: CheckoutSaleType; label: string }[] = [
 const RECENT_SALES_LOOKBACK = 60;
 
 export default function CheckoutScreen() {
-    const { inventory: allInventoryItems, services, transactions, staff, stockAdjustments, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId, openTabs, addOpenTab, updateOpenTabLines, closeOpenTab, isDemoMode } = useApp();
+    const { inventory: allInventoryItems, services, transactions, staff, stockAdjustments, updateInventoryItem, addTransaction, updateTransaction, addStockAdjustment, navigate, settings, selectedLocationId, openTabs, addOpenTab, updateOpenTabLines, closeOpenTab, isDemoMode, language } = useApp() as ReturnType<typeof useApp>;
     const hydrated = useAppReady();
     // Stock is genuinely separate per location (same SKU at two shops is two
     // real piles, not one record two locations happened to touch -- see
@@ -69,7 +70,7 @@ export default function CheckoutScreen() {
     const [activeTabId, setActiveTabId] = useState<string | null>(null);
     const [showNewTabInput, setShowNewTabInput] = useState(false);
     const [newTabLabel, setNewTabLabel] = useState('');
-    const activeTab = openTabs.find(t => t.id === activeTabId) ?? null;
+    const activeTab = openTabs.find(tb => tb.id === activeTabId) ?? null;
     const [discountType, setDiscountType] = useState<DiscountType>('fixed');
     const [discountValue, setDiscountValue] = useState('');
     const [scannerOpen, setScannerOpen] = useState(false);
@@ -157,7 +158,7 @@ export default function CheckoutScreen() {
     // comment on existingReferences).
     const buildPaidReferenceSet = () =>
         new Set<string>(
-            transactions.filter((t: Transaction) => t.status === 'paid').map((t: Transaction) => t.reference).filter(Boolean) as string[]
+            transactions.filter((tx: Transaction) => tx.status === 'paid').map((tx: Transaction) => tx.reference).filter(Boolean) as string[]
         );
 
     // Catches a payment the gateway's webhook already confirmed while this
@@ -215,12 +216,12 @@ export default function CheckoutScreen() {
     const handleScanned = (code: string) => {
         setScannerOpen(false);
         const match = matchInventoryBySku(inventory, code);
-        if (!match) { showAlert('Not found', 'No product matches that barcode.'); return; }
+        if (!match) { showAlert(t(language, 'notFoundTitle'), 'No product matches that barcode.'); return; }
         // Same out-of-stock guard the product grid's own tap handler enforces
         // (it disables the tile and shows "Out of stock" below) -- without
         // it, scanning a zero-stock item's barcode slips past that guard
         // entirely and adds it to the cart anyway.
-        if (match.quantity <= 0) { showAlert('Out of stock', `${match.name} has none left in stock.`); return; }
+        if (match.quantity <= 0) { showAlert(t(language, 'checkoutOutOfStockLabel'), `${match.name} has none left in stock.`); return; }
         addToCart('product', match.id, match.name, match.sellingPrice ?? 0, 'Sales');
     };
 
@@ -232,7 +233,7 @@ export default function CheckoutScreen() {
     // nothing in Inventory to put back.
     const recentSales = useMemo(
         () => transactions
-            .filter((t: Transaction) => t.type === 'income' && !!t.inventoryItemId)
+            .filter((tx: Transaction) => tx.type === 'income' && !!tx.inventoryItemId)
             .sort((a: Transaction, b: Transaction) => b.date.localeCompare(a.date))
             .slice(0, RECENT_SALES_LOOKBACK),
         [transactions],
@@ -257,11 +258,11 @@ export default function CheckoutScreen() {
     const confirmReturn = (tx: Transaction) => {
         if (recordingReturnRef.current) return;
         const qty = parseFloat(returnQty);
-        if (isNaN(qty) || qty <= 0) { showAlert('Validation', 'Enter how many units are being returned.'); return; }
+        if (isNaN(qty) || qty <= 0) { showAlert(t(language, 'checkoutValidationTitle'), 'Enter how many units are being returned.'); return; }
         const maxReturnable = (tx.unitsSold ?? 0) - alreadyReturnedQty(tx.id);
         if (qty > maxReturnable) {
             showAlert(
-                'Validation',
+                t(language, 'checkoutValidationTitle'),
                 maxReturnable <= 0
                     ? 'This sale has already been fully returned.'
                     : `Only ${maxReturnable} unit${maxReturnable === 1 ? '' : 's'} can still be returned from this sale.`
@@ -282,7 +283,7 @@ export default function CheckoutScreen() {
             actualUnitPrice,
         });
         setReturningTxId(null);
-        showAlert('Return recorded', `${qty} unit${qty === 1 ? '' : 's'} added back to stock.${returnRefund ? ' Refund logged as an expense.' : ''}`);
+        showAlert(t(language, 'checkoutReturnRecordedTitle'), `${qty} unit${qty === 1 ? '' : 's'} added back to stock.${returnRefund ? ' Refund logged as an expense.' : ''}`);
     };
 
     const resetCart = () => {
@@ -303,9 +304,9 @@ export default function CheckoutScreen() {
     const withUnsavedCartGuard = (action: () => void) => {
         if (!activeTabId && cart.length > 0) {
             confirmAction(
-                'Discard current sale?',
+                t(language, 'checkoutDiscardSaleTitle'),
                 'This will discard the items already added to the current sale -- they were never saved to a tab. Continue?',
-                'Discard & Continue',
+                t(language, 'checkoutDiscardContinueBtn'),
                 action,
             );
         } else {
@@ -327,7 +328,7 @@ export default function CheckoutScreen() {
 
     const switchToTab = (tabId: string) => {
         if (tabId === activeTabId) return;
-        const target = openTabs.find(t => t.id === tabId);
+        const target = openTabs.find(tb => tb.id === tabId);
         if (!target) return;
         withUnsavedCartGuard(() => {
             setActiveTabId(tabId);
@@ -367,12 +368,12 @@ export default function CheckoutScreen() {
         try {
             const ownerUserId = await getWorkspaceOwnerId();
             if (!ownerUserId) {
-                showAlert('Could not save photo', 'Could not verify your account. Please try again.');
+                showAlert(t(language, 'checkoutPhotoSaveFailedTitle'), 'Could not verify your account. Please try again.');
                 return;
             }
             const result = await uploadSalePhoto(ownerUserId, base64, contentType);
             if (!result.ok || !result.path) {
-                showAlert('Could not save photo', result.error || 'Please try again.');
+                showAlert(t(language, 'checkoutPhotoSaveFailedTitle'), result.error || 'Please try again.');
                 return;
             }
             photoPromptTxIds.forEach(id => updateTransaction(id, { photoUrl: result.path }));
@@ -388,7 +389,7 @@ export default function CheckoutScreen() {
                 ? await ImagePicker.requestCameraPermissionsAsync()
                 : await ImagePicker.requestMediaLibraryPermissionsAsync();
             if (!perm.granted) {
-                showAlert('Permission needed', source === 'camera' ? 'Camera permission is needed to photograph the goods.' : 'Photo library permission is needed to pick a photo.');
+                showAlert(t(language, 'checkoutPermissionNeededTitle'), source === 'camera' ? 'Camera permission is needed to photograph the goods.' : 'Photo library permission is needed to pick a photo.');
                 return;
             }
             const pick = source === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
@@ -396,7 +397,7 @@ export default function CheckoutScreen() {
             if (result.canceled || !result.assets?.[0]?.base64) return;
             await uploadAndAttachPhoto(result.assets[0].base64, 'image/jpeg');
         } catch (e: any) {
-            showAlert('Could not open camera/gallery', e?.message || 'Please try again.');
+            showAlert(t(language, 'checkoutCameraGalleryErrorTitle'), e?.message || 'Please try again.');
         }
     };
 
@@ -418,7 +419,7 @@ export default function CheckoutScreen() {
                 const base64 = idx >= 0 ? result.slice(idx + 1) : result;
                 await uploadAndAttachPhoto(base64, file.type || 'image/jpeg');
             };
-            reader.onerror = () => showAlert('Could not read that photo', 'Please try again.');
+            reader.onerror = () => showAlert(t(language, 'checkoutPhotoReadErrorTitle'), 'Please try again.');
             reader.readAsDataURL(file);
         };
         input.click();
@@ -431,14 +432,14 @@ export default function CheckoutScreen() {
         if (completingRef.current) return;
         completingRef.current = true;
         try {
-            if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
+            if (cart.length === 0) { showAlert(t(language, 'checkoutCartEmptyTitle'), 'Add a product or service first.'); return; }
             if ((saleType === 'credit' || saleType === 'deposit') && !customerName.trim()) {
-                showAlert('Customer needed', 'A credit sale or deposit needs a customer name so the balance can be tracked.');
+                showAlert(t(language, 'checkoutCustomerNeededTitle'), 'A credit sale or deposit needs a customer name so the balance can be tracked.');
                 return;
             }
             const depositNum = parseFloat(depositAmount) || 0;
             if (saleType === 'deposit' && depositNum <= 0) {
-                showAlert('Deposit needed', 'Enter how much is being paid now.');
+                showAlert(t(language, 'checkoutDepositNeededTitle'), 'Enter how much is being paid now.');
                 return;
             }
 
@@ -462,12 +463,12 @@ export default function CheckoutScreen() {
                     savedRecipes: settings?.savedRecipes,
                 });
             } catch (e) {
-                showAlert('Cannot complete sale', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
+                showAlert(t(language, 'checkoutCannotCompleteSaleTitle'), e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
                 return;
             }
 
             if (saleType === 'deposit' && depositNum >= result.total) {
-                showAlert('Deposit too high', `The deposit can't be the full ${formatCurrency(result.total, currency)} -- use "Full payment" instead.`);
+                showAlert(t(language, 'checkoutDepositTooHighTitle'), `The deposit can't be the full ${formatCurrency(result.total, currency)} -- use "Full payment" instead.`);
                 return;
             }
 
@@ -511,7 +512,7 @@ export default function CheckoutScreen() {
                 }
 
                 showAlert(
-                    'Sale recorded',
+                    t(language, 'checkoutSaleRecordedTitle'),
                     `${formatCurrency(result.total, currency)} total.${receiptFailed ? ' (The receipt could not be generated.)' : ''}`
                 );
                 // Offered only for a sale that actually included a product
@@ -550,7 +551,7 @@ export default function CheckoutScreen() {
         if (payingOnlineRef.current) return;
         payingOnlineRef.current = true;
         try {
-            if (cart.length === 0) { showAlert('Cart is empty', 'Add a product or service first.'); return; }
+            if (cart.length === 0) { showAlert(t(language, 'checkoutCartEmptyTitle'), 'Add a product or service first.'); return; }
             // A deposit means "collect part of this now, in person" -- Pay
             // Online always bills the full amount through the gateway, so
             // silently billing the whole total instead of just the deposit
@@ -559,13 +560,13 @@ export default function CheckoutScreen() {
             // which amount was really meant.
             if (saleType === 'deposit') {
                 showAlert(
-                    'Switch sale type first',
+                    t(language, 'checkoutSwitchSaleTypeTitle'),
                     'Pay Online always charges the full amount through the gateway. For a deposit, collect it via Cash/Bank/POS/Transfer and use "Complete Sale" instead.'
                 );
                 return;
             }
             if (!customerName.trim()) {
-                showAlert('Customer needed', 'Enter a customer name so this sale can be tracked until payment is confirmed.');
+                showAlert(t(language, 'checkoutCustomerNeededTitle'), 'Enter a customer name so this sale can be tracked until payment is confirmed.');
                 return;
             }
             const pickedStaff = activeStaff.find(s => s.id === staffId);
@@ -587,7 +588,7 @@ export default function CheckoutScreen() {
                     savedRecipes: settings?.savedRecipes,
                 });
             } catch (e) {
-                showAlert('Cannot start payment', e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
+                showAlert(t(language, 'checkoutCannotStartPaymentTitle'), e instanceof CheckoutValidationError ? e.message : 'Something went wrong.');
                 return;
             }
 
@@ -617,7 +618,7 @@ export default function CheckoutScreen() {
                 closeActiveTabIfAny();
                 resetCart();
             } catch (e: any) {
-                showAlert('Cannot start payment', e?.message || 'Could not reach the payment server. Please try again.');
+                showAlert(t(language, 'checkoutCannotStartPaymentTitle'), e?.message || 'Could not reach the payment server. Please try again.');
             } finally {
                 setPayingOnline(false);
             }
@@ -637,15 +638,15 @@ export default function CheckoutScreen() {
         try {
             const ownerUserId = await getWorkspaceOwnerId();
             if (!ownerUserId) {
-                showAlert('Cannot check right now', 'Could not verify your account. Please try again in a moment.');
+                showAlert(t(language, 'checkoutCannotCheckNowTitle'), 'Could not verify your account. Please try again in a moment.');
                 return;
             }
             const claimed = await claimIncomingPayments(ownerUserId, buildPaidReferenceSet(), addTransaction, undefined, transactions, updateTransaction);
             if (claimed > 0) {
-                showAlert('Payment confirmed', 'The sale has been marked paid.');
+                showAlert(t(language, 'checkoutPaymentConfirmedTitle'), 'The sale has been marked paid.');
                 setOnlinePayment(null);
             } else {
-                showAlert('Not yet received', 'No confirmed payment found for this sale yet. Ask the customer to complete payment, then tap this again.');
+                showAlert(t(language, 'checkoutNotYetReceivedTitle'), 'No confirmed payment found for this sale yet. Ask the customer to complete payment, then tap this again.');
             }
         } finally {
             setCheckingPayment(false);
@@ -658,22 +659,22 @@ export default function CheckoutScreen() {
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 {photoPromptTxIds && (
                     <View style={s.photoPromptCard}>
-                        <Text style={s.photoPromptTitle}>📷 Photograph the goods? (optional)</Text>
+                        <Text style={s.photoPromptTitle}>{t(language, 'checkoutPhotoPromptTitle')}</Text>
                         <Text style={s.photoPromptHint}>A quick photo of what's being handed over -- useful if there's ever a dispute about what was sold.</Text>
                         {uploadingPhoto ? (
-                            <Text style={s.photoPromptUploading}>Uploading…</Text>
+                            <Text style={s.photoPromptUploading}>{t(language, 'checkoutUploadingLabel')}</Text>
                         ) : (
                             <View style={s.photoPromptActions}>
                                 <TouchableOpacity style={s.photoPromptBtn} onPress={() => capturePhoto('camera')} accessibilityRole="button" accessibilityLabel="Take a photo of the goods">
                                     <Icon name="camera" size={14} color="#fff" />
-                                    <Text style={s.photoPromptBtnText}>Camera</Text>
+                                    <Text style={s.photoPromptBtnText}>{t(language, 'checkoutCameraBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={s.photoPromptBtn} onPress={() => capturePhoto('library')} accessibilityRole="button" accessibilityLabel="Choose a photo of the goods from the gallery">
                                     <Icon name="image" size={14} color="#fff" />
-                                    <Text style={s.photoPromptBtnText}>Gallery</Text>
+                                    <Text style={s.photoPromptBtnText}>{t(language, 'checkoutGalleryBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={s.photoPromptSkip} onPress={() => setPhotoPromptTxIds(null)} accessibilityRole="button" accessibilityLabel="Skip photographing the goods">
-                                    <Text style={s.photoPromptSkipText}>Skip</Text>
+                                    <Text style={s.photoPromptSkipText}>{t(language, 'checkoutSkipBtn')}</Text>
                                 </TouchableOpacity>
                             </View>
                         )}
@@ -681,28 +682,28 @@ export default function CheckoutScreen() {
                 )}
 
                 <TouchableOpacity onPress={() => navigate('transactions')} accessibilityRole="button" accessibilityLabel="Back to Transactions">
-                    <Text style={s.backLink}>← Transactions</Text>
+                    <Text style={s.backLink}>{t(language, 'checkoutBackToTransactionsLink')}</Text>
                 </TouchableOpacity>
 
                 <View style={s.titleRow}>
                     <Icon name="shopping-cart" size={22} color={Colors.textPrimary} />
-                    <Text style={s.title}>New Sale</Text>
+                    <Text style={s.title}>{t(language, 'checkoutTitle')}</Text>
                 </View>
 
                 <View style={s.tabRow}>
                     <TouchableOpacity style={[s.tabBtn, tab === 'products' && s.tabBtnActive]} onPress={() => setTab('products')} accessibilityRole="tab" accessibilityState={{ selected: tab === 'products' }} accessibilityLabel="Products">
-                        <Text style={[s.tabBtnText, tab === 'products' && s.tabBtnTextActive]}>Products</Text>
+                        <Text style={[s.tabBtnText, tab === 'products' && s.tabBtnTextActive]}>{t(language, 'checkoutProductsTab')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[s.tabBtn, tab === 'services' && s.tabBtnActive]} onPress={() => setTab('services')} accessibilityRole="tab" accessibilityState={{ selected: tab === 'services' }} accessibilityLabel="Services">
-                        <Text style={[s.tabBtnText, tab === 'services' && s.tabBtnTextActive]}>Services</Text>
+                        <Text style={[s.tabBtnText, tab === 'services' && s.tabBtnTextActive]}>{t(language, 'servicesTitle')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[s.tabBtn, tab === 'returns' && s.tabBtnActive]} onPress={() => setTab('returns')} accessibilityRole="tab" accessibilityState={{ selected: tab === 'returns' }} accessibilityLabel="Returns">
-                        <Text style={[s.tabBtnText, tab === 'returns' && s.tabBtnTextActive]}>Returns</Text>
+                        <Text style={[s.tabBtnText, tab === 'returns' && s.tabBtnTextActive]}>{t(language, 'checkoutReturnsTab')}</Text>
                     </TouchableOpacity>
                     {tab !== 'returns' && (
                         <TouchableOpacity style={s.scanBtn} onPress={() => setScannerOpen(true)} accessibilityRole="button" accessibilityLabel="Scan a product barcode">
                             <Icon name="camera" size={14} color={Colors.primary} />
-                            <Text style={s.scanBtnText}>Scan</Text>
+                            <Text style={s.scanBtnText}>{t(language, 'checkoutScanBtn')}</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -710,9 +711,9 @@ export default function CheckoutScreen() {
                 {tab !== 'returns' && (
                     <View style={s.tabsBar}>
                         <View style={s.tabsBarHeader}>
-                            <Text style={s.sectionLabel}>OPEN TABS</Text>
+                            <Text style={s.sectionLabel}>{t(language, 'checkoutOpenTabsLabel')}</Text>
                             <TouchableOpacity onPress={() => setShowNewTabInput(v => !v)} accessibilityRole="button" accessibilityLabel={showNewTabInput ? 'Cancel new tab' : 'Start a new tab'}>
-                                <Text style={s.tabsNewLink}>{showNewTabInput ? 'Cancel' : '+ New Tab'}</Text>
+                                <Text style={s.tabsNewLink}>{showNewTabInput ? t(language, 'cancel') : t(language, 'checkoutNewTabBtn')}</Text>
                             </TouchableOpacity>
                         </View>
                         {showNewTabInput && (
@@ -726,30 +727,30 @@ export default function CheckoutScreen() {
                                     autoFocus
                                 />
                                 <TouchableOpacity style={s.tabsCreateBtn} onPress={openNewTab} accessibilityRole="button" accessibilityLabel="Create tab">
-                                    <Text style={s.tabsCreateBtnText}>Create</Text>
+                                    <Text style={s.tabsCreateBtnText}>{t(language, 'checkoutCreateTabBtn')}</Text>
                                 </TouchableOpacity>
                             </View>
                         )}
                         {openTabs.length === 0 ? (
-                            <Text style={s.emptyHintSmall}>No open tabs right now -- use "+ New Tab" for a table or customer you'll come back to add more items for.</Text>
+                            <Text style={s.emptyHintSmall}>{t(language, 'checkoutNoOpenTabsHint')}</Text>
                         ) : (
                             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                                 <View style={s.tabsChipRow}>
-                                    {openTabs.map(t => {
-                                        const tabTotal = t.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
-                                        const isActive = t.id === activeTabId;
+                                    {openTabs.map(tb => {
+                                        const tabTotal = tb.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
+                                        const isActive = tb.id === activeTabId;
                                         return (
                                             <TouchableOpacity
-                                                key={t.id}
+                                                key={tb.id}
                                                 style={[s.tabChip, isActive && s.tabChipActive]}
-                                                onPress={() => switchToTab(t.id)}
+                                                onPress={() => switchToTab(tb.id)}
                                                 accessibilityRole="tab"
                                                 accessibilityState={{ selected: isActive }}
-                                                accessibilityLabel={`${t.label}. ${t.lines.length} item${t.lines.length === 1 ? '' : 's'}, ${formatCurrency(tabTotal, currency)}`}
+                                                accessibilityLabel={`${tb.label}. ${tb.lines.length} item${tb.lines.length === 1 ? '' : 's'}, ${formatCurrency(tabTotal, currency)}`}
                                             >
-                                                <Text style={[s.tabChipLabel, isActive && s.tabChipLabelActive]} numberOfLines={1}>{t.label}</Text>
+                                                <Text style={[s.tabChipLabel, isActive && s.tabChipLabelActive]} numberOfLines={1}>{tb.label}</Text>
                                                 <Text style={[s.tabChipMeta, isActive && s.tabChipLabelActive]}>
-                                                    {t.lines.length} item{t.lines.length === 1 ? '' : 's'} · {currency}{tabTotal.toLocaleString()}
+                                                    {tb.lines.length} item{tb.lines.length === 1 ? '' : 's'} · {currency}{tabTotal.toLocaleString()}
                                                 </Text>
                                             </TouchableOpacity>
                                         );
@@ -759,9 +760,9 @@ export default function CheckoutScreen() {
                         )}
                         {activeTab && (
                             <View style={s.activeTabBanner}>
-                                <Text style={s.activeTabBannerText}>📋 Editing: {activeTab.label}</Text>
+                                <Text style={s.activeTabBannerText}>{t(language, 'checkoutEditingPrefix')}{activeTab.label}</Text>
                                 <TouchableOpacity onPress={exitTabEditing} accessibilityRole="button" accessibilityLabel="Start a new sale instead of this tab">
-                                    <Text style={s.activeTabBannerLink}>New sale instead →</Text>
+                                    <Text style={s.activeTabBannerLink}>{t(language, 'checkoutNewSaleInsteadLink')}</Text>
                                 </TouchableOpacity>
                             </View>
                         )}
@@ -770,9 +771,9 @@ export default function CheckoutScreen() {
 
                 {tab === 'returns' ? (
                     <>
-                        <Text style={s.sectionLabel}>RECENT SALES</Text>
+                        <Text style={s.sectionLabel}>{t(language, 'checkoutRecentSalesLabel')}</Text>
                         {recentSales.length === 0 ? (
-                            <View style={s.emptyCard}><Text style={s.emptyText}>No product sales recorded yet.</Text></View>
+                            <View style={s.emptyCard}><Text style={s.emptyText}>{t(language, 'checkoutNoProductSalesText')}</Text></View>
                         ) : recentSales.map((tx: Transaction) => (
                             <View key={tx.id} style={s.cartCard}>
                                 <TouchableOpacity
@@ -795,7 +796,7 @@ export default function CheckoutScreen() {
 
                                 {returningTxId === tx.id && (
                                     <View style={s.returnForm}>
-                                        <Text style={s.formLabel}>Units returned</Text>
+                                        <Text style={s.formLabel}>{t(language, 'checkoutUnitsReturnedLabel')}</Text>
                                         <TextInput
                                             style={s.input}
                                             value={returnQty}
@@ -804,7 +805,7 @@ export default function CheckoutScreen() {
                                         />
                                         <TouchableOpacity style={s.refundToggle} onPress={() => setReturnRefund(!returnRefund)} accessibilityRole="checkbox" accessibilityState={{ checked: returnRefund }} accessibilityLabel="Issue a refund, logged as an expense">
                                             <Icon name={returnRefund ? 'check-square' : 'square'} size={16} color={Colors.primary} />
-                                            <Text style={s.refundToggleText}>Issue a refund (logged as an expense)</Text>
+                                            <Text style={s.refundToggleText}>{t(language, 'checkoutIssueRefundLabel')}</Text>
                                         </TouchableOpacity>
                                         <TextInput
                                             style={s.input}
@@ -814,7 +815,7 @@ export default function CheckoutScreen() {
                                             onChangeText={setReturnNote}
                                         />
                                         <TouchableOpacity style={s.submitBtn} onPress={() => confirmReturn(tx)} accessibilityRole="button" accessibilityLabel="Record return">
-                                            <Text style={s.submitBtnText}>Record Return</Text>
+                                            <Text style={s.submitBtnText}>{t(language, 'checkoutRecordReturnBtn')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 )}
@@ -826,7 +827,7 @@ export default function CheckoutScreen() {
                 <View style={s.grid}>
                     {tab === 'products' ? (
                         inventory.length === 0 ? (
-                            <Text style={s.emptyText}>No products yet. Add some in Inventory.</Text>
+                            <Text style={s.emptyText}>{t(language, 'checkoutNoProductsText')}</Text>
                         ) : inventory.map(item => (
                             <TouchableOpacity
                                 key={item.id}
@@ -842,12 +843,12 @@ export default function CheckoutScreen() {
                                 )}
                                 <Text style={s.gridItemName}>{item.name}</Text>
                                 <Text style={s.gridItemPrice}>{currency}{(item.sellingPrice ?? 0).toLocaleString()}</Text>
-                                <Text style={s.gridItemMeta}>{item.quantity <= 0 ? 'Out of stock' : `${item.quantity} ${item.unit} left`}</Text>
+                                <Text style={s.gridItemMeta}>{item.quantity <= 0 ? t(language, 'checkoutOutOfStockLabel') : `${item.quantity} ${item.unit} left`}</Text>
                             </TouchableOpacity>
                         ))
                     ) : (
                         services.length === 0 ? (
-                            <Text style={s.emptyText}>No services yet. Add some in Services.</Text>
+                            <Text style={s.emptyText}>{t(language, 'checkoutNoServicesText')}</Text>
                         ) : services.map(svc => (
                             <TouchableOpacity
                                 key={svc.id}
@@ -864,16 +865,16 @@ export default function CheckoutScreen() {
                     )}
                 </View>
 
-                <Text style={s.sectionLabel}>{activeTab ? `TAB: ${activeTab.label.toUpperCase()}` : 'CART'}</Text>
+                <Text style={s.sectionLabel}>{activeTab ? `${t(language, 'checkoutTabPrefix')}${activeTab.label.toUpperCase()}` : t(language, 'checkoutCartLabel')}</Text>
                 {cart.length === 0 ? (
-                    <View style={s.emptyCard}><Text style={s.emptyText}>Tap a product or service to add it.</Text></View>
+                    <View style={s.emptyCard}><Text style={s.emptyText}>{t(language, 'checkoutTapToAddText')}</Text></View>
                 ) : (
                     <View style={s.cartCard}>
                         {cart.map(line => (
                             <View key={`${line.kind}-${line.id}`} style={s.cartRow}>
                                 <View style={{ flex: 1 }}>
                                     <Text style={s.cartLineName}>{line.name}</Text>
-                                    <Text style={s.cartLineUnit}>{currency}{line.unitPrice.toLocaleString()} each</Text>
+                                    <Text style={s.cartLineUnit}>{currency}{line.unitPrice.toLocaleString()} {t(language, 'checkoutEachSuffix')}</Text>
                                 </View>
                                 <View style={s.qtyStepper}>
                                     <TouchableOpacity style={s.qtyBtn} onPress={() => setQty(line.kind, line.id, line.quantity - 1)} accessibilityRole="button" accessibilityLabel={`Decrease quantity of ${line.name}`}>
@@ -911,11 +912,11 @@ export default function CheckoutScreen() {
                         </View>
 
                         <View style={s.totalsRow}>
-                            <Text style={s.totalsLabel}>Subtotal</Text>
+                            <Text style={s.totalsLabel}>{t(language, 'subtotalLabel')}</Text>
                             <Text style={s.totalsValue}>{currency}{subtotal.toLocaleString()}</Text>
                         </View>
                         <View style={s.totalsRow}>
-                            <Text style={[s.totalsLabel, s.grandTotalLabel]}>Total</Text>
+                            <Text style={[s.totalsLabel, s.grandTotalLabel]}>{t(language, 'totalWord')}</Text>
                             <Text style={s.grandTotalValue}>
                                 {currency}{Math.max(0, subtotal - (discountType === 'percentage' ? subtotal * discountValueNum / 100 : discountValueNum)).toLocaleString()}
                             </Text>
@@ -925,7 +926,7 @@ export default function CheckoutScreen() {
 
                 {cart.length > 0 && (
                     <>
-                        <Text style={s.sectionLabel}>PAYMENT</Text>
+                        <Text style={s.sectionLabel}>{t(language, 'checkoutPaymentLabel')}</Text>
                         <View style={s.chipRow}>
                             {PAYMENT_METHOD_OPTIONS.map(pm => (
                                 <TouchableOpacity
@@ -948,16 +949,16 @@ export default function CheckoutScreen() {
                                     onPress={() => setSaleType(st.value)}
                                     accessibilityRole="radio"
                                     accessibilityState={{ selected: saleType === st.value }}
-                                    accessibilityLabel={`Sale type: ${st.label}`}
+                                    accessibilityLabel={`Sale type: ${t(language, st.labelKey)}`}
                                 >
-                                    <Text style={[s.chipText, saleType === st.value && s.chipTextActive]}>{st.label}</Text>
+                                    <Text style={[s.chipText, saleType === st.value && s.chipTextActive]}>{t(language, st.labelKey)}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
 
                         {activeStaff.length > 0 && (
                             <>
-                                <Text style={s.formLabel}>Cashier (optional)</Text>
+                                <Text style={s.formLabel}>{t(language, 'checkoutCashierLabel')}</Text>
                                 <View style={s.chipRow}>
                                     {activeStaff.map(member => (
                                         <TouchableOpacity
@@ -1003,7 +1004,7 @@ export default function CheckoutScreen() {
                             accessibilityState={{ disabled: submitting, busy: submitting }}
                             accessibilityLabel={submitting ? 'Recording sale' : activeTab ? 'Close tab and charge' : 'Complete sale'}
                         >
-                            <Text style={s.submitBtnText}>{submitting ? 'Recording…' : activeTab ? 'Close Tab & Charge' : 'Complete Sale'}</Text>
+                            <Text style={s.submitBtnText}>{submitting ? t(language, 'checkoutRecordingLabel') : activeTab ? t(language, 'checkoutCloseTabChargeBtn') : t(language, 'checkoutCompleteSaleBtn')}</Text>
                         </TouchableOpacity>
 
                         {(connectedGateways.paystack || connectedGateways.flutterwave) && (
@@ -1016,7 +1017,7 @@ export default function CheckoutScreen() {
                                 accessibilityLabel={payingOnline ? 'Generating payment link' : 'Pay online by card or transfer'}
                             >
                                 <Icon name={payingOnline ? 'clock' : 'credit-card'} size={15} color={Colors.primary} />
-                                <Text style={s.payOnlineBtnText}>{payingOnline ? 'Generating link…' : 'Pay Online (Card / Transfer)'}</Text>
+                                <Text style={s.payOnlineBtnText}>{payingOnline ? t(language, 'checkoutGeneratingLinkLabel') : t(language, 'checkoutPayOnlineBtn')}</Text>
                             </TouchableOpacity>
                         )}
                     </>
@@ -1032,7 +1033,7 @@ export default function CheckoutScreen() {
                     disappears from view the moment they tap another tab. */}
                 {onlinePayment && (
                     <View style={s.cartCard}>
-                        <Text style={s.sectionLabel}>SCAN TO PAY</Text>
+                        <Text style={s.sectionLabel}>{t(language, 'checkoutScanToPayLabel')}</Text>
                         <Text style={s.emptyText}>
                             The sale is recorded, pending payment. Have the customer scan this with their own phone to pay by card, bank transfer, USSD, or mobile money.
                         </Text>
@@ -1047,10 +1048,10 @@ export default function CheckoutScreen() {
                             accessibilityState={{ disabled: checkingPayment, busy: checkingPayment }}
                             accessibilityLabel={checkingPayment ? 'Checking for payment' : 'Check for payment'}
                         >
-                            <Text style={s.submitBtnText}>{checkingPayment ? 'Checking…' : 'Check for Payment'}</Text>
+                            <Text style={s.submitBtnText}>{checkingPayment ? t(language, 'checkoutCheckingLabel') : t(language, 'checkoutCheckForPaymentBtn')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity style={s.cancelOnlineBtn} onPress={() => setOnlinePayment(null)} accessibilityRole="button" accessibilityLabel="Dismiss. The sale stays recorded as pending">
-                            <Text style={s.cancelOnlineBtnText}>Dismiss (the sale stays recorded as pending)</Text>
+                            <Text style={s.cancelOnlineBtnText}>{t(language, 'checkoutDismissPendingBtn')}</Text>
                         </TouchableOpacity>
                     </View>
                 )}
@@ -1061,7 +1062,7 @@ export default function CheckoutScreen() {
                 visible={scannerOpen}
                 onClose={() => setScannerOpen(false)}
                 onScanned={handleScanned}
-                title="Scan Product Barcode"
+                title={t(language, 'checkoutScanBarcodeModalTitle')}
                 hint="Adds the matching product to the cart."
             />
         </SafeAreaView>

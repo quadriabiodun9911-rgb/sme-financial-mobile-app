@@ -18,9 +18,10 @@ import {
 } from '../utils/lenderAuth';
 import { FinancingProduct, LenderOrganization, LenderMember, LenderOrgType, LenderType } from '../types';
 import { FinancingProductForm, emptyFinancingProduct, LENDER_TYPES, Field } from '../components/FinancingProductForm';
+import { t } from '../utils/i18n';
 
 export default function FinancingAdminScreen() {
-    const { user, navigate } = useApp();
+    const { user, navigate, language } = useApp() as ReturnType<typeof useApp>;
     const admin = isFinancingAdmin(user?.email);
 
     // Modal renders via a portal on web, outside App.tsx's width constraint --
@@ -78,22 +79,22 @@ export default function FinancingAdminScreen() {
     };
 
     const handleCreateOrg = async () => {
-        if (!newOrgName.trim()) { showAlert('Missing name', 'Give the organization a name first.'); return; }
+        if (!newOrgName.trim()) { showAlert(t(language, 'missingNameAlertTitle'), t(language, 'giveOrgNameAlertMsg')); return; }
         setCreatingOrg(true);
         const res = await createLenderOrganization(newOrgName, newOrgType);
         setCreatingOrg(false);
-        if (!res.ok) { showAlert('Could not create organization', res.error || 'Unknown error'); return; }
+        if (!res.ok) { showAlert(t(language, 'couldNotCreateOrgAlertTitle'), res.error || 'Unknown error'); return; }
         setNewOrgName('');
         await reloadLenderOrgs();
     };
 
     const handleInvite = async (orgId: string) => {
         const email = (inviteEmailByOrg[orgId] || '').trim();
-        if (!email) { showAlert('Missing email', "Enter the lender contact's email first."); return; }
+        if (!email) { showAlert(t(language, 'missingEmailAlertTitle'), t(language, 'enterLenderEmailAlertMsg')); return; }
         setInvitingOrgId(orgId);
         const res = await inviteLenderMember(orgId, email, 'admin');
         setInvitingOrgId(null);
-        if (!res.ok) { showAlert('Invite failed', res.error || 'Unknown error'); return; }
+        if (!res.ok) { showAlert(t(language, 'inviteFailedAlertTitle'), res.error || 'Unknown error'); return; }
         setInviteEmailByOrg(prev => ({ ...prev, [orgId]: '' }));
         setLastInviteCode({ orgId, code: res.inviteCode! });
         const members = await loadLenderMembersForOrg(orgId);
@@ -124,10 +125,10 @@ export default function FinancingAdminScreen() {
                 <Header />
                 <View style={s.restricted}>
                     <Icon name="lock" size={40} color={Colors.textMuted} />
-                    <Text style={s.restrictedTitle}>Access Restricted</Text>
-                    <Text style={s.restrictedText}>This screen manages live financing listings and is limited to Quad360 admins.</Text>
+                    <Text style={s.restrictedTitle}>{t(language, 'accessRestrictedTitle')}</Text>
+                    <Text style={s.restrictedText}>{t(language, 'accessRestrictedText')}</Text>
                     <TouchableOpacity onPress={() => navigate('dashboard')} style={s.restrictedBtn}>
-                        <Text style={s.restrictedBtnText}>← Back to Dashboard</Text>
+                        <Text style={s.restrictedBtnText}>{t(language, 'backToDashboardBtn')}</Text>
                     </TouchableOpacity>
                 </View>
                 <FooterNav />
@@ -140,7 +141,7 @@ export default function FinancingAdminScreen() {
 
     const handleSave = async () => {
         if (!form.lenderName.trim() || !form.productName.trim()) {
-            showAlert('Missing fields', 'Lender name and product name are required.');
+            showAlert(t(language, 'missingFields'), t(language, 'lenderProductNameRequiredMsg'));
             return;
         }
         setSaving(true);
@@ -148,7 +149,7 @@ export default function FinancingAdminScreen() {
         const { error } = await saveFinancingProduct(toSave, user?.email || 'unknown');
         setSaving(false);
         if (error) {
-            showAlert('Save failed', error);
+            showAlert(t(language, 'saveFailedAlertTitle'), error);
             return;
         }
         setShowForm(false);
@@ -160,7 +161,7 @@ export default function FinancingAdminScreen() {
         setBusyId(p.id);
         try {
             const { error } = await saveFinancingProduct({ ...p, status: p.status === 'active' ? 'inactive' : 'active' }, user?.email || 'unknown');
-            if (error) { showAlert('Update failed', error); return; }
+            if (error) { showAlert(t(language, 'updateFailedAlertTitle'), error); return; }
             await reload();
         } finally {
             setBusyId(null);
@@ -170,14 +171,14 @@ export default function FinancingAdminScreen() {
     const handleDelete = (p: FinancingProduct) => {
         if (busyId) return;
         confirmAction(
-            'Delete listing?',
+            t(language, 'deleteListingConfirmTitle'),
             `This permanently removes "${p.productName}" (${p.lenderName}). This can't be undone.`,
-            'Delete',
+            t(language, 'delete'),
             async () => {
                 setBusyId(p.id);
                 try {
                     const { error } = await deleteFinancingProduct(p.id);
-                    if (error) { showAlert('Delete failed', error); return; }
+                    if (error) { showAlert(t(language, 'deleteFailedAlertTitle'), error); return; }
                     await reload();
                 } finally {
                     setBusyId(null);
@@ -191,33 +192,33 @@ export default function FinancingAdminScreen() {
             <Header />
             <ScrollView style={s.scroll} contentContainerStyle={s.pad}>
                 <TouchableOpacity onPress={() => navigate('dashboard')}>
-                    <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>← Dashboard</Text>
+                    <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>← {t(language, 'dashboard')}</Text>
                 </TouchableOpacity>
 
-                <Text style={s.title}>🏦 Financing (Admin)</Text>
+                <Text style={s.title}>🏦 {t(language, 'financingAdminTitle')}</Text>
                 <Text style={s.subtitle}>
-                    Manage the live product listings SMEs see, and the lender organizations that can view the opted-in pipeline. Only visible to Quad360 admins.
+                    {t(language, 'financingAdminSubtitle')}
                 </Text>
 
                 <View style={s.tabRow}>
                     <TouchableOpacity onPress={() => setTab('listings')} style={[s.tabBtn, tab === 'listings' && s.tabBtnActive]}>
-                        <Text style={[s.tabBtnText, tab === 'listings' && s.tabBtnTextActive]}>Listings</Text>
+                        <Text style={[s.tabBtnText, tab === 'listings' && s.tabBtnTextActive]}>{t(language, 'listingsTabLabel')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => setTab('lenders')} style={[s.tabBtn, tab === 'lenders' && s.tabBtnActive]}>
-                        <Text style={[s.tabBtnText, tab === 'lenders' && s.tabBtnTextActive]}>Lender Accounts</Text>
+                        <Text style={[s.tabBtnText, tab === 'lenders' && s.tabBtnTextActive]}>{t(language, 'lenderAccountsTabLabel')}</Text>
                     </TouchableOpacity>
                 </View>
 
                 {tab === 'listings' && (
                     <>
                         <TouchableOpacity onPress={openNew} style={s.addBtn}>
-                            <Text style={s.addBtnText}>+ Add Listing</Text>
+                            <Text style={s.addBtnText}>+ {t(language, 'addListingBtn')}</Text>
                         </TouchableOpacity>
 
-                        {loading && <Text style={s.stateText}>Loading listings…</Text>}
+                        {loading && <Text style={s.stateText}>{t(language, 'loadingListingsText')}</Text>}
                         {!loading && loadError && <Text style={[s.stateText, { color: Colors.expense }]}>{loadError}</Text>}
                         {!loading && !loadError && products.length === 0 && (
-                            <Text style={s.stateText}>No listings yet — the Marketplace is showing the illustrative sample list. Add a listing to make it real.</Text>
+                            <Text style={s.stateText}>{t(language, 'noListingsYetText')}</Text>
                         )}
 
                         {products.map(p => (
@@ -237,13 +238,13 @@ export default function FinancingAdminScreen() {
                                 </Text>
                                 <View style={s.cardActions}>
                                     <TouchableOpacity onPress={() => openEdit(p)} style={s.cardActionBtn}>
-                                        <Text style={s.cardActionText}>Edit</Text>
+                                        <Text style={s.cardActionText}>{t(language, 'edit')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity onPress={() => handleToggleStatus(p)} disabled={busyId === p.id} style={[s.cardActionBtn, busyId === p.id && { opacity: 0.6 }]}>
-                                        <Text style={s.cardActionText}>{p.status === 'active' ? 'Deactivate' : 'Activate'}</Text>
+                                        <Text style={s.cardActionText}>{p.status === 'active' ? t(language, 'deactivateBtn') : t(language, 'activateBtn')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity onPress={() => handleDelete(p)} disabled={busyId === p.id} style={[s.cardActionBtn, busyId === p.id && { opacity: 0.6 }]}>
-                                        <Text style={[s.cardActionText, { color: Colors.expense }]}>Delete</Text>
+                                        <Text style={[s.cardActionText, { color: Colors.expense }]}>{t(language, 'delete')}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -258,12 +259,12 @@ export default function FinancingAdminScreen() {
                         </Text>
 
                         <View style={s.card}>
-                            <Text style={s.sectionTitle}>New organization</Text>
-                            <Field label="Organization name">
+                            <Text style={s.sectionTitle}>{t(language, 'newOrganizationTitle')}</Text>
+                            <Field label={t(language, 'organizationNameLabel')}>
                                 <TextInput style={s.input} value={newOrgName} onChangeText={setNewOrgName} placeholder="e.g. First City Bank" placeholderTextColor={Colors.textMuted} />
                             </Field>
                             <ChipGroup
-                                label="Type"
+                                label={t(language, 'typeFieldLabel')}
                                 style={s.fieldSpacing}
                                 options={LENDER_TYPES}
                                 value={newOrgType as LenderType}
@@ -271,13 +272,13 @@ export default function FinancingAdminScreen() {
                                 allowDeselect={false}
                             />
                             <TouchableOpacity onPress={handleCreateOrg} disabled={creatingOrg} style={[s.addBtn, creatingOrg && { opacity: 0.6 }]}>
-                                <Text style={s.addBtnText}>{creatingOrg ? 'Creating…' : '+ Create Organization'}</Text>
+                                <Text style={s.addBtnText}>{creatingOrg ? t(language, 'creatingText') : '+ ' + t(language, 'createOrganizationBtn')}</Text>
                             </TouchableOpacity>
                         </View>
 
-                        {lenderOrgsLoading && <Text style={s.stateText}>Loading lender organizations…</Text>}
+                        {lenderOrgsLoading && <Text style={s.stateText}>{t(language, 'loadingLenderOrgsText')}</Text>}
                         {!lenderOrgsLoading && lenderOrgs.length === 0 && (
-                            <Text style={s.stateText}>No lender organizations yet — create one above to invite its first member.</Text>
+                            <Text style={s.stateText}>{t(language, 'noLenderOrgsYetText')}</Text>
                         )}
 
                         {lenderOrgs.map(org => {
@@ -293,7 +294,7 @@ export default function FinancingAdminScreen() {
                                         <View style={s.cardHeader}>
                                             <View style={{ flex: 1 }}>
                                                 <Text style={s.cardTitle}>{org.name}</Text>
-                                                <Text style={s.cardSub}>{org.orgType} · {members.length ? `${members.length} member${members.length === 1 ? '' : 's'}` : (expanded ? 'no members yet' : 'tap to view members')}</Text>
+                                                <Text style={s.cardSub}>{org.orgType} · {members.length ? `${members.length} member${members.length === 1 ? '' : 's'}` : (expanded ? t(language, 'noMembersYetText') : t(language, 'tapToViewMembersText'))}</Text>
                                             </View>
                                             <View style={[s.statusBadge, { backgroundColor: (org.status === 'active' ? Colors.income : Colors.textMuted) + '22' }]}>
                                                 <Text style={[s.statusBadgeText, { color: org.status === 'active' ? Colors.income : Colors.textMuted }]}>{org.status}</Text>
@@ -310,17 +311,17 @@ export default function FinancingAdminScreen() {
 
                                     {lastInviteCode?.orgId === org.id && (
                                         <View style={s.inviteCodeBox}>
-                                            <Text style={s.inviteCodeLabel}>Invite code — share this with the invitee, they'll enter it in "Join as Lender":</Text>
+                                            <Text style={s.inviteCodeLabel}>{t(language, 'inviteCodeShareLabel')} "{t(language, 'joinAsLenderTitle')}":</Text>
                                             <Text style={s.inviteCodeText}>{lastInviteCode.code}</Text>
                                         </View>
                                     )}
 
-                                    <Text style={s.numFieldLabel}>Invite a member by email</Text>
+                                    <Text style={s.numFieldLabel}>{t(language, 'inviteMemberByEmailLabel')}</Text>
                                     <View style={s.row}>
                                         <TextInput
                                             style={[s.input, { flex: 1 }]}
                                             value={inviteEmailByOrg[org.id] ?? ''}
-                                            onChangeText={t => setInviteEmailByOrg(prev => ({ ...prev, [org.id]: t }))}
+                                            onChangeText={val => setInviteEmailByOrg(prev => ({ ...prev, [org.id]: val }))}
                                             placeholder="name@lender.com"
                                             placeholderTextColor={Colors.textMuted}
                                             keyboardType="email-address"
@@ -331,7 +332,7 @@ export default function FinancingAdminScreen() {
                                             disabled={invitingOrgId === org.id}
                                             style={[s.cardActionBtn, { flex: 0, paddingHorizontal: 16 }, invitingOrgId === org.id && { opacity: 0.6 }]}
                                         >
-                                            <Text style={s.cardActionText}>{invitingOrgId === org.id ? 'Inviting…' : 'Invite'}</Text>
+                                            <Text style={s.cardActionText}>{invitingOrgId === org.id ? t(language, 'invitingText') : t(language, 'inviteBtn')}</Text>
                                         </TouchableOpacity>
                                     </View>
                                 </ExpandableCard>
@@ -347,14 +348,14 @@ export default function FinancingAdminScreen() {
                     <View style={[s.sheet, constrainSheetWidth && s.sheetWide]}>
                         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: Spacing.xl, paddingBottom: 60 }}>
                             <TouchableOpacity onPress={() => setShowForm(false)}>
-                                <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>✕ Close</Text>
+                                <Text style={{ color: Colors.primary, fontSize: 14, marginBottom: 12 }}>✕ {t(language, 'close')}</Text>
                             </TouchableOpacity>
-                            <Text style={s.formTitle}>{form.id ? 'Edit Listing' : 'New Listing'}</Text>
+                            <Text style={s.formTitle}>{form.id ? t(language, 'editListingModalTitle') : t(language, 'newListingModalTitle')}</Text>
 
                             <FinancingProductForm form={form} setForm={setForm} />
 
                             <TouchableOpacity onPress={handleSave} disabled={saving} style={[s.saveBtn, saving && { opacity: 0.6 }]}>
-                                <Text style={s.saveBtnText}>{saving ? 'Saving…' : (form.id ? 'Save Changes' : 'Create Listing')}</Text>
+                                <Text style={s.saveBtnText}>{saving ? t(language, 'savingText') : (form.id ? t(language, 'saveChanges') : t(language, 'createListingBtn'))}</Text>
                             </TouchableOpacity>
                         </ScrollView>
                     </View>

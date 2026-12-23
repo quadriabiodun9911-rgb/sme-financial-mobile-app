@@ -22,6 +22,7 @@ import { Radius, Shadow, Spacing } from '../theme/tokens';
 import Header from '../components/Header';
 import FooterNav from '../components/FooterNav';
 import Icon from '../components/ui/Icon';
+import { t } from '../utils/i18n';
 import {
     getAuthUserId, loadMyTeamMemberships, loadSettingsForOwner, loadTransactionsForOwner,
     loadAssetsForOwner, loadInvoicesForOwner, loadLoansForOwner, loadInventoryForOwner,
@@ -58,6 +59,7 @@ function Opt({ label, active, onPress }: { label: string; active: boolean; onPre
 
 export default function AccountantWorkspaceScreen() {
     const { workspaceVersion, switchBusiness, setCurrentScreen } = useApp();
+    const { language } = useApp() as ReturnType<typeof useApp>;
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
     const [clients, setClients] = useState<ClientRow[]>([]);
@@ -156,14 +158,14 @@ export default function AccountantWorkspaceScreen() {
             await switchBusiness(ownerId);
             setCurrentScreen('dashboard');
         } catch {
-            showAlert('Could not open business', 'Try again in a moment.');
+            showAlert(t(language, 'couldNotOpenBusinessTitle'), t(language, 'tryAgainMomentText'));
         } finally {
             setSwitchingId(null);
         }
     };
 
     const handleInvite = async () => {
-        if (!inviteEmail.trim()) { showAlert('Required', "Please enter the business's email."); return; }
+        if (!inviteEmail.trim()) { showAlert(t(language, 'required'), t(language, 'enterBusinessEmailError')); return; }
         setInviteSubmitting(true);
         try {
             const code = await inviteBusinessAsAccountant(inviteEmail.trim(), inviteRole);
@@ -172,7 +174,7 @@ export default function AccountantWorkspaceScreen() {
             const invites = await listMySentBusinessInvites();
             setSentInvites(invites);
         } catch (e: any) {
-            showAlert('Invite failed', e?.message ?? 'Could not create invite.');
+            showAlert(t(language, 'inviteFailedTitle'), e?.message ?? t(language, 'couldNotCreateInviteError'));
         } finally {
             setInviteSubmitting(false);
         }
@@ -183,7 +185,7 @@ export default function AccountantWorkspaceScreen() {
             await cancelSentBusinessInvite(id);
             setSentInvites(prev => prev.filter(i => i.id !== id));
         } catch (e: any) {
-            showAlert('Could not cancel invite', e?.message ?? 'Please check your connection and try again.');
+            showAlert(t(language, 'couldNotCancelInviteTitle'), e?.message ?? t(language, 'checkConnectionTryAgainError'));
         }
     };
 
@@ -197,7 +199,7 @@ export default function AccountantWorkspaceScreen() {
         const msg = `I'd like to manage your business's finances on Quad360. Enter this invite code under Settings → Team: ${code}`;
         if (Platform.OS === 'web') {
             if (navigator.share) { await navigator.share({ text: msg }); return; }
-            try { await navigator.clipboard.writeText(msg); showAlert('Copied!', 'Invite message copied to clipboard.'); } catch { /* ignore */ }
+            try { await navigator.clipboard.writeText(msg); showAlert(t(language, 'copiedTitle'), t(language, 'inviteCopiedText')); } catch { /* ignore */ }
         } else {
             await Share.share({ message: msg });
         }
@@ -210,8 +212,8 @@ export default function AccountantWorkspaceScreen() {
                 <View style={s.pad}>
                     <View style={s.titleRow}>
                         <View style={{ flex: 1 }}>
-                            <Text style={s.title}>Accountant Workspace</Text>
-                            <Text style={s.subtitle}>Every client business you have advisory access to, with what needs your attention.</Text>
+                            <Text style={s.title}>{t(language, 'accountantWorkspaceTitle')}</Text>
+                            <Text style={s.subtitle}>{t(language, 'workspaceSubtitle')}</Text>
                         </View>
                     </View>
 
@@ -219,29 +221,29 @@ export default function AccountantWorkspaceScreen() {
                         <View style={s.statRow}>
                             <View style={s.statTile}>
                                 <Text style={s.statValue}>{clients.length}</Text>
-                                <Text style={s.statLabel}>Client{clients.length === 1 ? '' : 'es'}</Text>
+                                <Text style={s.statLabel}>{clients.length === 1 ? t(language, 'clientLabel') : t(language, 'clientsLabel')}</Text>
                             </View>
                             <View style={[s.statTile, needsReviewCount > 0 && s.statTileWarn]}>
                                 <Text style={[s.statValue, needsReviewCount > 0 && s.statValueWarn]}>{needsReviewCount}</Text>
-                                <Text style={s.statLabel}>Needing review</Text>
+                                <Text style={s.statLabel}>{t(language, 'needingReviewLabel')}</Text>
                             </View>
                         </View>
                     )}
 
                     <TouchableOpacity style={s.inviteBtn} onPress={() => setInviteModal(true)} activeOpacity={0.85}>
                         <Icon name="user-plus" size={16} color="#fff" />
-                        <Text style={s.inviteBtnText}>Invite a Business</Text>
+                        <Text style={s.inviteBtnText}>{t(language, 'inviteABusinessTitle')}</Text>
                     </TouchableOpacity>
 
                     {sentInvites.length > 0 && (
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>Pending Invites</Text>
-                            <Text style={s.cardSubtitle}>Sent, waiting for the business to enter the code</Text>
+                            <Text style={s.cardTitle}>{t(language, 'pendingInvitesTitle')}</Text>
+                            <Text style={s.cardSubtitle}>{t(language, 'pendingInvitesSubtitle')}</Text>
                             {sentInvites.map(inv => (
                                 <View key={inv.id} style={s.pendingRow}>
                                     <View style={{ flex: 1 }}>
                                         <Text style={s.pendingEmail} numberOfLines={1}>{inv.businessEmail}</Text>
-                                        <Text style={s.pendingCode}>Code: {inv.inviteCode}</Text>
+                                        <Text style={s.pendingCode}>{t(language, 'codeColonLabel')} {inv.inviteCode}</Text>
                                     </View>
                                     <TouchableOpacity onPress={() => handleCancelInvite(inv.id)} style={s.cancelInviteBtn}>
                                         <Icon name="x" size={14} color={Colors.textMuted} />
@@ -257,8 +259,8 @@ export default function AccountantWorkspaceScreen() {
                         <View style={s.warnBox}>
                             <Icon name="alert-triangle" size={16} color={Colors.warning} />
                             <View style={{ flex: 1 }}>
-                                <Text style={s.warnText}>Couldn't load your client businesses just now — try again.</Text>
-                                <TouchableOpacity onPress={load} style={s.retryBtn}><Text style={s.retryBtnText}>Retry</Text></TouchableOpacity>
+                                <Text style={s.warnText}>{t(language, 'loadClientsFailedText')}</Text>
+                                <TouchableOpacity onPress={load} style={s.retryBtn}><Text style={s.retryBtnText}>{t(language, 'retryBtn')}</Text></TouchableOpacity>
                             </View>
                         </View>
                     ) : clients.length === 0 ? (
@@ -270,7 +272,7 @@ export default function AccountantWorkspaceScreen() {
                         </View>
                     ) : (
                         <View style={s.card}>
-                            <Text style={s.cardTitle}>Your Clients</Text>
+                            <Text style={s.cardTitle}>{t(language, 'yourClientsTitle')}</Text>
                             {clients.map(c => (
                                 <TouchableOpacity
                                     key={c.ownerId}
@@ -285,7 +287,7 @@ export default function AccountantWorkspaceScreen() {
                                             <View style={s.roleBadge}><Text style={s.roleBadgeText}>{c.role.replace('_', ' ')}</Text></View>
                                         </View>
                                         {!c.hasEnoughData ? (
-                                            <Text style={s.clientMeta}>Not enough data yet</Text>
+                                            <Text style={s.clientMeta}>{t(language, 'notEnoughDataYetLabel')}</Text>
                                         ) : c.topDiagnosis ? (
                                             <>
                                                 <View style={s.positionRow}>
@@ -295,7 +297,7 @@ export default function AccountantWorkspaceScreen() {
                                                 <Text style={s.clientAction} numberOfLines={2}>→ {c.topDiagnosis.opportunity}</Text>
                                             </>
                                         ) : (
-                                            <Text style={[s.clientMeta, { color: Colors.success }]}>No major concerns found</Text>
+                                            <Text style={[s.clientMeta, { color: Colors.success }]}>{t(language, 'noMajorConcernsLabel')}</Text>
                                         )}
                                     </View>
                                     {switchingId === c.ownerId ? (
@@ -314,24 +316,24 @@ export default function AccountantWorkspaceScreen() {
             <Modal visible={inviteModal} transparent animationType="slide" onRequestClose={closeInviteModal}>
                 <View style={s.modalOverlay}>
                     <View style={s.modalBox}>
-                        <Text style={s.modalTitle}>Invite a Business</Text>
+                        <Text style={s.modalTitle}>{t(language, 'inviteABusinessTitle')}</Text>
                         {pendingCode ? (
                             <>
-                                <Text style={s.hint}>Invite created! Send this code to the business owner:</Text>
+                                <Text style={s.hint}>{t(language, 'inviteCreatedHint')}</Text>
                                 <View style={s.codeBox}><Text style={s.codeText}>{pendingCode}</Text></View>
                                 <Text style={[s.hint, { marginTop: 8 }]}>
-                                    They enter it under Settings → Team → "Enter an accountant's invite code" in their own Quad360 app.
+                                    {t(language, 'enterCodeInstructionText')}
                                 </Text>
                                 <TouchableOpacity style={s.saveBtn} onPress={() => shareCode(pendingCode)}>
-                                    <Text style={s.saveBtnText}>Share / Copy</Text>
+                                    <Text style={s.saveBtnText}>{t(language, 'shareCopyBtn')}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity style={s.cancelBtn} onPress={closeInviteModal}>
-                                    <Text style={s.cancelBtnText}>Done</Text>
+                                    <Text style={s.cancelBtnText}>{t(language, 'done')}</Text>
                                 </TouchableOpacity>
                             </>
                         ) : (
                             <>
-                                <Text style={s.label}>Business Email</Text>
+                                <Text style={s.label}>{t(language, 'businessEmailLabel')}</Text>
                                 <TextInput
                                     style={s.input}
                                     value={inviteEmail}
@@ -341,22 +343,22 @@ export default function AccountantWorkspaceScreen() {
                                     autoCapitalize="none"
                                     keyboardType="email-address"
                                 />
-                                <Text style={s.label}>Role</Text>
+                                <Text style={s.label}>{t(language, 'roleLabel')}</Text>
                                 <View style={s.optRow}>
-                                    <Opt label="External Accountant" active={inviteRole === 'external_accountant'} onPress={() => setInviteRole('external_accountant')} />
-                                    <Opt label="Accountant" active={inviteRole === 'accountant'} onPress={() => setInviteRole('accountant')} />
+                                    <Opt label={t(language, 'externalAccountantRole')} active={inviteRole === 'external_accountant'} onPress={() => setInviteRole('external_accountant')} />
+                                    <Opt label={t(language, 'accountantRole')} active={inviteRole === 'accountant'} onPress={() => setInviteRole('accountant')} />
                                 </View>
                                 <Text style={[s.hint, { marginTop: 10 }]}>
                                     {inviteRole === 'external_accountant'
-                                        ? 'External Accountant: full read access to reports, reconciliation and analysis — no team, payment, or operational access.'
-                                        : 'Accountant: full financial visibility, can record transactions, invoices and inventory, and export reports.'}
+                                        ? t(language, 'externalAccountantRoleDesc')
+                                        : t(language, 'accountantRoleDesc')}
                                 </Text>
                                 <View style={s.modalBtns}>
                                     <TouchableOpacity style={s.cancelBtn} onPress={closeInviteModal}>
-                                        <Text style={s.cancelBtnText}>Cancel</Text>
+                                        <Text style={s.cancelBtnText}>{t(language, 'cancel')}</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity style={[s.saveBtn, { flex: 1, marginBottom: 0 }]} onPress={handleInvite} disabled={inviteSubmitting}>
-                                        <Text style={s.saveBtnText}>{inviteSubmitting ? 'Creating…' : 'Create Invite'}</Text>
+                                        <Text style={s.saveBtnText}>{inviteSubmitting ? t(language, 'creatingText') : t(language, 'createInviteBtn')}</Text>
                                     </TouchableOpacity>
                                 </View>
                             </>
