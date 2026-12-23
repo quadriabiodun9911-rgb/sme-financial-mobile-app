@@ -581,7 +581,8 @@ describe('formatCurrency', () => {
         expect(formatCurrency(null, '₦')).toBe('₦0');
     });
 
-    it('preserves a negative sign', () => {
-        expect(formatCurrency(-500, '₦')).toBe('₦-500');
+    it('puts the negative sign before the currency symbol, not between symbol and digits', () => {
+        expect(formatCurrency(-500, '₦')).toBe('-₦500');
+        expect(formatCurrency(-1500.6, '₦')).toBe('-₦1,501');
     });
 });

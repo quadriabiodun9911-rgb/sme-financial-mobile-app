@@ -132,8 +132,16 @@ export function computeSavingsDiscipline(
 
     const reserveCoveragePct = reserveTargetSet ? Math.min(150, (cashBalance / reserveTarget) * 100) : null;
 
-    const allBuckets = computeAllTimeMonthlyBuckets(transactions);
-    const recentBuckets = allBuckets.slice(-CONSISTENCY_WINDOW_MONTHS);
+    // Excludes the current, still-accumulating calendar month -- it hasn't
+    // finished yet, so reading it as a loss (or counting it toward
+    // consistency/the streak/marginTrend) would score the business on
+    // incomplete data. A month that front-loads its expenses (rent,
+    // payroll early in the month) looks like a loss for days or weeks
+    // before revenue catches up, even for a business that closes every
+    // month profitable.
+    const currentMonthKey = now.toISOString().slice(0, 7);
+    const completedBuckets = computeAllTimeMonthlyBuckets(transactions).filter(b => b.month !== currentMonthKey);
+    const recentBuckets = completedBuckets.slice(-CONSISTENCY_WINDOW_MONTHS);
     const monthlyHistory: MonthlySavingsPoint[] = recentBuckets.map(b => ({
         month: b.month,
         netSaved: b.profit,
@@ -150,11 +158,13 @@ export function computeSavingsDiscipline(
         else break;
     }
 
-    // computeMarginTrendDirection reads the trailing 3 months of ALL buckets
-    // (not the possibly-shorter 6-month consistency window above) -- same
-    // function Business Passport's own "Margin trend" field uses, so this
-    // screen's read of "getting better/worse" can never disagree with that one.
-    const marginTrend = computeMarginTrendDirection(allBuckets);
+    // computeMarginTrendDirection reads the trailing 3 months of all
+    // COMPLETED buckets (not the possibly-shorter 6-month consistency
+    // window above, and not the in-progress current month either, for the
+    // same reason it's excluded above) -- same function Business
+    // Passport's own "Margin trend" field uses, so this screen's read of
+    // "getting better/worse" can never disagree with that one.
+    const marginTrend = computeMarginTrendDirection(completedBuckets);
 
     const totalInPockets = cashPockets.reduce((s, p) => s + (p.amount || 0), 0);
 

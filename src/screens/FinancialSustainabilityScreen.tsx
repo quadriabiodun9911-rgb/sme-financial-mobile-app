@@ -73,14 +73,34 @@ export default function FinancialSustainabilityScreen() {
     );
 
     const streak = useMemo(() => computeSavingsStreak(savingsCheckIns), [savingsCheckIns]);
-    const milestones = useMemo(() => computeSavingsMilestones(discipline.reserveCoveragePct ?? 0), [discipline.reserveCoveragePct]);
+    // Milestones reward the streak itself, not only reserveCoveragePct --
+    // otherwise a business that never sets a reserve target in Settings
+    // would see every badge stay locked forever no matter how long its
+    // check-in streak runs, which reads as broken to someone doing exactly
+    // what the screen asks. 12 consecutive weeks (~3 months) maps to full
+    // streak-based progress, the same ballpark a 3-month reserve target
+    // already represents elsewhere in this engine.
+    const STREAK_MILESTONE_WEEKS = 12;
+    const streakProgressPct = Math.min(100, (streak.currentStreak / STREAK_MILESTONE_WEEKS) * 100);
+    const progressPct = Math.max(discipline.reserveCoveragePct ?? 0, streakProgressPct);
+    const milestones = useMemo(() => computeSavingsMilestones(progressPct), [progressPct]);
 
     const bandMeta = BAND_META[discipline.band];
     const canAffordThisWeek = discipline.discretionaryCash > 0;
+    // Once the reserve (or, pre-target, the suggested) target is already
+    // met, weeklySavingsTarget is correctly 0 -- this screen must stop
+    // offering a save action at that point rather than invite an endless
+    // string of meaningless "mark ₦0 as saved" check-ins.
+    const targetMet = discipline.weeklySavingsTarget <= 0;
+    // Never suggest -- or let the owner log -- more than discretionaryCash
+    // actually says is safe to move this week, even when the full pace
+    // toward the reserve target would ask for more.
+    const weeklyAmount = Math.max(0, Math.min(discipline.weeklySavingsTarget, discipline.discretionaryCash));
+    const isCapped = weeklyAmount > 0 && weeklyAmount < discipline.weeklySavingsTarget;
     const thisPeriod = currentPeriodStart();
 
     const handleMarkAsSaved = () => {
-        recordSavingsCheckIn(thisPeriod, discipline.weeklySavingsTarget);
+        recordSavingsCheckIn(thisPeriod, weeklyAmount);
     };
 
     const trendIcon: IconName = discipline.marginTrend === 'improving' ? 'trending-up' : discipline.marginTrend === 'declining' ? 'trending-down' : 'minus';
@@ -177,11 +197,17 @@ export default function FinancialSustainabilityScreen() {
                                     <Icon name="info" size={18} color={Colors.textMuted} />
                                     <Text style={s.emptyText}>{t(language, 'fsCantAffordThisWeek')}</Text>
                                 </View>
+                            ) : targetMet ? (
+                                <View style={s.checkedInBox}>
+                                    <Icon name="check-circle" size={16} color={Colors.income} />
+                                    <Text style={s.checkedInText}>{t(language, 'fsReserveTargetMet')}</Text>
+                                </View>
                             ) : (
                                 <>
                                     <View style={s.weeklyAmountRow}>
-                                        <Text style={s.weeklyAmount}>{fmt(currency, discipline.weeklySavingsTarget)}</Text>
+                                        <Text style={s.weeklyAmount}>{fmt(currency, weeklyAmount)}</Text>
                                         <Text style={s.weeklyCaption}>{t(language, 'fsWeeklyTargetCaption')}</Text>
+                                        {isCapped && <Text style={s.hintText}>{t(language, 'fsWeeklyTargetCappedNote')}</Text>}
                                     </View>
 
                                     {streak.currentStreak > 0 && (
@@ -210,7 +236,7 @@ export default function FinancialSustainabilityScreen() {
                                     ) : (
                                         <TouchableOpacity style={s.saveButton} onPress={handleMarkAsSaved} activeOpacity={0.8}>
                                             <Text style={s.saveButtonText}>
-                                                {t(language, 'fsMarkAsSavedButton')} {fmt(currency, discipline.weeklySavingsTarget)}
+                                                {t(language, 'fsMarkAsSavedButton')} {fmt(currency, weeklyAmount)}
                                             </Text>
                                         </TouchableOpacity>
                                     )}

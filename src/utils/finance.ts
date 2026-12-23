@@ -17,7 +17,13 @@ import { computeDataQuality } from './dataQuality';
 // formatCurrencyAbbreviated below is: several callers pass fields that can
 // be undefined for legacy or imported records.
 export function formatCurrency(amount: number | undefined | null, currencySymbol: string): string {
-    return `${currencySymbol}${Math.round(amount ?? 0).toLocaleString()}`;
+    const rounded = Math.round(amount ?? 0);
+    // The minus sign belongs before the currency symbol ("-₦500"), not
+    // after it -- toLocaleString() puts it on the number itself, which
+    // would otherwise land between the symbol and the digits ("₦-500").
+    return rounded < 0
+        ? `-${currencySymbol}${Math.abs(rounded).toLocaleString()}`
+        : `${currencySymbol}${rounded.toLocaleString()}`;
 }
 
 // Abbreviates large amounts (₦1.2M / ₦450K) for space-constrained copy like

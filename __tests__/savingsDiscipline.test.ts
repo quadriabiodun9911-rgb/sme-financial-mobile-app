@@ -25,6 +25,10 @@ const TWO_PROFITABLE_MONTHS: Transaction[] = [
     tx('2026-12-05', 'income', 120000), tx('2026-12-10', 'expense', 70000),
 ];
 
+// Safely after both fixture months so neither is ever excluded as
+// "the current, still-in-progress month" by computeSavingsDiscipline.
+const REFERENCE_NOW = new Date('2027-01-15T12:00:00Z');
+
 // 2026-12-23 is a Wednesday; its week's Monday is 2026-12-21.
 const WEDNESDAY = new Date('2026-12-23T12:00:00Z');
 
@@ -130,14 +134,14 @@ describe('computeSavingsDiscipline', () => {
     const settings: Pick<BusinessSettings, 'minReserve'> = { minReserve: '' };
 
     it('returns an unavailable result for a business with no transactions at all', () => {
-        const r = computeSavingsDiscipline([], finance({ cashBalance: 5000 }), settings);
+        const r = computeSavingsDiscipline([], finance({ cashBalance: 5000 }), settings, [], [], [], [], REFERENCE_NOW);
         expect(r.available).toBe(false);
         expect(r.score).toBe(0);
         expect(r.band).toBe('at_risk');
     });
 
     it('reads monthly history straight from the real ledger, most recent last', () => {
-        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 90000, expense: 130000 }), settings);
+        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 90000, expense: 130000 }), settings, [], [], [], [], REFERENCE_NOW);
         expect(r.available).toBe(true);
         expect(r.monthlyHistory.map(m => m.netSaved)).toEqual([40000, 50000]);
         expect(r.monthlyHistory.every(m => m.positive)).toBe(true);
@@ -145,14 +149,14 @@ describe('computeSavingsDiscipline', () => {
     });
 
     it('marks consistency unreliable below three months of history, without zeroing the underlying score contribution', () => {
-        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 90000, expense: 130000 }), settings);
+        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 90000, expense: 130000 }), settings, [], [], [], [], REFERENCE_NOW);
         expect(r.monthsConsidered).toBe(2);
         expect(r.consistencyReliable).toBe(false);
         expect(r.consistencyPct).toBe(100); // still computed -- only its DISPLAY is gated by consistencyReliable
     });
 
     it('reports no reserve target when Settings minReserve is unset', () => {
-        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 90000 }), settings);
+        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 90000 }), settings, [], [], [], [], REFERENCE_NOW);
         expect(r.reserveTargetSet).toBe(false);
         expect(r.reserveTarget).toBe(0);
         expect(r.reserveCoveragePct).toBeNull();
@@ -160,7 +164,7 @@ describe('computeSavingsDiscipline', () => {
     });
 
     it('paces weeklySavingsTarget against the suggested target when no reserve target is set, instead of silently reading zero', () => {
-        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 0, expense: 130000 }), settings);
+        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 0, expense: 130000 }), settings, [], [], [], [], REFERENCE_NOW);
         expect(r.reserveTargetSet).toBe(false);
         expect(r.suggestedReserveTarget).toBeGreaterThan(0);
         expect(r.weeklySavingsTarget).toBeGreaterThan(0);
@@ -169,7 +173,7 @@ describe('computeSavingsDiscipline', () => {
 
     it('paces weeklySavingsTarget against the owner\'s own target once one is set', () => {
         const withTarget: Pick<BusinessSettings, 'minReserve'> = { minReserve: '100000' };
-        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 10000, expense: 130000 }), withTarget);
+        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 10000, expense: 130000 }), withTarget, [], [], [], [], REFERENCE_NOW);
         expect(r.reserveTargetSet).toBe(true);
         expect(r.reserveGap).toBe(90000);
         expect(r.weeklySavingsTarget).toBeCloseTo((90000 / 90) * 7, 5);
@@ -177,14 +181,14 @@ describe('computeSavingsDiscipline', () => {
 
     it('reports zero weekly target once the reserve target is already met', () => {
         const withTarget: Pick<BusinessSettings, 'minReserve'> = { minReserve: '50000' };
-        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 200000, expense: 130000 }), withTarget);
+        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 200000, expense: 130000 }), withTarget, [], [], [], [], REFERENCE_NOW);
         expect(r.reserveGap).toBe(0);
         expect(r.weeklySavingsTarget).toBe(0);
     });
 
     it('bands a high score as strong', () => {
         const withTarget: Pick<BusinessSettings, 'minReserve'> = { minReserve: '50000' };
-        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 200000, expense: 130000 }), withTarget);
+        const r = computeSavingsDiscipline(TWO_PROFITABLE_MONTHS, finance({ cashBalance: 200000, expense: 130000 }), withTarget, [], [], [], [], REFERENCE_NOW);
         expect(r.band).toBe('strong');
         expect(r.score).toBeGreaterThanOrEqual(70);
     });
@@ -194,8 +198,24 @@ describe('computeSavingsDiscipline', () => {
             tx('2026-11-05', 'income', 50000), tx('2026-11-10', 'expense', 90000),
             tx('2026-12-05', 'income', 40000), tx('2026-12-10', 'expense', 95000),
         ];
-        const r = computeSavingsDiscipline(losingMonths, finance({ cashBalance: 1000, expense: 92500 }), settings);
+        const r = computeSavingsDiscipline(losingMonths, finance({ cashBalance: 1000, expense: 92500 }), settings, [], [], [], [], REFERENCE_NOW);
         expect(r.positiveMonths).toBe(0);
         expect(r.band).toBe('at_risk');
+    });
+
+    it('excludes the current, still-in-progress month from monthlyHistory/consistency so a front-loaded expense does not read as a loss', () => {
+        // now is inside January 2027 -- a big rent payment already posted,
+        // but the month's revenue hasn't caught up yet, same as any early
+        // calendar day would look for a business with front-loaded costs.
+        const now = new Date('2027-01-05T12:00:00Z');
+        const withInProgressMonth: Transaction[] = [
+            ...TWO_PROFITABLE_MONTHS,
+            tx('2027-01-01', 'expense', 80000), // rent already posted
+            tx('2027-01-03', 'income', 5000),   // revenue still trickling in
+        ];
+        const r = computeSavingsDiscipline(withInProgressMonth, finance({ cashBalance: 90000, expense: 130000 }), settings, [], [], [], [], now);
+        expect(r.monthlyHistory.map(m => m.month)).toEqual(['2026-11', '2026-12']);
+        expect(r.monthsConsidered).toBe(2);
+        expect(r.positiveMonths).toBe(2);
     });
 });
