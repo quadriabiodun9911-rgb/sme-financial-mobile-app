@@ -17,7 +17,7 @@ import { Colors } from '../theme/colors';
 import Header from '../components/Header';
 import FocusTaskBanner from '../components/FocusTaskBanner';
 import FooterNav from '../components/FooterNav';
-import { Loan, LoanStatus, Transaction, ReadinessSnapshot, PipelineListing, Invoice, InventoryItem } from '../types';
+import { Loan, LoanStatus, Transaction, ReadinessSnapshot, PipelineListing, Invoice, InventoryItem, MacroAssumption } from '../types';
 import { loadMyPipelineListings, linkListingToLoan } from '../utils/financingPipeline';
 import DateInput from '../components/DateInput';
 import MerchantFinancingSection from './MerchantFinancingSection';
@@ -32,6 +32,7 @@ import { computeDSCRIntelligence } from '../utils/metricIntelligence';
 import { generateId } from '../utils/uuid';
 import { computePostFinancingMonitor, PostFinancingStatus } from '../utils/postFinancingMonitor';
 import { computeCovenantTracking } from '../utils/covenantTracking';
+import { computeMacroAdjustedDscrStressTest } from '../utils/macroAdjustedDscrStressTest';
 import { buildPostFinancingShareExport } from '../utils/lenderSummaryExport';
 import { generatePDF, sharePDF } from '../utils/pdfExport';
 import { loadActiveLenderOrganizations, LenderDirectoryEntry } from '../utils/lenderDirectory';
@@ -906,6 +907,7 @@ export default function LoansScreen() {
                                 invoices={invoices}
                                 inventory={inventory}
                                 cashBalance={finance.cashBalance}
+                                macroAssumptions={settings.macroAssumptions ?? []}
                                 readinessHistory={readinessHistory}
                                 dscr={dscr}
                                 user={user}
@@ -1473,9 +1475,10 @@ function TabButton({ label, active, onPress }: { label: string; active: boolean;
 // a fresh per-item closure, so a card whose own loan/expanded state hasn't
 // changed can actually skip re-rendering when a sibling card is toggled or
 // an unrelated part of LoansScreen re-renders.
-const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transactions, allLoans, invoices, inventory, cashBalance, readinessHistory, dscr, user, updateLoan, onToggle, onEdit, onRestructure, onDelete, onAddPayment, onLinkLender, language, isDemoMode }: {
+const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transactions, allLoans, invoices, inventory, cashBalance, macroAssumptions, readinessHistory, dscr, user, updateLoan, onToggle, onEdit, onRestructure, onDelete, onAddPayment, onLinkLender, language, isDemoMode }: {
     loan: Loan; currency: string; expanded: boolean;
     transactions: Transaction[]; allLoans: Loan[]; invoices: Invoice[]; inventory: InventoryItem[]; cashBalance: number;
+    macroAssumptions: MacroAssumption[];
     readinessHistory: ReadinessSnapshot[]; dscr: DSCRResult;
     user: ReturnType<typeof useApp>['user']; updateLoan: ReturnType<typeof useApp>['updateLoan'];
     onToggle: (id: string) => void; onEdit: (loan: Loan) => void; onRestructure: (loan: Loan) => void; onDelete?: (id: string) => void; onAddPayment: (id: string) => void;
@@ -1516,6 +1519,16 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
     const covenantTracking = useMemo(
         () => computeCovenantTracking(loan, transactions, allLoans),
         [loan, transactions, allLoans],
+    );
+    // Forward-looking companion to covenantTracking above: that one projects
+    // from this loan's own historical DSCR trend continuing; this one asks
+    // "given the cost-inflation the owner has already logged in Macro
+    // Assumptions, where does DSCR land in 6 months, before the trend-based
+    // projection would even notice." See macroAdjustedDscrStressTest.ts's
+    // own header comment for why the two don't duplicate each other.
+    const macroDscrStress = useMemo(
+        () => computeMacroAdjustedDscrStressTest(transactions, allLoans, loan.covenantMinDSCR ?? 0, macroAssumptions),
+        [transactions, allLoans, loan.covenantMinDSCR, macroAssumptions],
     );
     // The DSCR shown is always total debt service across every active loan
     // (matching computeDSCR's own convention), not just this one -- only
@@ -1738,6 +1751,20 @@ const LoanCard = React.memo(function LoanCard({ loan, currency, expanded, transa
                                     At this pace, projected to breach around {covenantTracking.projectedBreachLabel} (~{covenantTracking.quartersUntilBreach} quarter{covenantTracking.quartersUntilBreach === 1 ? '' : 's'} from now) — a simple projection from the trend, not a guarantee.
                                 </Text>
                             )}
+                        </View>
+                    )}
+                    {macroDscrStress.available && macroDscrStress.severity !== 'safe' && (
+                        <View style={[s.securityBox, { borderColor: macroDscrStress.severity === 'breach' ? Colors.expense : Colors.warning }]}>
+                            <Text style={s.securityBoxTitle}>
+                                {macroDscrStress.severity === 'breach' ? '🚨' : '⚠️'} Macro-Adjusted DSCR Outlook ({macroDscrStress.horizonMonths}-month)
+                            </Text>
+                            <Text style={[s.securityBoxLine, { fontWeight: '700', color: macroDscrStress.severity === 'breach' ? Colors.expense : Colors.warning }]}>
+                                Projected: {macroDscrStress.projectedDSCR >= 900 ? '∞' : macroDscrStress.projectedDSCR.toFixed(2)}x (from {macroDscrStress.currentDSCR >= 900 ? '∞' : macroDscrStress.currentDSCR.toFixed(2)}x today)
+                            </Text>
+                            <Text style={s.securityBoxLine}>{macroDscrStress.narrative}</Text>
+                            <Text style={[s.securityBoxLine, { fontStyle: 'italic', color: Colors.textMuted }]}>
+                                Driven by {macroDscrStress.exposedCostPct.toFixed(0)}% of costs logged under Macro Assumptions at roughly {macroDscrStress.monthlyMomentumPct.toFixed(1)}%/month — holding revenue flat, the conservative read for a lender.
+                            </Text>
                         </View>
                     )}
                     {loan.status === 'active' && (

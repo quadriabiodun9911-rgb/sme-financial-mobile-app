@@ -24,7 +24,7 @@
  * implying annual weight a month-over-month read doesn't have.
  */
 
-import { Transaction, Asset, Loan } from '../types';
+import { Transaction, Asset, Loan, MacroAssumption } from '../types';
 import { computeAllTimeMonthlyBuckets, computeYearlyTrend } from './trendAnalysis';
 import { computeBalanceSheetTrend } from './balanceSheetTrend';
 import { computeProperCashFlow } from './finance';
@@ -48,6 +48,25 @@ export interface GrowthSignal {
 
 export type QualityBand = 'Excellent' | 'Strong' | 'Moderate' | 'Weak' | 'Critical';
 
+// Nominal revenue growth minus the owner's own logged price-level inflation
+// -- "how much of that growth is actually more business, versus just
+// higher prices on the same business." Deliberately reuses whichever
+// 'inflation'-driver MacroAssumption is most recently updated (the exact
+// same latestOf() read MacroShieldSimulator.tsx already does), never a
+// fabricated sector index this app doesn't have -- the label is carried
+// through specifically so this never reads as an authoritative external
+// figure. Linear normalization (assumption's own monthly rate x the
+// comparison window), the same "don't compound an owner's own estimate"
+// rule macroAdjustedDscrStressTest.ts already follows for the symmetric
+// cost-side case.
+export interface RealRevenueGrowthSignal {
+    nominalGrowthPct: number;
+    inflationMomentumPct: number; // normalized to periodMonths below
+    realGrowthPct: number;        // nominalGrowthPct - inflationMomentumPct
+    periodMonths: number;         // 12 for the year-over-year path, 1 for the month-over-month fallback
+    assumptionLabel: string;      // the owner's own label for the assumption this was read from
+}
+
 export interface QualityOfGrowthResult {
     available: boolean;
     reason?: string;       // why unavailable, when available is false
@@ -57,6 +76,11 @@ export interface QualityOfGrowthResult {
     signals: GrowthSignal[];
     flags: string[];       // specific issues found, in the vision doc's "why does it matter" style
     verdict: string;       // one headline sentence
+    // null whenever revenue growth has no baseline to compare against, or
+    // the owner has never logged an 'inflation' assumption -- never
+    // defaulted to 0%, which would silently claim "no inflation" rather
+    // than "nothing logged to measure it against."
+    realRevenueGrowth: RealRevenueGrowthSignal | null;
 }
 
 function pctChange(current: number, prior: number): number | null {
@@ -105,7 +129,46 @@ const UNAVAILABLE = (reason: string): QualityOfGrowthResult => ({
     signals: [],
     flags: [],
     verdict: '',
+    realRevenueGrowth: null,
 });
+
+// Same read MacroShieldSimulator.tsx's own latestOf() does -- the most
+// recently updated 'inflation' assumption, regardless of which categories
+// it's linked to. Those links matter for a cost-side projection (see
+// macroAdjustedDscrStressTest.ts); here the assumption is read as the
+// owner's own general price-level belief, the only inflation figure this
+// app has, never filtered down to "categories that affect revenue."
+function latestInflationAssumption(assumptions: MacroAssumption[]): MacroAssumption | null {
+    const matches = assumptions.filter(a => a.driver === 'inflation' && a.periodMonths > 0);
+    if (matches.length === 0) return null;
+    return matches.reduce((latest, a) => (a.updatedAt > latest.updatedAt ? a : latest));
+}
+
+function computeRealRevenueGrowth(
+    revenueGrowthPct: number | null,
+    periodMonths: number,
+    macroAssumptions: MacroAssumption[],
+): RealRevenueGrowthSignal | null {
+    if (revenueGrowthPct === null) return null;
+    const assumption = latestInflationAssumption(macroAssumptions);
+    if (!assumption) return null;
+
+    // Linear, not compounded -- the assumption is the owner's own
+    // single-rate estimate, not a measured monthly series, so compounding
+    // it across the comparison window would dress up that estimate with a
+    // precision it doesn't have (same reasoning macroAdjustedDscrStressTest.ts
+    // already applies to the cost-side case).
+    const monthlyRatePct = assumption.changePct / assumption.periodMonths;
+    const inflationMomentumPct = monthlyRatePct * periodMonths;
+
+    return {
+        nominalGrowthPct: revenueGrowthPct,
+        inflationMomentumPct,
+        realGrowthPct: revenueGrowthPct - inflationMomentumPct,
+        periodMonths,
+        assumptionLabel: assumption.label,
+    };
+}
 
 // One period's worth of the five figures every signal below compares --
 // built either from a full year (computeQualityOfGrowth's preferred path)
@@ -133,7 +196,14 @@ function monthLabel(monthKey: string): string {
 // below so they can never quietly disagree on what counts as "improving"
 // or "fragile" for the same pair of numbers -- only the periods being
 // compared, and the two labels describing them, ever differ between them.
-function scoreQualityOfGrowth(current: PeriodAggregate, prior: PeriodAggregate, periodLabel: string, comparisonNoun: string): QualityOfGrowthResult {
+function scoreQualityOfGrowth(
+    current: PeriodAggregate,
+    prior: PeriodAggregate,
+    periodLabel: string,
+    comparisonNoun: string,
+    periodMonths: number,
+    macroAssumptions: MacroAssumption[],
+): QualityOfGrowthResult {
     const revenueGrowth = pctChange(current.revenue, prior.revenue);
     const profitGrowth = pctChange(current.profit, prior.profit);
     const cashGrowth = pctChange(current.ocf, prior.ocf);
@@ -146,6 +216,20 @@ function scoreQualityOfGrowth(current: PeriodAggregate, prior: PeriodAggregate, 
     const revenueDirection: GrowthDirection | null = revenueGrowth === null ? null :
         revenueGrowth > MODEL.revenueStableBandPct ? 'improving' :
         revenueGrowth < -MODEL.revenueStableBandPct ? 'deteriorating' : 'stable';
+
+    const realRevenueGrowth = computeRealRevenueGrowth(revenueGrowth, periodMonths, macroAssumptions);
+    // Only worth a flag when nominal growth reads as healthy but most/all
+    // of it is just the owner's own logged inflation -- that's the exact
+    // case a plain "+15%" headline would otherwise overstate. A real
+    // decline after accounting for inflation (realGrowthPct < 0) while
+    // nominal still reads positive is the sharpest version of that.
+    if (realRevenueGrowth && rg > MODEL.revenueStableBandPct && realRevenueGrowth.realGrowthPct < MODEL.revenueStableBandPct) {
+        flags.push(
+            realRevenueGrowth.realGrowthPct < 0
+                ? `Revenue grew ${rg.toFixed(0)}% nominally, but after the ${realRevenueGrowth.inflationMomentumPct.toFixed(0)}% price inflation logged under "${realRevenueGrowth.assumptionLabel}", real growth is actually negative -- this is higher prices, not more business.`
+                : `Revenue grew ${rg.toFixed(0)}% nominally, but most of that is the ${realRevenueGrowth.inflationMomentumPct.toFixed(0)}% price inflation logged under "${realRevenueGrowth.assumptionLabel}" -- real growth is closer to ${realRevenueGrowth.realGrowthPct.toFixed(0)}%.`
+        );
+    }
 
     // 1. Profit-margin trend (35%) — is profit keeping pace with revenue?
     let profitScore: number;
@@ -285,6 +369,7 @@ function scoreQualityOfGrowth(current: PeriodAggregate, prior: PeriodAggregate, 
         signals,
         flags,
         verdict,
+        realRevenueGrowth,
     };
 }
 
@@ -304,7 +389,7 @@ function transactionsInMonth(transactions: Transaction[], monthKey: string): Tra
  * otherwise, so this can speak within a new user's first few minutes instead
  * of staying silent for their first two years.
  */
-export function computeQualityOfGrowth(transactions: Transaction[], assets: Asset[], loans: Loan[]): QualityOfGrowthResult {
+export function computeQualityOfGrowth(transactions: Transaction[], assets: Asset[], loans: Loan[], macroAssumptions: MacroAssumption[] = []): QualityOfGrowthResult {
     const monthly = computeAllTimeMonthlyBuckets(transactions);
     const yearly = computeYearlyTrend(monthly);
     const monthKeys = monthly.map(m => m.month);
@@ -327,7 +412,7 @@ export function computeQualityOfGrowth(transactions: Transaction[], assets: Asse
                 key: priorYear.year, revenue: priorYear.revenue, profit: priorYear.profit,
                 ocf: priorOCF, accountsReceivable: priorBS.accountsReceivable, loansOutstanding: priorBS.loansOutstanding,
             };
-            return scoreQualityOfGrowth(currentAgg, priorAgg, `${currentYear.year} vs ${priorYear.year}`, 'year over year');
+            return scoreQualityOfGrowth(currentAgg, priorAgg, `${currentYear.year} vs ${priorYear.year}`, 'year over year', 12, macroAssumptions);
         }
     }
 
@@ -349,7 +434,7 @@ export function computeQualityOfGrowth(transactions: Transaction[], assets: Asse
                 key: priorMonth.month, revenue: priorMonth.revenue, profit: priorMonth.profit,
                 ocf: priorOCF, accountsReceivable: priorBS.accountsReceivable, loansOutstanding: priorBS.loansOutstanding,
             };
-            return scoreQualityOfGrowth(currentAgg, priorAgg, `${monthLabel(currentMonth.month)} vs ${monthLabel(priorMonth.month)}`, 'month over month');
+            return scoreQualityOfGrowth(currentAgg, priorAgg, `${monthLabel(currentMonth.month)} vs ${monthLabel(priorMonth.month)}`, 'month over month', 1, macroAssumptions);
         }
     }
 

@@ -7,6 +7,7 @@ import { computeQualityOfGrowth, GrowthSignal, QualityBand } from '../utils/qual
 import { computeQualityOfGrowthIntelligence } from '../utils/metricIntelligence';
 import RadialGauge from './RadialGauge';
 import NextStepLink from './NextStepLink';
+import Icon from './ui/Icon';
 import { useApp } from '../contexts/AppContext';
 
 interface Props {
@@ -37,8 +38,11 @@ function fmtPct(n: number | null): string {
 }
 
 export default function QualityOfGrowthTab({ transactions, assets, loans, currency }: Props) {
-    const { navigate } = useApp();
-    const result = useMemo(() => computeQualityOfGrowth(transactions, assets, loans), [transactions, assets, loans]);
+    const { navigate, settings } = useApp();
+    const result = useMemo(
+        () => computeQualityOfGrowth(transactions, assets, loans, settings.macroAssumptions ?? []),
+        [transactions, assets, loans, settings.macroAssumptions],
+    );
     // Metric Intelligence pilot -- same Definition/Owner-confidence/Trigger
     // treatment as Business Health/Financing Readiness/Cash Runway/DSCR/
     // Cash Reserve Resilience. See metricIntelligence.ts for exactly what's
@@ -124,6 +128,36 @@ export default function QualityOfGrowthTab({ transactions, assets, loans, curren
                 </View>
                 {result.signals.map(sig => <SignalRow key={sig.key} signal={sig} currency={currency} />)}
             </View>
+
+            {/* Real (inflation-adjusted) revenue growth -- only ever present
+                once the owner has logged an 'inflation' Macro Assumption;
+                silent otherwise rather than implying 0% inflation. */}
+            {result.realRevenueGrowth && (
+                <View style={s.card}>
+                    <Text style={s.cardTitle}>Real Revenue Growth</Text>
+                    <View style={s.realGrowthRow}>
+                        <View style={s.realGrowthCol}>
+                            <Text style={s.realGrowthLabel}>Nominal</Text>
+                            <Text style={[s.realGrowthValue, { color: Colors.textSecondary }]}>{fmtPct(result.realRevenueGrowth.nominalGrowthPct)}</Text>
+                        </View>
+                        <Icon name="minus" size={14} color={Colors.textMuted} />
+                        <View style={s.realGrowthCol}>
+                            <Text style={s.realGrowthLabel}>Price inflation</Text>
+                            <Text style={[s.realGrowthValue, { color: Colors.textSecondary }]}>{fmtPct(result.realRevenueGrowth.inflationMomentumPct)}</Text>
+                        </View>
+                        <Icon name="arrow-right" size={14} color={Colors.textMuted} />
+                        <View style={s.realGrowthCol}>
+                            <Text style={s.realGrowthLabel}>Real growth</Text>
+                            <Text style={[s.realGrowthValue, { color: result.realRevenueGrowth.realGrowthPct >= 0 ? Colors.income : Colors.expense }]}>
+                                {fmtPct(result.realRevenueGrowth.realGrowthPct)}
+                            </Text>
+                        </View>
+                    </View>
+                    <Text style={s.realGrowthNote}>
+                        Based on the {result.realRevenueGrowth.periodMonths}-month price inflation you logged under "{result.realRevenueGrowth.assumptionLabel}" in Macro Assumptions — your own estimate, not an external index.
+                    </Text>
+                </View>
+            )}
         </View>
     );
 }
@@ -175,4 +209,10 @@ const s = StyleSheet.create({
     th: { flex: 1, fontSize: 10, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase' },
     tableRow: { flexDirection: 'row', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border },
     td: { flex: 1, fontSize: 12, color: Colors.textSecondary },
+
+    realGrowthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
+    realGrowthCol: { alignItems: 'center', flex: 1 },
+    realGrowthLabel: { fontSize: 10, fontWeight: '700', color: Colors.textMuted, textTransform: 'uppercase', marginBottom: 4 },
+    realGrowthValue: { fontSize: 17, fontWeight: '800' },
+    realGrowthNote: { fontSize: 11, color: Colors.textMuted, lineHeight: 15, marginTop: 10 },
 });

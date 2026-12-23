@@ -17,7 +17,7 @@ const AVAILABLE_RESILIENCE: FinancialResilience = {
 };
 
 const UNAVAILABLE_GROWTH_QUALITY: QualityOfGrowthResult = {
-    available: false, reason: 'not enough history', periodLabel: '', score: 0, band: 'Critical', signals: [], flags: [], verdict: '',
+    available: false, reason: 'not enough history', periodLabel: '', score: 0, band: 'Critical', signals: [], flags: [], verdict: '', realRevenueGrowth: null,
 };
 
 const finance: Pick<FinanceData, 'income' | 'profit' | 'cashBalance'> = { income: 0, profit: 0, cashBalance: 500000 };
@@ -203,6 +203,7 @@ describe('diagnoseFinancialHealth', () => {
                 'Operating cash flow fell 12% even as revenue grew 20% — growth is draining cash reserves.',
             ],
             verdict: 'Revenue grew 20%, but the business is paying for that growth in margin, cash or debt — this is fragile growth, not healthy growth.',
+            realRevenueGrowth: null,
         };
         const diagnosis = diagnoseFinancialHealth(pillars, UNAVAILABLE_RESILIENCE, growthQuality);
         expect(diagnosis.notes).toContain(growthQuality.flags[0]);

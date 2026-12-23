@@ -10,7 +10,8 @@ import { ChipGroup } from '../components/ui/ChipGroup';
 import { ExpandableCard } from '../components/ui/ExpandableCard';
 import Collapsible from '../components/Collapsible';
 import NextStepLink from '../components/NextStepLink';
-import { computeRiskScore, computeDSCR, computeFinancingReadinessScore, RiskScore, latestTransactionDate, formatCurrency } from '../utils/finance';
+import { computeRiskScore, computeDSCR, computeFinancingReadinessScore, RiskScore, latestTransactionDate, formatCurrency, DSCR_THRESHOLDS } from '../utils/finance';
+import { computeMacroAdjustedDscrStressTest } from '../utils/macroAdjustedDscrStressTest';
 import { buildFinancingFitInput, rankFinancingProducts, FinancingFitResult, FinancingFitVerdict } from '../utils/financingFit';
 import { computeLendingCapacityEstimate } from '../utils/lendingCapacity';
 import { assessCapitalNeed, CAPITAL_PURPOSE_PRODUCT_TYPES } from '../utils/capitalNeedAssessment';
@@ -304,6 +305,16 @@ export default function FinancingMarketplaceScreen() {
 
     const risk: RiskScore = useMemo(() => computeRiskScore(finance, loans, transactions, inventory), [finance, loans, transactions, inventory]);
     const dscr = useMemo(() => computeDSCR(transactions, loans), [transactions, loans]);
+    // A prospective listing has no facility-specific covenant yet (this is
+    // what finances a loan, not an existing one) -- DSCR_THRESHOLDS.healthy
+    // (1.25x) stands in as the generic "lenders typically look for" floor
+    // fiveCsOfCredit.ts already cites for exactly this no-specific-covenant
+    // case, used here only to drive computeMacroAdjustedDscrStressTest's
+    // severity read, not shown to the business as if it were a real term.
+    const macroDscrStress = useMemo(
+        () => computeMacroAdjustedDscrStressTest(transactions, loans, DSCR_THRESHOLDS.healthy, settings.macroAssumptions ?? []),
+        [transactions, loans, settings.macroAssumptions],
+    );
     // The single biggest lever for the "Be Visible to Lenders" nudge below --
     // lowest-scoring factor, not just the first 'danger' one, so it always
     // points at the thing most worth fixing first.
@@ -506,6 +517,8 @@ export default function FinancingMarketplaceScreen() {
                     revenueBand,
                     requestedAmount,
                     purpose: purposeText.trim() || undefined,
+                    projectedDscr: macroDscrStress.available ? macroDscrStress.projectedDSCR : undefined,
+                    projectedDscrHorizonMonths: macroDscrStress.available ? macroDscrStress.horizonMonths : undefined,
                 });
                 if (!res.ok) failed++;
             }

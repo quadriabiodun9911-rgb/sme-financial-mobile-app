@@ -213,6 +213,7 @@ describe('computeQualityOfGrowthIntelligence', () => {
         signals: [],
         flags: [],
         verdict: '',
+        realRevenueGrowth: null,
         ...overrides,
     });
 

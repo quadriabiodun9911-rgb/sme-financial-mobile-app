@@ -1475,6 +1475,16 @@ export interface PipelineListing {
     // the 'matched' status value, which previously existed with nothing
     // ever setting it.
     loanId?: string;
+    // The forward half of the DSCR picture -- computeMacroAdjustedDscrStressTest's
+    // (src/utils/macroAdjustedDscrStressTest.ts) projected DSCR after
+    // projectedDscrHorizonMonths of the cost-inflation pressure this
+    // business has already logged under Macro Assumptions, held flat
+    // against today's `dscr` above. Undefined whenever that engine isn't
+    // available (no logged inflation assumption to project from) -- never
+    // defaulted to the current dscr, since that would silently imply "no
+    // change expected" rather than "nothing to project."
+    projectedDscr?: number;
+    projectedDscrHorizonMonths?: number;
 }
 
 // The lender side of the pipeline -- see
