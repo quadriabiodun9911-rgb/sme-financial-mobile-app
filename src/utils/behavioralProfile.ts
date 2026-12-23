@@ -109,7 +109,7 @@ export function buildBehavioralProfile(input: BehavioralProfileInput): Behaviora
     }
 
     // ---- Growth quality: is revenue growth actually healthy? ----
-    const growthQuality = computeQualityOfGrowth(transactions, assets, loans);
+    const growthQuality = computeQualityOfGrowth(transactions, assets, loans, settings.macroAssumptions ?? []);
     if (growthQuality.available) {
         whatsHappening.push(growthQuality.verdict);
         if ((growthQuality.band === 'Weak' || growthQuality.band === 'Critical') && growthQuality.flags[0]) {

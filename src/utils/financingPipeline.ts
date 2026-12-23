@@ -344,7 +344,7 @@ export function describeListingFit(listing: PipelineListing, currency: string): 
     // projection matters for -- a snapshot that reads well but is already
     // logged to erode under its own cost pressure shouldn't carry the same
     // tier as one with no such pressure behind it.
-    if (tier === 'strong' && listing.projectedDscr !== undefined && listing.projectedDscr < DSCR_THRESHOLDS.warning) {
+    if (tier === 'strong' && listing.projectedDscr !== undefined && listing.projectedDscr < DSCR_THRESHOLDS.healthy) {
         tier = 'moderate';
     }
 

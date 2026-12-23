@@ -98,7 +98,7 @@ export function computeMacroAdjustedDscrStressTest(
     macroAssumptions: MacroAssumption[],
 ): MacroAdjustedDscrResult {
     if (covenantMinDSCR <= 0) {
-        return UNAVAILABLE('No DSCR covenant to stress-test against — this needs a minimum DSCR figure, either from an existing loan\'s facility letter or a lender\'s proposed terms.', 0);
+        return UNAVAILABLE('No DSCR covenant to stress-test against — this needs a minimum DSCR figure, either from an existing loan\'s facility letter or a lender\'s proposed terms.', covenantMinDSCR);
     }
     if (transactions.length === 0) {
         return UNAVAILABLE('No transaction history yet to measure cash flow from.', covenantMinDSCR);

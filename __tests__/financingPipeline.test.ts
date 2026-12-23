@@ -38,6 +38,15 @@ describe('describeListingFit', () => {
         expect(downgraded.tier).toBe('moderate');
     });
 
+    it('also downgrades a strong tier when the projection merely drops out of the healthy band, not only into danger', () => {
+        // 1.1x is below DSCR_THRESHOLDS.healthy (1.25) but above .warning (1.0)
+        // -- "warning" territory, not "danger". A listing shouldn't keep
+        // reading as 'strong' just because the projection hasn't yet fallen
+        // all the way to a breach.
+        const downgraded = describeListingFit(makeListing({ projectedDscr: 1.1, projectedDscrHorizonMonths: 6 }), '₦');
+        expect(downgraded.tier).toBe('moderate');
+    });
+
     it('never downgrades a tier that is already caution or moderate', () => {
         const caution = describeListingFit(makeListing({ dscr: 0.8, dscrStatus: 'danger', projectedDscr: 0.5, projectedDscrHorizonMonths: 6 }), '₦');
         expect(caution.tier).toBe('caution');

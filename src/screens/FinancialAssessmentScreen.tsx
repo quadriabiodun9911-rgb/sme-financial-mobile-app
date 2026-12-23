@@ -188,7 +188,7 @@ export default function FinancialAssessmentScreen() {
   // this screen's own dimension cards can never disagree with the full
   // detail one tap away. See diagnosticDimensions.ts for why 4 of the 8 are
   // owned here directly and 4 are a grounded summary + link.
-  const growthQuality = useMemo(() => computeQualityOfGrowth(transactions, assets, loans), [transactions, assets, loans]);
+  const growthQuality = useMemo(() => computeQualityOfGrowth(transactions, assets, loans, settings.macroAssumptions ?? []), [transactions, assets, loans, settings.macroAssumptions]);
   const directionVsStatus = useMemo(() => computeDirectionVsStatus(risk, growthQuality), [risk, growthQuality]);
   const exposure = useMemo(
     () => computeBusinessExposure(transactions, loans, inventory, settings?.macroAssumptions ?? [], finance, settings?.nextTaxDeadline, settings.currency),
