@@ -126,6 +126,18 @@ async function renderAndWaitForBoot() {
 }
 
 describe('finishAccountSwitch (via switchAccountDirect)', () => {
+    // Both tests here render a full AuthProvider tree through a real boot
+    // effect, an act()-wrapped async switchAccountDirect call, and (on the
+    // happy path) a second loadProfile/resolveWorkspaceRole round trip --
+    // consistently well under a second locally, but prone to tripping
+    // Jest's default 5000ms timeout on a loaded/throttled CI runner (seen
+    // repeatedly in GitHub Actions, never locally). A timeout here doesn't
+    // just fail this test -- the orphaned async work it leaves in flight
+    // can still resolve after Jest has moved to the next test and consume
+    // that test's queued mock values, which is exactly what previously
+    // cascaded this test's own timeout into the second test's failure.
+    // 15s gives real CI load a wide enough margin without masking an actual
+    // hang (a genuine regression would still fail this, just later).
     it('REGRESSION: returns "not-found", not "ok", when signInWithPassword silently fails to move the live session', async () => {
         // The exact bug this fix targets: signInWithPassword resolves
         // successfully (asserted below), but the live session getSession()
@@ -155,7 +167,7 @@ describe('finishAccountSwitch (via switchAccountDirect)', () => {
         // email, since that profile read can't detect a cloud session that
         // silently stayed on the old account.
         expect(mockLoadProfile).toHaveBeenCalledTimes(1); // boot only, not finishAccountSwitch
-    });
+    }, 15000);
 
     it('HAPPY PATH: returns "ok" when the live session genuinely moves to the target account', async () => {
         // Same mocks as above, except this time getSession() correctly
@@ -183,5 +195,5 @@ describe('finishAccountSwitch (via switchAccountDirect)', () => {
         expect(mockSignInWithPassword).toHaveBeenCalledWith({ email: TARGET_EMAIL, password: 'device-auth-secret' });
         expect(result).toBe('ok');
         expect(authRef.current?.user?.email).toBe(TARGET_EMAIL);
-    });
+    }, 15000);
 });
