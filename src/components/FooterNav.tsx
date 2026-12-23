@@ -131,6 +131,7 @@ export const DECIDE_ITEMS: { label: TranslationKey; icon: IconName; screen: Scre
     { label: 'navAnalysisDecisions', icon: 'pie-chart', screen: 'analysis', color: '#14b8a6', desc: 'navAnalysisDecisionsDesc' },
     { label: 'goals',    icon: 'target',          screen: 'goals',    color: '#ef4444', desc: 'navGoalsDesc' },
     { label: 'navBudget',   icon: 'dollar-sign',     screen: 'budget',   color: '#10b981', desc: 'navBudgetDesc' },
+    { label: 'navFinancialSustainability', icon: 'shield', screen: 'financial-sustainability', color: '#0ea5e9', desc: 'navFinancialSustainabilityDesc' },
 ];
 
 export const IMPROVE_ITEMS: { label: TranslationKey; icon: IconName; screen: Screen; color: string; desc: TranslationKey }[] = [
@@ -287,7 +288,7 @@ export default function FooterNav() {
     // "what needs attention," Analysis/Goals/Budget/Productivity are the
     // four "decide and plan" tools.
     const visibleDecideAdvisorGroup = useMemo(() => visibleDecide.filter(i => i.screen === 'insights' || i.screen === 'cfo'), [visibleDecide]);
-    const visibleDecideAnalysisGroup = useMemo(() => visibleDecide.filter(i => i.screen === 'analysis' || i.screen === 'goals' || i.screen === 'budget' || i.screen === 'productivity'), [visibleDecide]);
+    const visibleDecideAnalysisGroup = useMemo(() => visibleDecide.filter(i => i.screen === 'analysis' || i.screen === 'goals' || i.screen === 'budget' || i.screen === 'productivity' || i.screen === 'financial-sustainability'), [visibleDecide]);
     const visibleImprove = useMemo(() => IMPROVE_ITEMS.filter(i => isScreenAllowedForRole(i.screen, userRole)), [userRole]);
     const visibleFund = useMemo(() => FUND_ITEMS.filter(i => isScreenAllowedForRole(i.screen, userRole)), [userRole]);
     const visibleAdvanced = useMemo(() => ADVANCED_ITEMS.filter(i => isScreenAllowedForRole(i.screen, userRole)), [userRole]);

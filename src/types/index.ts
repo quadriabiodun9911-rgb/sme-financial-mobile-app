@@ -11,6 +11,7 @@ export type Screen =
     | 'bills'
     | 'margin-watch'
     | 'business-resilience'
+    | 'financial-sustainability'
     | 'internal-funding'
     | 'general-ledger'
     | 'production-cycles'
@@ -1691,6 +1692,26 @@ export interface CapitalCommitment {
     decidedAt?: string; // ISO date
     createdAt: string;
     updatedAt: string;
+}
+
+// A logged "I set this aside" moment for the Financial Sustainability
+// screen's weekly savings nudge (see savingsDiscipline.ts) -- the one-tap
+// commitment device that turns the Rainy-Day Fund Planner's suggested
+// monthly set-aside from a number read once and forgotten into a recurring
+// habit with a streak. Deliberately NOT a record of money actually moving
+// to a separate account -- Quad360 has no such ledger split (see
+// cashReservePlanning.ts's own header on why "essential monthly expenses"
+// is read straight off the real transaction ledger, not a second pocket).
+// This is a behavioral log only: did the owner treat this week's suggested
+// amount as spoken-for. periodStart (the Monday of the week it covers,
+// e.g. "2026-12-21") uniquely identifies the week, so it doubles as both
+// the id of "which week" and the value every streak/milestone calculation
+// compares against.
+export interface SavingsCheckIn {
+    id: string;
+    periodStart: string; // ISO date (yyyy-mm-dd), Monday of the week this covers
+    amount: number;      // what the owner marked as set aside that week
+    committedAt: string; // ISO datetime
 }
 
 // ─── Readiness History ─────────────────────────────────────────────────────

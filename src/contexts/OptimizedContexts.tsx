@@ -10,7 +10,7 @@
 
 import React, { createContext, useContext, useState, useMemo, useEffect, useRef, useCallback, ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { User, Invoice, InvoiceStatus, Bill, Transaction, Loan, Asset, Budget, InventoryItem, FinanceData, BusinessSettings, FinancialGoal, FinancingContextData, MerchantFinancingApplication, FinancingOutcomeInput, LoanPurpose, StaffMember, PayrollRun, PayrollItem, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, UserRole, Screen, Account, JournalEntry, JournalLine, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location, ServiceItem, OpenTab, OpenTabLine } from '../types';
+import { User, Invoice, InvoiceStatus, Bill, Transaction, Loan, Asset, Budget, InventoryItem, FinanceData, BusinessSettings, FinancialGoal, FinancingContextData, MerchantFinancingApplication, FinancingOutcomeInput, LoanPurpose, StaffMember, PayrollRun, PayrollItem, CashPocket, CurrencyAccount, CapitalCommitment, ReadinessSnapshot, ForecastSnapshot, DataConfidenceSnapshot, HealthScoreSnapshot, SavingsCheckIn, UserRole, Screen, Account, JournalEntry, JournalLine, BadDebtProvision, ReceivableWriteOff, InventoryWriteDown, ProductionCycle, StockAdjustment, Location, ServiceItem, OpenTab, OpenTabLine } from '../types';
 import { computeFinance, computeAssetCurrentValue, countActiveMonths, getMonthlyExpenseAverage, computeRiskScore, computeLoanPaymentSplit } from '../utils/finance';
 import { buildDefaultChartOfAccounts } from '../utils/chartOfAccounts';
 import {
@@ -52,6 +52,7 @@ import {
   loadServices, saveServices, deleteServiceRemote,
   loadOpenTabs, saveOpenTabs, deleteOpenTabRemote,
   loadCapitalCommitments, saveCapitalCommitments,
+  loadSavingsCheckIns, saveSavingsCheckIns,
   loadReadinessHistory, saveReadinessHistory,
   loadForecastHistory, saveForecastHistory,
   loadDataConfidenceHistory, saveDataConfidenceHistory,
@@ -240,6 +241,9 @@ interface FinanceContextValue {
   updateCommitment: (id: string, patch: Partial<CapitalCommitment>) => void;
   deleteCommitment: (id: string) => void;
 
+  savingsCheckIns: SavingsCheckIn[];
+  recordSavingsCheckIn: (periodStart: string, amount: number) => void;
+
   readinessHistory: ReadinessSnapshot[];
   forecastHistory: ForecastSnapshot[];
   dataConfidenceHistory: DataConfidenceSnapshot[];
@@ -391,6 +395,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   // selection the user already made in the brief window before it resolves.
   const selectedLocationTouchedRef = useRef(false);
   const [capitalCommitments, setCapitalCommitments] = useState<CapitalCommitment[]>([]);
+  const [savingsCheckIns, setSavingsCheckIns] = useState<SavingsCheckIn[]>([]);
   const [readinessHistory, setReadinessHistory] = useState<ReadinessSnapshot[]>([]);
   const [forecastHistory, setForecastHistory] = useState<ForecastSnapshot[]>([]);
   const [dataConfidenceHistory, setDataConfidenceHistory] = useState<DataConfidenceSnapshot[]>([]);
@@ -508,7 +513,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     // otherwise be re-saved into the newly-signed-in user's cloud account.
     setHydrated(false);
     setTransactions([]); setAssets([]); setLoans([]); setBudgets([]); setInventory([]);
-    setStaff([]); setPayrollRuns([]); setCashPockets([]); setCurrencyAccounts([]); setCapitalCommitments([]); setReadinessHistory([]); setLocations([]); setServices([]);
+    setStaff([]); setPayrollRuns([]); setCashPockets([]); setCurrencyAccounts([]); setCapitalCommitments([]); setSavingsCheckIns([]); setReadinessHistory([]); setLocations([]); setServices([]);
     setForecastHistory([]); setDataConfidenceHistory([]); setAccounts([]); setJournalEntries([]); setBadDebtProvisions([]); setReceivableWriteOffs([]); setInventoryWriteDowns([]); setProductionCycles([]); setStockAdjustments([]);
     setFinancing({
       isQualified: false, qualification: undefined, minQualifiedAmount: undefined,
@@ -556,12 +561,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         if (l) setLoans(l.map((x) => ({ ...x, payments: x.payments ?? [] })));
         if (b) setBudgets(b);
         if (inv) setInventory(inv);
-        const [st, pr, cp, ca, cc, rh, fh, dch, hsh, bdp, rwo, iwd, pc, sa, loc, svc, ot] = await Promise.all([
+        const [st, pr, cp, ca, cc, sci, rh, fh, dch, hsh, bdp, rwo, iwd, pc, sa, loc, svc, ot] = await Promise.all([
           isStaffRole ? Promise.resolve(null) : loadStaff(),
           isStaffRole ? Promise.resolve(null) : loadPayrollRuns(),
           isStaffRole ? Promise.resolve(null) : loadCashPockets(),
           isStaffRole ? Promise.resolve(null) : loadCurrencyAccounts(),
           isStaffRole ? Promise.resolve(null) : loadCapitalCommitments(),
+          isStaffRole ? Promise.resolve(null) : loadSavingsCheckIns(),
           loadReadinessHistory(), loadForecastHistory(), loadDataConfidenceHistory(), loadHealthScoreHistory(),
           isStaffRole ? Promise.resolve(null) : loadBadDebtProvisions(),
           isStaffRole ? Promise.resolve(null) : loadReceivableWriteOffs(),
@@ -584,6 +590,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         if (cp) setCashPockets(cp);
         if (ca) setCurrencyAccounts(ca);
         if (cc) setCapitalCommitments(cc);
+        if (sci) setSavingsCheckIns(sci);
         if (loc) setLocations(loc);
         if (svc) setServices(svc);
         if (ot) setOpenTabs(ot);
@@ -667,6 +674,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (hydrated && !isDemoMode && !isStaffRole) saveCashPockets(cashPockets).catch(() => {}); }, [cashPockets, hydrated, isDemoMode, isStaffRole]);
   useEffect(() => { if (hydrated && !isDemoMode && !isStaffRole) saveCurrencyAccounts(currencyAccounts).catch(() => {}); }, [currencyAccounts, hydrated, isDemoMode, isStaffRole]);
   useEffect(() => { if (hydrated && !isDemoMode && !isStaffRole) saveCapitalCommitments(capitalCommitments).catch(() => {}); }, [capitalCommitments, hydrated, isDemoMode, isStaffRole]);
+  useEffect(() => { if (hydrated && !isDemoMode && !isStaffRole) saveSavingsCheckIns(savingsCheckIns).catch(() => {}); }, [savingsCheckIns, hydrated, isDemoMode, isStaffRole]);
   // !isStaffRole here means staff can SEE/filter by existing locations
   // (loaded above with no such gate) but can't add/edit/delete one --
   // opening a new branch is an owner/manager decision, not routine staff
@@ -1475,6 +1483,18 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       ),
       deleteCommitment: (id) => setCapitalCommitments((prev) => prev.filter((c) => c.id !== id)),
 
+      savingsCheckIns,
+      // One check-in per week -- a second tap for the same periodStart
+      // replaces the earlier entry (e.g. the owner corrects the amount)
+      // rather than ever double-counting a week toward totalSaved/streak.
+      recordSavingsCheckIn: (periodStart, amount) => {
+        const now = new Date().toISOString();
+        setSavingsCheckIns((prev) => [
+          ...prev.filter((c) => c.periodStart !== periodStart),
+          { id: genId(), periodStart, amount, committedAt: now },
+        ]);
+      },
+
       readinessHistory,
       forecastHistory,
       dataConfidenceHistory,
@@ -1587,7 +1607,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         });
       },
     }),
-    [transactions, assets, loans, budgets, inventory, staff, payrollRuns, cashPockets, currencyAccounts, locations, services, openTabs, selectedLocationId, capitalCommitments, readinessHistory, forecastHistory, dataConfidenceHistory, healthScoreHistory, recordHealthScoreSnapshot, financing, syncUserId, finance, isDemoMode, settingsForFinance?.settings?.currency, hydrated, accounts, journalEntries, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, productionCycles, stockAdjustments]
+    [transactions, assets, loans, budgets, inventory, staff, payrollRuns, cashPockets, currencyAccounts, locations, services, openTabs, selectedLocationId, capitalCommitments, savingsCheckIns, readinessHistory, forecastHistory, dataConfidenceHistory, healthScoreHistory, recordHealthScoreSnapshot, financing, syncUserId, finance, isDemoMode, settingsForFinance?.settings?.currency, hydrated, accounts, journalEntries, badDebtProvisions, receivableWriteOffs, inventoryWriteDowns, productionCycles, stockAdjustments]
   );
 
   return (
@@ -3812,6 +3832,8 @@ export function useApp() {
     addCommitment: finance?.addCommitment || (() => {}),
     updateCommitment: finance?.updateCommitment || (() => {}),
     deleteCommitment: finance?.deleteCommitment || (() => {}),
+    savingsCheckIns: finance?.savingsCheckIns ?? [],
+    recordSavingsCheckIn: finance?.recordSavingsCheckIn || (() => {}),
     readinessHistory: finance?.readinessHistory ?? [],
     forecastHistory: finance?.forecastHistory ?? [],
     dataConfidenceHistory: finance?.dataConfidenceHistory ?? [],
@@ -3838,7 +3860,7 @@ export function useApp() {
       transactions, settings: (settings?.settings as any), goals: goalsArray,
       invoices: invoicesArray, assets, loans, budgets, inventory,
       cashPockets: finance?.cashPockets ?? [], currencyAccounts: finance?.currencyAccounts ?? [], locations: finance?.locations ?? [], services: finance?.services ?? [], staff: finance?.staff ?? [], payrollRuns: finance?.payrollRuns ?? [],
-      capitalCommitments: finance?.capitalCommitments ?? [], readinessHistory: finance?.readinessHistory ?? [],
+      capitalCommitments: finance?.capitalCommitments ?? [], savingsCheckIns: finance?.savingsCheckIns ?? [], readinessHistory: finance?.readinessHistory ?? [],
       forecastHistory: finance?.forecastHistory ?? [],
       dataConfidenceHistory: finance?.dataConfidenceHistory ?? [],
       healthScoreHistory: finance?.healthScoreHistory ?? [],
