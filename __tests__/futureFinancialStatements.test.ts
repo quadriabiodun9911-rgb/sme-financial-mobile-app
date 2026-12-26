@@ -1,6 +1,7 @@
 import { buildFutureFinancialStatements, NO_ADJUSTMENTS, ForecastAdjustments } from '../src/utils/futureFinancialStatements';
-import { Transaction, FinanceData, MacroAssumption, FutureEvent } from '../src/types';
+import { Transaction, FinanceData, MacroAssumption, FutureEvent, Loan } from '../src/types';
 import { computeSeasonalityPattern, calendarMonthForOffset } from '../src/utils/seasonality';
+import { monthlyPayment } from '../src/utils/loanMath';
 
 // A date string exactly `n` whole calendar months from today, on the 1st --
 // matches monthsAheadFromToday's own (year*12+month) arithmetic exactly,
@@ -366,5 +367,85 @@ describe('buildFutureFinancialStatements — fixed vs. variable cost split', () 
         expect(m1.revenue).toBeCloseTo(65000, 0);
         expect(m1.operatingExpenses).toBeCloseTo(36400 + 38500, 0); // 74,900 total — matches the scenario's own blended total exactly
         expect(m1.profit).toBeCloseTo(65000 - 74900, 0); // -9,900
+    });
+});
+
+describe('buildFutureFinancialStatements — existing-loan interest rate drift', () => {
+    // 12 months into a 24-month loan -- payoffDate lands exactly 12 months
+    // from today, so remainingTermMonths is a deterministic 12 regardless
+    // of what day of the month tests happen to run on (both monthsBetween
+    // and loanPayoffDate work in whole calendar months only).
+    const makeLoan = (overrides: Partial<Loan> = {}): Loan => ({
+        id: 'l1',
+        lenderName: 'Test Bank',
+        purpose: 'Working capital',
+        principal: 1_200_000,
+        interestRate: 12,
+        termMonths: 24,
+        startDate: monthsFromNowDate(-12),
+        status: 'active',
+        payments: [],
+        createdAt: monthsFromNowDate(-12),
+        ...overrides,
+    });
+
+    it('leaves the loan unrepriced with no logged interestRate assumption -- identical to today', () => {
+        const result = buildFutureFinancialStatements(txsWithFlatCosts(), [makeLoan({})], finance, NO_ADJUSTMENTS, 6, []);
+        expect(result.interestRateDriftAssumption).toBeNull();
+        expect(result.interestRateDriftPointsAtHorizon).toBe(0);
+        const expectedPayment = monthlyPayment(1_200_000, 12, 24);
+        expect(result.existingLoanMonthlyPayment).toBeCloseTo(expectedPayment, 2);
+        expect(result.months[0].financingCashFlow).toBeCloseTo(-expectedPayment, 2);
+        // Payment stays flat across every month absent a drift assumption.
+        expect(result.months[5].financingCashFlow).toBeCloseTo(-expectedPayment, 0);
+    });
+
+    it('reprices an existing loan month by month under a logged interestRate assumption, ramping to the full point shift by periodMonths', () => {
+        const driftAssumption = makeAssumption({ driver: 'interestRate', label: 'MPR', changePct: 6, periodMonths: 6, linkedCategories: [] });
+        const result = buildFutureFinancialStatements(txsWithFlatCosts(), [makeLoan({})], finance, NO_ADJUSTMENTS, 6, [], [driftAssumption]);
+
+        expect(result.interestRateDriftAssumption?.id).toBe(driftAssumption.id);
+        expect(result.interestRateDriftPointsAtHorizon).toBeCloseTo(6, 5); // fully ramped by month 6 === periodMonths
+
+        // Month 1: +1pt of the 6pt/6mo ramp, remaining term still 12 (the
+        // loan's own full remaining span) -- payment recomputed off the
+        // starting balance at the new 13% effective rate over 12 months.
+        const month1Payment = monthlyPayment(1_200_000, 13, 12);
+        expect(result.months[0].financingCashFlow).toBeCloseTo(-month1Payment, 2);
+
+        // Reported "today" payment is untouched by the drift applied
+        // inside the projection -- it's still the loan's real original
+        // scheduled payment at its real original rate.
+        expect(result.existingLoanMonthlyPayment).toBeCloseTo(monthlyPayment(1_200_000, 12, 24), 2);
+    });
+
+    it('costs more cash than the unrepriced baseline once rates have risen', () => {
+        const driftAssumption = makeAssumption({ driver: 'interestRate', label: 'MPR', changePct: 6, periodMonths: 6, linkedCategories: [] });
+        const baseline = buildFutureFinancialStatements(txsWithFlatCosts(), [makeLoan({})], finance, NO_ADJUSTMENTS, 6, []);
+        const repriced = buildFutureFinancialStatements(txsWithFlatCosts(), [makeLoan({})], finance, NO_ADJUSTMENTS, 6, [], [driftAssumption]);
+        // More cash paid out each month under the repriced (higher-rate) scenario.
+        expect(Math.abs(repriced.months[0].financingCashFlow)).toBeGreaterThan(Math.abs(baseline.months[0].financingCashFlow));
+        expect(repriced.months[5].endingCash).toBeLessThan(baseline.months[5].endingCash);
+    });
+
+    it('picks the most-recently-updated interestRate assumption when more than one is logged', () => {
+        const older = makeAssumption({ driver: 'interestRate', label: 'Old', changePct: 2, periodMonths: 3, linkedCategories: [], updatedAt: '2026-01-01' });
+        const newer = makeAssumption({ driver: 'interestRate', label: 'New', changePct: 8, periodMonths: 3, linkedCategories: [], updatedAt: '2026-06-01' });
+        const result = buildFutureFinancialStatements(txsWithFlatCosts(), [makeLoan({})], finance, NO_ADJUSTMENTS, 6, [], [older, newer]);
+        expect(result.interestRateDriftAssumption?.label).toBe('New');
+    });
+
+    it('ignores driver:inflation assumptions entirely for loan repricing, even with a changePct set', () => {
+        const inflationOnly = makeAssumption({ driver: 'inflation', changePct: 20, periodMonths: 3, linkedCategories: ['Utilities'] });
+        const result = buildFutureFinancialStatements(txsWithFlatCosts(), [makeLoan({})], finance, NO_ADJUSTMENTS, 6, [], [inflationOnly]);
+        expect(result.interestRateDriftAssumption).toBeNull();
+    });
+
+    it('can be turned off via includeInterestRateMacroDrift=false, for a true-zero comparison baseline', () => {
+        const driftAssumption = makeAssumption({ driver: 'interestRate', label: 'MPR', changePct: 6, periodMonths: 6, linkedCategories: [] });
+        const result = buildFutureFinancialStatements(txsWithFlatCosts(), [makeLoan({})], finance, NO_ADJUSTMENTS, 6, [], [driftAssumption], [], true, false);
+        expect(result.interestRateDriftAssumption).toBeNull();
+        expect(result.interestRateDriftPointsAtHorizon).toBe(0);
+        expect(result.months[0].financingCashFlow).toBeCloseTo(-monthlyPayment(1_200_000, 12, 24), 2);
     });
 });

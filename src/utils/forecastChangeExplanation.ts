@@ -16,17 +16,24 @@
  * construction, never an approximation that could drift from the number
  * actually shown on screen.
  *
- * "Rising cost trend" is the one driver that ISN'T a ForecastAdjustments
- * field the user sets -- buildFutureFinancialStatements bakes it into
- * EVERY run (including NO_ADJUSTMENTS) whenever a category is genuinely
+ * "Rising cost trend" and "Existing loan rate drift" are the two drivers
+ * that AREN'T a ForecastAdjustments field the user sets --
+ * buildFutureFinancialStatements bakes each into EVERY run (including
+ * NO_ADJUSTMENTS) whenever its own trigger is present: a category genuinely
  * outpacing the rest of the business's expenses (see that file's own
- * riskAdjustedCategory comment). A waterfall that only diffs "no
- * adjustments" against "current adjustments" never sees this driver at
- * all -- it's baked into both sides equally, so it cancels out of the
- * diff. includeRiskAdjustedCategoryTrend (threaded through
- * computeForecastSummary / buildFutureFinancialStatements) toggles it off
- * for a true zero baseline here, so its own contribution shows up as a
- * named driver instead of silently disappearing into "baseline."
+ * riskAdjustedCategory comment), or a logged driver:'interestRate'
+ * MacroAssumption (interestRateDriftAssumption). A waterfall that only
+ * diffs "no adjustments" against "current adjustments" never sees either
+ * driver at all -- baked into both sides equally, they'd cancel out of the
+ * diff. includeRiskAdjustedCategoryTrend and includeInterestRateMacroDrift
+ * (both threaded through computeForecastSummary /
+ * buildFutureFinancialStatements) toggle them off for a true zero baseline
+ * here, so each one's own contribution shows up as a named driver instead
+ * of silently disappearing into "baseline." The rate-drift driver only
+ * ever appears on the CASH waterfall, never the profit one -- an existing
+ * loan's interest is a financingCashFlow line in this engine's model, never
+ * part of operatingExpenses/profit (same reason the three cash-only
+ * ForecastAdjustments levers are left out of PROFIT_WATERFALL below).
  */
 
 import { Transaction, Loan, FinanceData, StaffMember, MacroAssumption, InventoryItem, FutureEvent } from '../types';
@@ -64,9 +71,9 @@ export function computeForecastWaterfallBasis(
 ): ForecastWaterfallBasis {
     const monthsInPeriod = PERIOD_MONTHS[period];
     return {
-        trueBaselineSummary: computeForecastSummary(transactions, loans, finance, period, staff, macroAssumptions, NO_ADJUSTMENTS, inventory, futureEvents, false),
+        trueBaselineSummary: computeForecastSummary(transactions, loans, finance, period, staff, macroAssumptions, NO_ADJUSTMENTS, inventory, futureEvents, false, false),
         stmtsForLabel: buildFutureFinancialStatements(transactions, loans, finance, NO_ADJUSTMENTS, monthsInPeriod, staff, macroAssumptions, futureEvents),
-        finalSummary: computeForecastSummary(transactions, loans, finance, period, staff, macroAssumptions, adjustments, inventory, futureEvents, true),
+        finalSummary: computeForecastSummary(transactions, loans, finance, period, staff, macroAssumptions, adjustments, inventory, futureEvents, true, true),
     };
 }
 
@@ -127,6 +134,13 @@ function riskAdjustedTrendMeta(stmts: FutureFinancialStatements): { label: strin
     return { label, source: insight ? 'external' : 'internal' };
 }
 
+function interestRateDriftMeta(stmts: FutureFinancialStatements): { label: string } | null {
+    const a = stmts.interestRateDriftAssumption;
+    if (!a) return null;
+    const direction = a.changePct >= 0 ? '+' : '';
+    return { label: `Existing loan rate drift (${direction}${a.changePct}pt over ${a.periodMonths}mo, from your Macro Assumptions)` };
+}
+
 export function explainForecastChange(
     transactions: Transaction[],
     loans: Loan[],
@@ -141,8 +155,8 @@ export function explainForecastChange(
 ): ForecastChangeExplanation {
     const { trueBaselineSummary, stmtsForLabel, finalSummary } =
         basis ?? computeForecastWaterfallBasis(transactions, loans, finance, period, staff, macroAssumptions, adjustments, inventory, futureEvents);
-    const summarize = (adj: ForecastAdjustments, includeTrend: boolean) =>
-        computeForecastSummary(transactions, loans, finance, period, staff, macroAssumptions, adj, inventory, futureEvents, includeTrend).headline.expectedCashPosition;
+    const summarize = (adj: ForecastAdjustments, includeTrend: boolean, includeRateDrift: boolean) =>
+        computeForecastSummary(transactions, loans, finance, period, staff, macroAssumptions, adj, inventory, futureEvents, includeTrend, includeRateDrift).headline.expectedCashPosition;
 
     const trueBaseline = trueBaselineSummary.headline.expectedCashPosition;
     let running: ForecastAdjustments = { ...NO_ADJUSTMENTS };
@@ -151,10 +165,24 @@ export function explainForecastChange(
 
     const trendMeta = riskAdjustedTrendMeta(stmtsForLabel);
     if (trendMeta) {
-        const withTrendCash = summarize(running, true);
+        const withTrendCash = summarize(running, true, false);
         const impact = withTrendCash - prevCash;
         if (Math.abs(impact) > 0.5) drivers.push({ label: trendMeta.label, cashImpact: impact });
         prevCash = withTrendCash;
+    }
+
+    // Isolated as its own step, same reason as the risk-adjusted trend
+    // above: it's auto-applied by buildFutureFinancialStatements whenever
+    // a rate-drift assumption is logged, not a field the stepwise
+    // CASH_WATERFALL loop below ever toggles -- without its own step, its
+    // entire cash delta would get misattributed to whichever lever happens
+    // to run next.
+    const rateDriftMeta = interestRateDriftMeta(stmtsForLabel);
+    if (rateDriftMeta) {
+        const withDriftCash = summarize(running, true, true);
+        const impact = withDriftCash - prevCash;
+        if (Math.abs(impact) > 0.5) drivers.push({ label: rateDriftMeta.label, cashImpact: impact });
+        prevCash = withDriftCash;
     }
 
     for (const stepDef of CASH_WATERFALL) {
@@ -162,7 +190,7 @@ export function explainForecastChange(
         for (const f of stepDef.fields) (next as Record<string, number | boolean | undefined>)[f] = adjustments[f];
         if (stepDef.fields.every(f => next[f] === running[f])) continue;
 
-        const nextCash = summarize(next, true);
+        const nextCash = summarize(next, true, true);
         const impact = nextCash - prevCash;
         if (Math.abs(impact) > 0.5) drivers.push({ label: stepDef.label, cashImpact: impact });
         prevCash = nextCash;
