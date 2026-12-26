@@ -26,7 +26,7 @@
 import { Transaction, Loan, FinanceData, StaffMember, MacroAssumption, FutureEvent } from '../types';
 import { computeWorkingCapitalMetrics } from './finance';
 import { computeAllTimeMonthlyBuckets } from './trendAnalysis';
-import { monthlyPayment, outstandingLoanBalance } from './loanMath';
+import { monthlyPayment, outstandingLoanBalance, loanPayoffDate } from './loanMath';
 import { monthlySalaryCost } from './structuralSnapshot';
 import { computeCostExposure } from './costExposure';
 import { computeExternalRiskInsights, ExternalRiskInsight } from './externalRiskInsights';
@@ -127,6 +127,22 @@ export interface FutureFinancialStatements {
     riskAdjustedCategoryInsight: ExternalRiskInsight | null; // set when a macro assumption is linked and corroborated
     includedFutureEvents: (FutureEvent & { startMonth: number })[]; // every Known Future Event that actually falls within this horizon, so the UI can show what's already baked in
     seasonality: SeasonalityResult; // the business's own detected month-of-year revenue pattern, gated on data sufficiency -- see seasonality.ts
+    // The logged driver:'interestRate' MacroAssumption this projection is
+    // modeling against EXISTING loans, if any (most-recently-updated one
+    // wins when more than one is logged) -- an auto-detected fact fed in
+    // from Macro Assumptions, same "not a lever the user sets" shape as
+    // riskAdjustedCategory above, not a new ForecastAdjustments field.
+    // Unlike newLoanAnnualRatePct (a brand-new facility's rate, dialed in
+    // by the user), this is "what if my EXISTING loans reprice" -- the gap
+    // computeInterestRateShock (finance.ts) only answers as a single
+    // today-vs-shocked snapshot, never fed into a month-by-month P&L/cash
+    // projection until now.
+    interestRateDriftAssumption: MacroAssumption | null;
+    // The cumulative point shift (e.g. 2 meaning +2 percentage points)
+    // applied to existing loans' rates by the final projected month --
+    // ramps linearly from 0 to interestRateDriftAssumption.changePct over
+    // its periodMonths, then holds flat. 0 when there's no assumption.
+    interestRateDriftPointsAtHorizon: number;
     months: ProjectedMonth[];
 }
 
@@ -139,6 +155,36 @@ function monthsAheadFromToday(dateStr: string, today: Date = new Date()): number
     const d = new Date(`${dateStr}T00:00:00`);
     const monthsAhead = (d.getFullYear() * 12 + d.getMonth()) - (today.getFullYear() * 12 + today.getMonth());
     return Math.max(1, monthsAhead);
+}
+
+// Calendar-month difference, `to` minus `from` -- same (year*12+month)
+// arithmetic monthsAheadFromToday already uses, generalized to two Date
+// objects instead of a date string vs. today.
+function monthsBetween(from: Date, to: Date): number {
+    return (to.getFullYear() * 12 + to.getMonth()) - (from.getFullYear() * 12 + from.getMonth());
+}
+
+// Most-recently-updated driver:'interestRate' assumption, if the owner has
+// logged one -- same "pick the one signal, don't blend many" simplicity as
+// macroAdjustedDscrStressTest.ts's inflation handling, but this driver
+// doesn't need linkedCategories the way a cost-side assumption does (a rate
+// rise reprices a loan directly, it doesn't act through an expense
+// category) -- the same exception the MacroAssumption type comment already
+// carves out for driver:'demand'.
+function pickInterestRateDriftAssumption(macroAssumptions: MacroAssumption[]): MacroAssumption | null {
+    const candidates = macroAssumptions.filter(a => a.driver === 'interestRate' && a.periodMonths > 0);
+    if (candidates.length === 0) return null;
+    return [...candidates].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+}
+
+// Ramps linearly from 0 to the assumption's full point shift by periodMonths,
+// then holds flat -- "rates are rising by N points over the next Y months"
+// read literally, not compounded (changePct here means percentage POINTS of
+// rate movement, the same convention computeInterestRateShock's own
+// shockPoints uses, unlike every cost-side MacroDriver above where changePct
+// means a relative % change in a $ expense category).
+function rateShiftForMonth(assumption: MacroAssumption, month: number): number {
+    return assumption.changePct * Math.min(month, assumption.periodMonths) / assumption.periodMonths;
 }
 
 // Standard amortizing-loan monthly step: interest on the balance, the rest
@@ -175,6 +221,11 @@ export function buildFutureFinancialStatements(
     // above for why this can't just be modeled as another ForecastAdjustments
     // field: it isn't a lever the user sets, it's a fact the engine detects.
     includeRiskAdjustedCategoryTrend: boolean = true,
+    // Same "true-zero comparison baseline" escape hatch as
+    // includeRiskAdjustedCategoryTrend above, for the same reason -- an
+    // existing loan's rate drift is auto-detected from macroAssumptions,
+    // not a lever the user sets via ForecastAdjustments.
+    includeInterestRateMacroDrift: boolean = true,
 ): FutureFinancialStatements {
     const monthly = computeAllTimeMonthlyBuckets(transactions);
     const recentMonths = monthly.slice(-3);
@@ -231,14 +282,36 @@ export function buildFutureFinancialStatements(
 
     const activeLoans = loans.filter(l => (l.status ?? 'active') === 'active');
     const startingLoanBalance = activeLoans.reduce((s, l) => s + outstandingLoanBalance(l), 0);
+    const interestRateDriftAssumption = includeInterestRateMacroDrift ? pickInterestRateDriftAssumption(macroAssumptions) : null;
+    const todayForDrift = new Date();
     // Each existing loan keeps paying its own original scheduled payment
     // until its own balance is gone — matches totalMonthlyLoanBurden's
-    // convention elsewhere in the app.
-    const loanStates = activeLoans.map(l => ({
-        balance: outstandingLoanBalance(l),
-        rate: l.interestRate ?? 0,
-        payment: monthlyPayment(l.principal, l.interestRate, l.termMonths),
-    }));
+    // convention elsewhere in the app -- UNLESS a rate-drift assumption is
+    // active, in which case `rate`/`payment` are recomputed each month
+    // below (baseRate/originalPayment/remainingTermMonths stay fixed,
+    // captured once here, as the reference point that recomputation
+    // ramps away from).
+    const loanStates = activeLoans.map(l => {
+        const originalPayment = monthlyPayment(l.principal, l.interestRate, l.termMonths);
+        return {
+            balance: outstandingLoanBalance(l),
+            baseRate: l.interestRate ?? 0,
+            rate: l.interestRate ?? 0,
+            payment: originalPayment,
+            originalPayment,
+            // Calendar months remaining until this loan's own payoff date --
+            // reused rather than re-derived, so this never disagrees with
+            // loanPayoffDate's own notion of when the loan ends. Floored at
+            // 1 so an already-overdue/near-end loan still gets one more
+            // repriced payment instead of a zero-month amortization.
+            remainingTermMonths: Math.max(1, monthsBetween(todayForDrift, loanPayoffDate(l))),
+        };
+    });
+    // Captured BEFORE the projection loop can mutate `payment` -- this
+    // field means "today's real scheduled payment" to every existing
+    // consumer (see FutureFinancialStatementsScreen.tsx's own comment on
+    // it), not "whatever month the loop last computed."
+    const existingLoanMonthlyPaymentToday = loanStates.reduce((s, l) => s + l.originalPayment, 0);
 
     const newLoanPayment = adjustments.newLoanAmount > 0
         ? monthlyPayment(adjustments.newLoanAmount, adjustments.newLoanAnnualRatePct, adjustments.newLoanTermMonths)
@@ -360,6 +433,21 @@ export function buildFutureFinancialStatements(
 
         // Financing: existing loans' payments, a new loan drawn in month 1,
         // and the new loan's own payments from month 1 onward.
+        if (interestRateDriftAssumption) {
+            // Reprice each existing loan this month: the new effective rate
+            // (base + this month's ramped point shift), and a payment
+            // recomputed off the CURRENT balance and the term remaining
+            // from here -- same "payment adjusts, payoff date holds" model
+            // a real variable-rate facility reprices under, rather than
+            // leaving the payment flat and letting the balance quietly
+            // grow (or shrink) against it.
+            const shift = rateShiftForMonth(interestRateDriftAssumption, m);
+            for (const state of loanStates) {
+                state.rate = Math.max(0, state.baseRate + shift);
+                const remaining = Math.max(1, state.remainingTermMonths - (m - 1));
+                state.payment = monthlyPayment(state.balance, state.rate, remaining);
+            }
+        }
         let existingLoanPaymentTotal = 0;
         for (const state of loanStates) {
             const step = amortizeStep(state.balance, state.rate, state.payment);
@@ -419,16 +507,19 @@ export function buildFutureFinancialStatements(
         });
     }
 
-    const existingLoanMonthlyPayment = loanStates.reduce((s, l) => s + l.payment, 0);
+    const interestRateDriftPointsAtHorizon = interestRateDriftAssumption
+        ? rateShiftForMonth(interestRateDriftAssumption, horizonMonths)
+        : 0;
 
     return {
         baselineMonthlyRevenue, baselineMonthlyExpense, baselineMonthlyFixedExpense, baselineMonthlyVariableExpense, baselineMonthsUsed, startingCash, startingLoanBalance,
         activePayrollMonthlyCost, payrollGapIncluded, unpaidInventoryPurchases,
-        knownPayables: wc.accountsPayable, knownReceivables: wc.accountsReceivable, existingLoanMonthlyPayment,
+        knownPayables: wc.accountsPayable, knownReceivables: wc.accountsReceivable, existingLoanMonthlyPayment: existingLoanMonthlyPaymentToday,
         riskAdjustedCategory, riskAdjustedCategoryMonthlySpend, riskAdjustedCategoryGrowthPct,
         riskAdjustedCategoryWindowMonths: costExposureWindowMonths, riskAdjustedCategoryInsight,
         includedFutureEvents,
         seasonality,
+        interestRateDriftAssumption, interestRateDriftPointsAtHorizon,
         months,
     };
 }

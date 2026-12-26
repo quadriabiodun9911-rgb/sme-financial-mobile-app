@@ -277,9 +277,12 @@ export function computeForecastSummary(
     // everywhere except the Impact Analysis waterfalls' true-zero
     // comparison baseline (forecastChangeExplanation.ts).
     includeRiskAdjustedCategoryTrend: boolean = true,
+    // Same escape hatch, same reason, for an existing loan's macro-driven
+    // rate drift -- see buildFutureFinancialStatements's own comment.
+    includeInterestRateMacroDrift: boolean = true,
 ): ForecastSummary {
     const monthsInPeriod = PERIOD_MONTHS[period];
-    const stmts = buildFutureFinancialStatements(transactions, loans, finance, adjustments, monthsInPeriod, staff, macroAssumptions, futureEvents, includeRiskAdjustedCategoryTrend);
+    const stmts = buildFutureFinancialStatements(transactions, loans, finance, adjustments, monthsInPeriod, staff, macroAssumptions, futureEvents, includeRiskAdjustedCategoryTrend, includeInterestRateMacroDrift);
     const months = stmts.months;
 
     const expectedRevenue = months.reduce((s, m) => s + m.revenue, 0);

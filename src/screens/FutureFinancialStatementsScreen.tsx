@@ -824,6 +824,27 @@ export default function FutureFinancialStatementsScreen() {
                             </View>
                         )}
 
+                        {forecast.interestRateDriftAssumption && (
+                            <View style={s.riskCard}>
+                                <View style={s.riskTitleRow}>
+                                    <Icon name="alert-triangle" size={14} color={Colors.warning} />
+                                    <Text style={[s.riskTitle, s.riskTitleInRow]}>Existing loan rate drift factored in</Text>
+                                </View>
+                                <Text style={s.riskText}>
+                                    You noted {DRIVER_LABEL[forecast.interestRateDriftAssumption.driver]} moving{' '}
+                                    {forecast.interestRateDriftAssumption.changePct >= 0 ? 'up' : 'down'} about{' '}
+                                    {Math.abs(forecast.interestRateDriftAssumption.changePct)} point{Math.abs(forecast.interestRateDriftAssumption.changePct) === 1 ? '' : 's'} over{' '}
+                                    {forecast.interestRateDriftAssumption.periodMonths} months in Macro Assumptions. Rather than keep your existing loans'
+                                    payments flat, this forecast reprices them the way a real variable-rate facility would — payment recalculated off the
+                                    current balance and remaining term as the rate shifts — so the cash flow below already reflects it.
+                                </Text>
+                                <Text style={s.riskProjected}>
+                                    By Month {horizon}: rates shifted {forecast.interestRateDriftPointsAtHorizon >= 0 ? '+' : ''}{forecast.interestRateDriftPointsAtHorizon.toFixed(1)}pt vs. today
+                                </Text>
+                                <NextStepLink text={t(language, 'futureStatementsReviewThisAssumptionLink')} onPress={() => navigate('macro-assumptions')} />
+                            </View>
+                        )}
+
                         <View style={s.refCard}>
                             <View style={s.refTitleRow}>
                                 <Icon name="map-pin" size={13} color={Colors.textPrimary} />
