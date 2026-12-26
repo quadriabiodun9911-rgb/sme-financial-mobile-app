@@ -144,7 +144,13 @@ export default function MacroAssumptionsScreen() {
         // Market Demand isn't corroborated against a specific expense
         // category the way a cost driver is (there's nothing in the books
         // to match a demand belief against), so it doesn't require one.
-        if (driver !== 'demand' && linkedCategories.length === 0) { showAlert(t(language, 'error'), t(language, 'linkCategoryError')); return; }
+        // Interest Rate doesn't require one either -- its primary consumer
+        // (an existing loan's rate repricing in futureFinancialStatements.ts)
+        // acts on the loan directly, not through a linked expense category.
+        // The picker still shows for this driver (left optional, not hidden):
+        // a business that also wants the generic Cost Exposure correlation
+        // (e.g. linking to "Bank Charges") can still opt into that.
+        if (driver !== 'demand' && driver !== 'interestRate' && linkedCategories.length === 0) { showAlert(t(language, 'error'), t(language, 'linkCategoryError')); return; }
 
         const next: MacroAssumption = {
             id: editingId ?? generateId(),
@@ -282,6 +288,9 @@ export default function MacroAssumptionsScreen() {
                         {driver === 'demand' && (
                             <Text style={s.demandHint}>For Market Demand, a positive % means demand is strengthening — the opposite of a cost driver, where positive means costs are rising.</Text>
                         )}
+                        {driver === 'interestRate' && (
+                            <Text style={s.demandHint}>For Interest Rate, enter percentage points of movement (e.g. "6" for rates rising 6 points), not a relative % change — this reprices your existing loans' rates directly in Future Financial Statements.</Text>
+                        )}
                         <View style={s.row2}>
                             <TextInput
                                 style={[s.input, { flex: 1 }]}
@@ -303,7 +312,13 @@ export default function MacroAssumptionsScreen() {
 
                         {driver !== 'demand' && (
                             <>
-                                <Text style={s.fieldLabel}>{t(language, 'whichCategoriesAffectLabel')}</Text>
+                                <Text style={s.fieldLabel}>
+                                    {t(language, 'whichCategoriesAffectLabel')}
+                                    {driver === 'interestRate' ? ' (optional)' : ''}
+                                </Text>
+                                {driver === 'interestRate' && (
+                                    <Text style={s.demandHint}>Not required for Interest Rate — only link a category (e.g. "Bank Charges") if you also want it matched against your Cost Exposure trend.</Text>
+                                )}
                                 <View style={s.chipRow}>
                                     {knownCategories.map(cat => (
                                         <TouchableOpacity
