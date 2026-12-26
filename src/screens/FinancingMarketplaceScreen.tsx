@@ -13,6 +13,7 @@ import NextStepLink from '../components/NextStepLink';
 import { computeRiskScore, computeDSCR, computeFinancingReadinessScore, RiskScore, latestTransactionDate, formatCurrency, DSCR_THRESHOLDS } from '../utils/finance';
 import { computeMacroAdjustedDscrStressTest } from '../utils/macroAdjustedDscrStressTest';
 import { buildFinancingFitInput, rankFinancingProducts, FinancingFitResult, FinancingFitVerdict } from '../utils/financingFit';
+import { estimateQuotedRate } from '../utils/rateEstimate';
 import { computeLendingCapacityEstimate } from '../utils/lendingCapacity';
 import { assessCapitalNeed, CAPITAL_PURPOSE_PRODUCT_TYPES } from '../utils/capitalNeedAssessment';
 import { computeFundingGapDiagnosis } from '../utils/fundingGapDiagnosis';
@@ -142,24 +143,32 @@ function fmtAmt(currency: string, n: number): string {
 // independently-tuned cost formula. Only shown once a lender has actually
 // entered an arrangement fee (arrangementFeePct !== undefined); a product
 // with no fee entered shows nothing here rather than implying a 0% fee.
-// Rate and term are taken as the midpoint of the product's published
-// range, and the principal is the business's own requested amount where
-// given -- otherwise the midpoint of the product's amount range -- so this
-// is explicitly an illustrative estimate, not a quote for a specific deal.
-function buildIndicativeCost(product: FinancingProduct, requestedAmount: number | undefined, currency: string) {
+// The rate is this business's personalized estimate within the lender's
+// published range (rateEstimate.ts), not a flat midpoint -- a "strong fit"
+// business and a "barely eligible" one now see different illustrative
+// costs for the same listing, matching how real underwriting actually
+// prices risk. Nothing is shown for a not_eligible verdict (estimate is
+// null): there's no sense illustrating a cost for financing this business
+// doesn't currently qualify for. The principal is the business's own
+// requested amount where given -- otherwise the midpoint of the product's
+// amount range -- so this stays an illustrative estimate, not a quote for
+// a specific deal.
+function buildIndicativeCost(result: FinancingFitResult, requestedAmount: number | undefined, currency: string) {
+    const { product } = result;
     if (product.arrangementFeePct === undefined) return null;
+    const estimate = estimateQuotedRate(product, result);
+    if (!estimate) return null;
     const principal = requestedAmount && requestedAmount > 0 ? requestedAmount : (product.minAmount + product.maxAmount) / 2;
     const termMonths = Math.round((product.minTermMonths + product.maxTermMonths) / 2) || 12;
-    const marginPct = (product.interestRateMinPct + product.interestRateMaxPct) / 2;
     const offer = computeLoanOffer({
         label: product.productName,
         principal,
         termMonths,
         benchmarkRatePct: 0,
-        marginPct,
+        marginPct: estimate.estimatedRatePct,
         arrangementFeePct: product.arrangementFeePct,
     });
-    return { ...offer, principal, termMonths };
+    return { ...offer, principal, termMonths, estimate };
 }
 
 function CriterionRow({ label, status, businessValue, required, note, language }: { label: string; status: 'met' | 'unmet' | 'unknown'; businessValue: string; required: string; note?: string; language: Language }) {
@@ -184,7 +193,7 @@ function CriterionRow({ label, status, businessValue, required, note, language }
 function ProductCard({ result, currency, requestedAmount, expanded, onToggle, language }: { result: FinancingFitResult; currency: string; requestedAmount: number | undefined; expanded: boolean; onToggle: () => void; language: Language }) {
     const { product } = result;
     const verdict = VERDICT_STYLE[result.verdict];
-    const indicativeCost = useMemo(() => buildIndicativeCost(product, requestedAmount, currency), [product, requestedAmount, currency]);
+    const indicativeCost = useMemo(() => buildIndicativeCost(result, requestedAmount, currency), [result, requestedAmount, currency]);
     return (
         <ExpandableCard
             expanded={expanded}
@@ -218,10 +227,15 @@ function ProductCard({ result, currency, requestedAmount, expanded, onToggle, la
                         )}
                     </View>
                     {indicativeCost && (
-                        <Text style={s.indicativeCostText}>
-                            Illustrative total cost over {indicativeCost.termMonths}mo on {fmtAmt(currency, indicativeCost.principal)}
-                            {requestedAmount ? '' : ' (midpoint of range)'}: {fmtAmt(currency, indicativeCost.totalCost)} (interest + fee) — not a quote, rate taken as this listing's midpoint.
-                        </Text>
+                        <>
+                            <Text style={s.indicativeCostText}>
+                                Estimated rate for your business: {indicativeCost.estimate.estimatedRatePct}% p.a. (of this listing's {indicativeCost.estimate.rangeMinPct}–{indicativeCost.estimate.rangeMaxPct}% range)
+                            </Text>
+                            <Text style={s.indicativeCostText}>
+                                Illustrative total cost over {indicativeCost.termMonths}mo on {fmtAmt(currency, indicativeCost.principal)}
+                                {requestedAmount ? '' : ' (midpoint of amount range)'}: {fmtAmt(currency, indicativeCost.totalCost)} (interest + fee). {indicativeCost.estimate.note}
+                            </Text>
+                        </>
                     )}
                 </>
             }
